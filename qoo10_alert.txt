@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -300,14 +301,31 @@ def format_order(o, bundle_count=0, stock_items=None, listing=None):
     return "\n".join(lines)
 
 
-def post(url, payload, as_json=False):
+def post(url, payload, as_json=False, max_retries=3):
     if as_json:
         data, ctype = json.dumps(payload).encode(), "application/json"
     else:
         data, ctype = urllib.parse.urlencode(payload).encode(), "application/x-www-form-urlencoded"
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": ctype, "User-Agent": "qoo10-order-alert/1.0"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read()
+    for attempt in range(max_retries + 1):
+        req = urllib.request.Request(url, data=data, headers={"Content-Type": ctype, "User-Agent": "qoo10-order-alert/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or attempt >= max_retries:
+                raise
+            wait = 3.0
+            try:
+                ra = e.headers.get("Retry-After")
+                if ra:
+                    wait = float(ra)
+                else:
+                    body = e.read().decode("utf-8", "ignore")
+                    pj = json.loads(body)
+                    wait = float((pj.get("parameters") or {}).get("retry_after") or wait)
+            except Exception:
+                pass
+            time.sleep(max(1.0, min(wait, 20.0)) + 0.5)
 
 
 def fetch_item_image(sak, item_code, cache=None):
@@ -349,6 +367,7 @@ def notify(text, photo_url=""):
                 photo_sent = False
         if not photo_sent:
             post(f"https://api.telegram.org/bot{tok}/sendMessage", {"chat_id": chat, "text": text})
+        time.sleep(0.3)
         sent = True
     hook = env("DISCORD_WEBHOOK_URL")
     if hook:
