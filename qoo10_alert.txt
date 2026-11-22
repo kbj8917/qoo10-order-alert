@@ -289,14 +289,6 @@ def format_order(o, bundle_count=0, stock_items=None, listing=None):
     if buyer:
         lines.append(f"구매자: {buyer}")
     lines.append(f"상태: {STATUS_NAMES.get(o.get('_status'), o.get('_status'))}")
-    if stock_items is not None:
-        matched = match_stock(stock_items, title_ko, opt_ko, title, opt)
-        if matched:
-            for m in matched:
-                p = f" · {m['price']}원" if m.get("price") else ""
-                lines.append(f"📦 보유재고(시트): {m['name']} ({m['qty']}개{p})")
-        else:
-            lines.append("🛒 보유재고(시트): 없음 (발주 필요)")
     if listing and listing.get("url"):
         mall = detect_mall(listing["url"])
         buy_val = listing.get("buy_krw")
