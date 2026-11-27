@@ -20,13 +20,15 @@ body{margin:0;background:#fff}
     <div style="font-size:24px;font-weight:700;letter-spacing:.12em;color:#c9506f">エンビフィシス</div>
     <div class="serif" style="font-size:52px;font-weight:900;line-height:1.15;margin-top:8px">シアーグロウ</div>
     <div class="serif" style="font-size:38px;font-weight:700;margin-top:4px">ヌーディティント</div>
-    <div style="height:2px;background:#f2b6c4;margin:18px 30px 16px"></div>
-    <div style="font-size:30px;font-weight:700;color:#c9506f">うるっと透けツヤ</div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px">
+      <div style="background:#e0607e;color:#fff;font-weight:900;font-size:30px;border-radius:10px;padding:2px 14px">全9色</div>
+      <div id="dots" style="display:grid;grid-template-columns:repeat(9,22px);gap:5px"></div>
+    </div>
   </div>
-  <!-- 왼쪽 위 9색 -->
-  <div class="abs" style="left:34px;top:34px;display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.9);border-radius:99px;padding:12px 22px 12px 14px">
-    <div style="width:92px;height:92px;border-radius:50%;background:#e0607e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05"><span style="font-size:20px;font-weight:700">全</span><span style="font-size:40px;font-weight:900">9色</span></div>
-    <div id="dots" style="display:grid;grid-template-columns:repeat(5,30px);gap:8px"></div>
+  <!-- 하단 중앙 캐치 (왼쪽 위는 メガ割 스티커 자리라 비움) -->
+  <div class="abs" style="left:290px;top:862px;width:420px;text-align:center;white-space:nowrap;background:linear-gradient(90deg,#f0708f,#d8406a);color:#fff;border-radius:16px;padding:12px 0 14px;box-shadow:0 8px 20px rgba(200,60,100,.3)">
+    <div style="font-size:22px;font-weight:700;opacity:.95">ひと塗りで</div>
+    <div class="serif" style="font-size:44px;font-weight:900;line-height:1.15">うるっと透けツヤ</div>
   </div>
 </section>
 
@@ -101,7 +103,7 @@ const C=[ // 색: 사용자 제공 컬러맵 이미지에서 추출. 위치(x,y)
  {no:8,ja:"ザクロラテ",en:"Seokryu Latte",hex:"#e85b74",x:375,y:405},
  {no:9,ja:"ウベラテ",en:"Ube Latte",hex:"#e595a5",x:478,y:238}];
 const sm=(c,w,h,r)=>`<div class="smear" style="width:${w}px;height:${h}px;transform:rotate(${r}deg);background:linear-gradient(160deg,#fff6 0%,${c} 35%,${c} 75%,#0001 100%),${c}"></div>`;
-document.getElementById('dots').innerHTML=C.map(c=>`<div style="width:30px;height:30px;border-radius:50%;background:${c.hex};box-shadow:inset 0 3px 4px #fff8"></div>`).join("");
+document.getElementById('dots').innerHTML=C.map(c=>`<div style="width:22px;height:22px;border-radius:50%;background:${c.hex};box-shadow:inset 0 3px 4px #fff8"></div>`).join("");
 // map: 원본 좌표(축 교차점 x=315,y=353, 세로 70~630, 가로 85~560) → 새 좌표(교차점 500,620)
 document.getElementById('map').innerHTML=C.map((c,i)=>{const X=500+(c.x-315)*1.55,Y=620+(c.y-353)*1.25;
  return `<div class="abs" style="left:${X-90}px;top:${Y-48}px;width:180px;text-align:center">${sm(c.hex,170,82,-14+(i%3)*8)}
