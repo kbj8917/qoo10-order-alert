@@ -1,0 +1,20 @@
+{
+ "brand":"ODDTYPE",
+ "product_kana":"オッドタイプ スナッグブラーティント",
+ "shade_no":"",
+ "big":"ふんわり\nブラー\nティント",
+ "big_size":76,
+ "label":"全6色",
+ "catch":"ふんわり、にじむように\n色づく唇。",
+ "badge":"NEW\n新作",
+ "features":[
+  {"icon":"blur","text":"ブラー\n質感"},
+  {"icon":"palette","text":"全6色\n展開"},
+  {"icon":"heart","text":"丸みの\nボトル"}
+ ],
+ "shade_hex":"#cf6f8c",
+ "product_hex":"#d9879d",
+ "swatch_photo":"",
+ "product_photo":"",
+ "theme":{"bg1":"#fdeef2","bg2":"#f6cfdc","accent":"#d2577f","deep":"#4a2230"}
+}

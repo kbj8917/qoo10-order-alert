@@ -1,0 +1,88 @@
+<!doctype html>
+<!--
+  Qoo10 랭킹형 썸네일 템플릿 (1000x1000)
+  사용: ?data=<JSON 파일 경로> 대신, 렌더 스크립트가 window.DATA 를 넣고 render() 호출.
+  사진 슬롯: product(제품 누끼, 투명 PNG 권장), swatch(입술·발색 클로즈업). 없으면 그림으로 대체.
+-->
+<html lang="ja"><head><meta charset="utf-8">
+<title>Qoo10 ranking thumbnail</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Noto+Serif+JP:wght@600;700;900&family=Jost:wght@300;400;500&family=Cormorant+Garamond:ital,wght@1,600&display=swap">
+<style>
+body{margin:0}
+#cv{width:1000px;height:1000px;position:relative;overflow:hidden;font-family:"Noto Sans JP",sans-serif}
+.abs{position:absolute}
+.spark{position:absolute;color:#fff;font-size:28px;opacity:.9;text-shadow:0 0 12px #fff}
+.feat{display:flex;flex-direction:column;align-items:center;width:150px;text-align:center}
+.feat .ic{width:96px;height:96px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(180,80,110,.18)}
+.feat .tx{font-size:21px;font-weight:700;line-height:1.3;margin-top:10px}
+</style></head><body>
+<div id="cv"></div>
+<script>
+const ICON={
+  blur:c=>`<svg width="58" height="58" viewBox="0 0 60 60"><ellipse cx="30" cy="32" rx="22" ry="11" fill="${c}" opacity=".35" filter="url(#bl)"/><ellipse cx="30" cy="32" rx="14" ry="6" fill="${c}"/><defs><filter id="bl"><feGaussianBlur stdDeviation="4"/></filter></defs></svg>`,
+  palette:c=>`<svg width="58" height="58" viewBox="0 0 60 60">${[0,1,2,3,4,5].map(i=>`<circle cx="${14+(i%3)*16}" cy="${22+Math.floor(i/3)*16}" r="6.5" fill="${c}" opacity="${.35+i*.12}"/>`).join("")}</svg>`,
+  drop:c=>`<svg width="58" height="58" viewBox="0 0 60 60"><path d="M30 8C40 22 46 30 46 38a16 16 0 0 1-32 0c0-8 6-16 16-30z" fill="${c}"/><ellipse cx="24" cy="38" rx="4" ry="7" fill="#fff" opacity=".7"/></svg>`,
+  heart:c=>`<svg width="58" height="58" viewBox="0 0 60 60"><path d="M30 50C12 38 8 28 13 20s15-6 17 2c2-8 12-10 17-2s1 18-17 30z" fill="${c}"/></svg>`,
+  lips:c=>`<svg width="62" height="62" viewBox="0 0 60 60"><path d="M8 30c8-8 14-12 18-10 2 1 3 1 4 0 1 1 2 1 4 0 4-2 10 2 18 10-8 10-16 14-22 14S16 40 8 30z" fill="${c}"/><path d="M10 30c10 2 30 2 40 0" stroke="#fff" stroke-opacity=".6" stroke-width="2" fill="none"/></svg>`,
+  sparkle:c=>`<svg width="58" height="58" viewBox="0 0 60 60"><path d="M30 6l5 19 19 5-19 5-5 19-5-19-19-5 19-5z" fill="${c}"/></svg>`
+};
+const mix=(a,b,t)=>{const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const A=h(a),B=h(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function swatchArt(c){ // 사진 없을 때: 텍스처 스미어 (립 그림 대신)
+  return `<div class="abs" style="inset:0;background:radial-gradient(ellipse 90% 80% at 60% 50%,${mix(c,'#ffffff',.55)},${mix(c,'#ffffff',.25)} 60%,${mix(c,'#000000',.05)})"></div>
+  <div class="abs" style="left:70px;top:150px;width:420px;height:170px;border-radius:85px;background:${c};filter:blur(26px);opacity:.75;transform:rotate(-14deg)"></div>
+  <div class="abs" style="left:110px;top:190px;width:330px;height:96px;border-radius:48px;background:linear-gradient(180deg,${mix(c,'#ffffff',.25)},${c} 45%,${mix(c,'#000000',.18)});transform:rotate(-14deg);box-shadow:inset 0 10px 14px rgba(255,255,255,.45)"></div>
+  <div class="abs" style="left:170px;top:206px;width:150px;height:18px;border-radius:9px;background:#fff;opacity:.55;transform:rotate(-14deg);filter:blur(2px)"></div>`;
+}
+function bottleSVG(c){
+  return `<svg viewBox="0 0 440 730" width="100%"><defs>
+  <linearGradient id="bc" x1="0" x2="1"><stop offset="0" stop-color="#8e8e94"/><stop offset=".22" stop-color="#e9e9ee"/><stop offset=".42" stop-color="#fff"/><stop offset=".62" stop-color="#c7c7cd"/><stop offset="1" stop-color="#7a7a80"/></linearGradient>
+  <linearGradient id="br" x1="0" x2="1"><stop offset="0" stop-color="#6f6f75"/><stop offset=".3" stop-color="#f4f4f7"/><stop offset=".55" stop-color="#a9a9af"/><stop offset=".8" stop-color="#e6e6ea"/><stop offset="1" stop-color="#6a6a70"/></linearGradient>
+  <linearGradient id="bb" x1="0" x2="1"><stop offset="0" stop-color="${mix(c,'#000000',.22)}"/><stop offset=".28" stop-color="${c}"/><stop offset=".5" stop-color="${mix(c,'#ffffff',.2)}"/><stop offset=".78" stop-color="${mix(c,'#000000',.08)}"/><stop offset="1" stop-color="${mix(c,'#000000',.3)}"/></linearGradient>
+  <radialGradient id="bs"><stop offset="0" stop-color="#7a4a52" stop-opacity=".35"/><stop offset="1" stop-color="#7a4a52" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="220" cy="700" rx="200" ry="28" fill="url(#bs)"/>
+  <path d="M60 370Q60 300 140 292L300 292Q380 300 380 370L380 560Q380 680 260 690L180 690Q60 680 60 560Z" fill="url(#bb)"/>
+  <rect x="92" y="330" width="26" height="280" rx="13" fill="#fff" opacity=".4"/><rect x="128" y="345" width="9" height="240" rx="4.5" fill="#fff" opacity=".22"/>
+  <rect x="96" y="250" width="248" height="52" rx="12" fill="url(#br)"/>
+  <path d="M60 250Q60 120 220 104Q380 120 380 250Z" fill="url(#bc)"/><ellipse cx="220" cy="250" rx="160" ry="16" fill="#8a8a90"/>
+  <path d="M110 200Q130 140 210 126" stroke="#fff" stroke-width="16" fill="none" stroke-linecap="round" opacity=".85"/></svg>`;
+}
+
+function render(D){
+  const t=D.theme, acc=t.accent, deep=t.deep;
+  const sparks=[[900,80],[610,70],[960,430],[560,520],[930,640]].map(([x,y],i)=>`<div class="spark" style="left:${x}px;top:${y}px;font-size:${20+i*4}px">✦</div>`).join("");
+  document.getElementById('cv').innerHTML=`
+  <div class="abs" style="inset:0;background:linear-gradient(135deg,${t.bg1} 0%,${t.bg2} 100%)"></div>
+  <!-- 오른쪽 위: 발색 클로즈업 (사진 or 텍스처) -->
+  <div class="abs" style="right:0;top:0;width:560px;height:560px;overflow:hidden;border-bottom-left-radius:280px">
+    ${D.swatch_photo?`<div class="abs" style="inset:0;background:url('${D.swatch_photo}') center/cover"></div>`:swatchArt(D.shade_hex)}
+  </div>
+  ${sparks}
+  <!-- 브랜드 -->
+  <div class="abs" style="left:56px;top:52px;font-family:Jost;font-weight:400;letter-spacing:.32em;font-size:40px;color:${deep}">${esc(D.brand)}</div>
+  <div class="abs" style="left:58px;top:106px;font-size:22px;font-weight:700;color:${mix(deep,'#ffffff',.3)};letter-spacing:.08em">${esc(D.product_kana)}</div>
+  <!-- 색 번호/이름 or 큰 카피 -->
+  <div class="abs" style="left:56px;top:168px;width:420px">
+    ${D.shade_no?`<div style="font-family:'Cormorant Garamond';font-style:italic;font-size:110px;line-height:.9;color:${acc}">${esc(D.shade_no)}</div>`:""}
+    <div style="font-family:'Noto Serif JP';font-weight:900;font-size:${D.big_size||64}px;line-height:1.18;color:${deep};margin-top:10px;white-space:pre-line">${esc(D.big)}</div>
+    <div style="display:inline-block;margin-top:18px;background:${acc};color:#fff;font-weight:900;font-size:30px;padding:8px 22px;border-radius:8px">${esc(D.label)}</div>
+  </div>
+  <!-- 제품 -->
+  <div class="abs" style="left:${D.product_photo?40:70}px;top:${D.product_photo?440:540}px;width:${D.product_photo?420:300}px;height:${D.product_photo?520:430}px;display:flex;align-items:flex-end;justify-content:center">
+    ${D.product_photo?`<img src="${D.product_photo}" style="max-width:100%;max-height:100%;filter:drop-shadow(0 18px 24px rgba(90,40,55,.25))">`:bottleSVG(D.product_hex||D.shade_hex)}
+  </div>
+  <!-- 오른쪽 아래: 카피 + 특징 아이콘 -->
+  <div class="abs" style="left:470px;top:600px;width:500px;text-align:center">
+    <div style="font-family:'Noto Serif JP';font-weight:700;font-size:34px;line-height:1.45;color:${deep};white-space:pre-line">${esc(D.catch)}</div>
+    <div style="display:flex;justify-content:center;gap:8px;margin-top:28px">
+      ${D.features.map(f=>`<div class="feat"><div class="ic">${(ICON[f.icon]||ICON.sparkle)(acc)}</div><div class="tx" style="color:${deep}">${esc(f.text).replace(/\n/g,'<br>')}</div></div>`).join("")}
+    </div>
+  </div>
+  <!-- 배지 -->
+  ${D.badge?`<div class="abs" style="left:356px;top:420px;width:150px;height:150px;border-radius:50%;background:#fff;border:5px solid ${acc};display:flex;align-items:center;justify-content:center;text-align:center;color:${acc};font-weight:900;font-size:30px;line-height:1.2;box-shadow:0 8px 20px rgba(180,80,110,.2);white-space:pre-line">${esc(D.badge)}</div>`:""}
+  `;
+}
+window.render=render;
+</script>
+</body></html>
