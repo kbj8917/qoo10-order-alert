@@ -12,6 +12,6 @@ jobs:
           path: seen_orders.json
           key: s-${{ github.run_id }}
           restore-keys: s-
-      - run: python qoo10_alert.txt
+      - run: python qoo10_alert.py
         env:
           S: ${{ toJSON(secrets) }}
