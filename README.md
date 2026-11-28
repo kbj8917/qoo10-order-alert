@@ -10,8 +10,7 @@ python qoo10_alert.py --test     # API 연결 테스트 (더미 알림 전송)
 python qoo10_alert.py --probe    # 배송/클레임 API 점검 (건수만 출력, 개인정보 없음)
 ```
 
-> `qoo10_alert.txt`는 예전 workflow(`python qoo10_alert.txt`) 호환용 진입점이다. 실제 코드는 `qoo10_alert.py`.
-> workflow를 `python qoo10_alert.py`로 바꾸려면 GitHub App에 `workflows` 쓰기 권한이 필요하다.
+> 이전에는 alert.yml이 `python qoo10_alert.txt`를 실행했다. 지금은 `python qoo10_alert.py`를 실행하고, 중복 구현이던 `qoo10_alert.txt`는 제거했다.
 
 ## 알림 종류
 - 🛒 **신규 주문**: 요약(상품·옵션별 발주 수량) + 건별 카드(상품 사진). 1·2(미처리) 상태만 대상.
