@@ -876,6 +876,21 @@ def probe_claims(sak):
                 print(f"{method} {label}: ok count={len(data.get('ResultObject') or [])}")
             except Exception as e:
                 print(f"{method} {label}: ERROR {e}")
+    # 대조군: 존재하지 않는 메서드가 오류를 내는지 (빈 결과와 '미지원'을 구분)
+    try:
+        data = qapi("ShippingBasic.NotAMethodForProbe", sak, search_Sdate=sdate, search_Edate=edate)
+        print(f"control(bogus method): ok count={len(data.get('ResultObject') or [])} (오류 없음 = 메스드 검증 안 함)")
+    except Exception as e:
+        print(f"control(bogus method): ERROR {e} (정상적으로 거부됨)")
+    # 30일 범위로 실제 클레임 데이터가 나오는지 확인 (상태별 건수만)
+    s30 = (now - timedelta(days=30)).strftime("%Y%m%d")
+    for cs in ("1", "2", "3", "4", "5", "6"):
+        try:
+            data = qapi("ShippingBasic.GetClaimInfo_v2", sak, ClaimStatus=cs,
+                        search_Sdate=s30, search_Edate=edate, search_condition="1")
+            print(f"30d GetClaimInfo_v2 ClaimStatus={cs}: ok count={len(data.get('ResultObject') or [])}")
+        except Exception as e:
+            print(f"30d GetClaimInfo_v2 ClaimStatus={cs}: ERROR {e}")
 
 
 def load_actions_secrets():
