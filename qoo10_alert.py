@@ -28,7 +28,8 @@ JST = timezone(timedelta(hours=9))
 STATUS_NAMES = {"1": "배송대기", "2": "배송요청(신규)", "3": "발송확인", "4": "배송중", "5": "배송완료"}
 # ClaimStatus: 1=취소요청 2=취소중 3=취소완료 4=반품요청 5=반품중 6=반품완료
 CLAIM_STATUS_NAMES = {"1": "취소요청", "2": "취소중", "3": "취소완료", "4": "반품요청", "5": "반품중", "6": "반품완료"}
-CLAIM_METHODS = ("ShippingBasic.GetClaimInfo_v2", "ShippingBasic.GetClaimInfo_V3")
+CLAIM_METHODS = ("ShippingBasic.GetClaimInfo_v2", "ShippingBasic.GetClaimInfo_V2",
+                 "ShippingBasic.GetClaimInfo_V3", "ShippingBasic.GetClaimInfo_v3")
 CAPTION_LIMIT = 1024          # 텔레그램 sendPhoto 캡션 상한
 FEE_RATE = 0.90               # 큐텐 수수료 약 10% 가정
 DEFAULT_JPY_KRW = 9.0         # 환율 조회 실패 시 폴백
@@ -863,14 +864,18 @@ def probe_claims(sak):
             print(f"ShippingStat={st}: ok count={len(data.get('ResultObject') or [])}")
         except Exception as e:
             print(f"ShippingStat={st}: ERROR {e}")
+    variants = {
+        "A(status+dates+cond)": {"ClaimStatus": "1", "search_Sdate": sdate, "search_Edate": edate, "search_condition": "1"},
+        "B(status+dates)": {"ClaimStatus": "1", "search_Sdate": sdate, "search_Edate": edate},
+        "C(dates only)": {"search_Sdate": sdate, "search_Edate": edate},
+    }
     for method in CLAIM_METHODS:
-        for cs in ("1", "2", "3", "4", "5", "6"):
+        for label, params in variants.items():
             try:
-                data = qapi(method, sak, ClaimStatus=cs,
-                            search_Sdate=sdate, search_Edate=edate, search_condition="1")
-                print(f"{method} ClaimStatus={cs}: ok count={len(data.get('ResultObject') or [])}")
+                data = qapi(method, sak, **params)
+                print(f"{method} {label}: ok count={len(data.get('ResultObject') or [])}")
             except Exception as e:
-                print(f"{method} ClaimStatus={cs}: ERROR {e}")
+                print(f"{method} {label}: ERROR {e}")
 
 
 def load_actions_secrets():
