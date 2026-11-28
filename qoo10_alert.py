@@ -30,7 +30,8 @@ STATUS_NAMES = {"1": "배송대기", "2": "배송요청(신규)", "3": "발송�
 CLAIM_STATUS_NAMES = {"1": "취소요청", "2": "취소중", "3": "취소완료", "4": "반품요청", "5": "반품중", "6": "반품완료"}
 CLAIM_METHODS = ("ShippingBasic.GetClaimInfo_v2", "ShippingBasic.GetClaimInfo_V3")
 CAPTION_LIMIT = 1024          # 텔레그램 sendPhoto 캡션 상한
-FEE_RATE = 0.90               # 큐텐 수수료 약 10% 가정
+DEFAULT_FEE_RATE = 0.10       # 큐텐 수수료(기본 10%) — 시트/환경변수로 덮어쓴다
+DEFAULT_INTL_SHIP_KRW = 0.0   # 국제배송비 기본값(시트에 없으면 0 = '미포함' 표기)
 DEFAULT_JPY_KRW = 9.0         # 환율 조회 실패 시 폴백
 FIRST_RUN_MINUTES = 15        # 캐시가 없을 때 신규로 인정하는 최근 주문 구간
 
@@ -178,11 +179,15 @@ def fetch_claims(sak, days=None):
             for o in data.get("ResultObject") or []:
                 no = str(field(o, "orderNo", "OrderNo") or "").strip()
                 if no:
-                    out[no] = {
-                        "status": cs,
-                        "reason": str(field(o, "reason", "Reason", "claimReason", "ClaimReason") or "").strip(),
-                        "order": o,
-                    }
+                    # 응답에 클레임 상태가 실려 오면 그 값을, 없으면 요청한 ClaimStatus를 쓴다.
+                    cstat = str(field(o, "claimStatus", "ClaimStatus", "claimStatusCode",
+                                      "ClaimStatusCode") or "").strip()
+                    if cstat not in CLAIM_STATUS_NAMES:
+                        cstat = cs
+                    reason = str(field(o, "reason", "claimReason", "cancelReason",
+                                       "claimReasonText", "cancelReasonText", "ReasonText",
+                                       "ClaimReason", "CancelReason") or "").strip()
+                    out[no] = {"status": cstat, "reason": reason, "order": o}
         if readable:
             return out, True
     return {}, False
@@ -330,22 +335,83 @@ def fetch_jpy_krw_rate():
     return rate
 
 
+def _fmt_amount(v):
+    """금액 표기: 숫자면 천 단위 콤마, 아니면 원문 유지 (4298.0 → 4,298)."""
+    n = _num(v)
+    if n is None:
+        return str(v if v is not None else "").strip()
+    return f"{n:,.0f}"
+
+
+def _fee_rate(listing):
+    """큐텐 수수료율(0~1). listing fee_rate/qoo10_fee_rate → env QOO10_FEE_RATE → 10%."""
+    raw = None
+    if listing:
+        raw = _num(field(listing, "fee_rate", "qoo10_fee_rate", "feeRate", "FeeRate", default=None))
+    if raw is None:
+        raw = _num(env("QOO10_FEE_RATE"))
+    if raw is None:
+        return DEFAULT_FEE_RATE
+    if raw > 1:          # 16 / 16% 처럼 퍼센트로 들어온 경우
+        raw = raw / 100.0
+    if not (0.0 <= raw < 0.9):   # 말이 안 되는 값은 기본값으로
+        return DEFAULT_FEE_RATE
+    return raw
+
+
+def _intl_ship_krw(listing):
+    """국제배송비(원). listing shipping_krw/intl_ship_krw/delivery_krw → env → 0.
+
+    시트 '해외배송비'(K열)처럼 매입 쪽에서 실제로 나가는 배송 원가를 뜻한다.
+    값이 없으면 0(미포함)으로 두고, 마진 표기에서 '배송비 제외'라고 정직하게 밝힌다.
+    """
+    raw = None
+    if listing:
+        raw = _num(field(listing, "shipping_krw", "intl_ship_krw", "delivery_krw",
+                          "shippingKrw", "intlShippingKrw", default=None))
+    if raw is None:
+        raw = _num(env("QOO10_INTL_SHIP_KRW"))
+    if raw is None or raw < 0:
+        return DEFAULT_INTL_SHIP_KRW
+    return raw
+
+
 def margin_line(o, listing, rate):
-    """예상 정산원화·순마진 한 줄 (시트 buy_krw + 주문 엔화 금액이 모두 있을 때만)."""
+    """예상 정산원화·마진 한 줄 (시트 buy_krw + 주문 엔화 금액이 모두 있을 때만).
+
+    마진 = 정산액 − 매입가×수량 − 국제배송비×수량.
+    국제배송비를 반영하지 못한 경우(0원)에는 '순마진'이라 쓰지 않고
+    '배송비 제외 마진'으로 표기해 흑자 오인을 막는다.
+    """
     if not listing:
         return ""
-    buy_krw = _num(listing.get("buy_krw"))
+    buy_krw = _num(field(listing, "buy_krw", "buyKrw"))
     total = _num(field(o, "total", "Total", "orderPrice", "OrderPrice",
-                       "paymentAmount", "PaymentAmount"))
+                       "paymentAmount", "PaymentAmount",
+                       "totalPrice", "TotalPrice", "claimPrice", "ClaimPrice"))
     if not buy_krw or buy_krw <= 0 or not total or total <= 0:
         return ""
-    qty = _num(field(o, "orderQty", "OrderQty", default=1))
+    qty = _num(field(o, "orderQty", "OrderQty", "qty", "Qty",
+                     "quantity", "Quantity", default=1))
     qty = qty if qty and qty > 0 else 1
     rate = rate or fetch_jpy_krw_rate()
-    settle = total * FEE_RATE * rate
-    margin = settle - buy_krw * qty
-    return (f"💰 예상정산 약 {settle:,.0f}원 · 순마진 약 {margin:,.0f}원 "
-            f"(수수료 10%·환율 {rate:.2f}원 가정)")
+    fee = _fee_rate(listing)
+    ship_krw = _intl_ship_krw(listing) * qty   # 단가 기준 배송비 × 수량
+    settle = total * (1 - fee) * rate
+    margin = settle - buy_krw * qty - ship_krw
+    fee_pct = f"{fee * 100:.2f}".rstrip("0").rstrip(".")
+    if ship_krw > 0:
+        line = (f"💰 예상정산 약 {settle:,.0f}원 · 순마진 약 {margin:,.0f}원 "
+                f"(배송비 {ship_krw:,.0f}원·수수료 {fee_pct}%·환율 {rate:.2f})")
+    else:
+        line = (f"💰 예상정산 약 {settle:,.0f}원 · 배송비 제외 마진 약 {margin:,.0f}원 "
+                f"(국제배송비 미포함 · 수수료 {fee_pct}%·환율 {rate:.2f})")
+    # 시트가 직접 계산해 내려준 마진(해외배송비·부가세 환급까지 반영)이 있으면 함께 표기
+    sheet_margin = _num(field(listing, "margin_krw", "MarginKrw",
+                              "final_margin_krw", "FinalMarginKrw", default=None))
+    if sheet_margin is not None:
+        line += f" · 시트 마진 {sheet_margin:,.0f}원"
+    return line
 
 
 def link_line(o, listing, title_ko=""):
@@ -371,11 +437,13 @@ def link_line(o, listing, title_ko=""):
 
 
 def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_original, status_line=""):
-    title = str(field(o, "itemTitle", "ItemTitle") or "").strip()
-    opt = str(field(o, "option", "Option", "optionCode") or "").strip()
-    qty = str(field(o, "orderQty", "OrderQty") or "").strip()
-    total = str(field(o, "total", "Total", "orderPrice", "OrderPrice",
-                      "paymentAmount", "PaymentAmount") or "").strip()
+    title = str(field(o, "itemTitle", "ItemTitle", "itemName", "ItemName", "goodsName", "GoodsName") or "").strip()
+    opt = str(field(o, "option", "Option", "optionCode", "optionName", "OptionName",
+                    "itemOption", "ItemOption") or "").strip()
+    qty = str(field(o, "orderQty", "OrderQty", "qty", "Qty", "quantity", "Quantity") or "").strip()
+    total = _fmt_amount(field(o, "total", "Total", "orderPrice", "OrderPrice",
+                              "paymentAmount", "PaymentAmount",
+                              "totalPrice", "TotalPrice", "claimPrice", "ClaimPrice"))
     buyer = str(field(o, "buyer", "Buyer") or "").strip()
     receiver = str(field(o, "receiver", "Receiver", "receiverName", "ReceiverName") or "").strip()
     memo = str(field(o, "shippingMsg", "ShippingMsg", "deliveryMemo", "DeliveryMemo", "memo") or "").strip()
@@ -383,7 +451,8 @@ def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_origin
     opt_ko = translate_ja_to_ko(opt) if opt else ""
 
     lines = [header, f"주문번호: {esc(field(o, 'orderNo', 'OrderNo'))}"]
-    od = str(field(o, "orderDate", "OrderDate") or "").strip()
+    od = str(field(o, "orderDate", "OrderDate", "claimDate", "ClaimDate",
+                   "cancelDate", "CancelDate") or "").strip()
     if od:
         lines.append(f"주문일시: {esc(od)}")
     if title_ko:
@@ -411,7 +480,8 @@ def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_origin
         lines.append(f"📝 메모: {esc(truncate(memo, 200))}")
     st = str(o.get("_status") or "")
     if status_line:
-        lines.append(status_line)
+        # status_line은 원문(raw)으로 받아 여기서 한 번만 이스케이프한다 (이중 &amp; 방지)
+        lines.append(esc(truncate(status_line, 200)))
     elif st:
         lines.append(f"상태: {esc(STATUS_NAMES.get(st, st))}")
     m = margin_line(o, listing, rate)
@@ -813,7 +883,7 @@ def check_once(sak):
                 line += f" (사유: {truncate(reason, 80)})"
             code = str(field(o, "itemCode", "ItemCode") or "").strip()
             notify(format_order(o, listing=listings.get(code), rate=rate,
-                                header="❌ 주문 취소/클레임", status_line=esc(line)))
+                                header="❌ 주문 취소/클레임", status_line=line))
 
     # ---- 상태 갱신 및 기록
     for no, o in orders.items():
