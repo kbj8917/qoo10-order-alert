@@ -275,9 +275,16 @@ def fetch_sheet_context(item_codes=None):
         if codes:
             sep = "&" if "?" in url else "?"
             req_url = f"{url}{sep}{urllib.parse.urlencode({'codes': ','.join(dict.fromkeys(codes))})}"
-        req = urllib.request.Request(req_url, headers={"User-Agent": "qoo10-order-alert/1.1"})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            data = json.loads(r.read().decode("utf-8"))
+        req = urllib.request.Request(req_url, headers={"User-Agent": "qoo10-order-alert/1.2"})
+        # Apps Script 웹앱은 콜드스타트에 10초 넘게 걸릴 때가 있어 여유를 두고, 실패하면 한 번만 재시도한다.
+        for attempt in range(2):
+            try:
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                break
+            except Exception:
+                if attempt:
+                    raise
         if data.get("ok"):
             listings = data.get("listings") if isinstance(data.get("listings"), dict) else {}
             return listings
