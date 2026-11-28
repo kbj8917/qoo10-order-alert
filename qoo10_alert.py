@@ -628,6 +628,11 @@ def log(msg):
         print(msg)
 
 
+def diag(msg):
+    """실행 요약(건수만, 개인정보 없음) - GitHub Actions 로그에도 항상 남겨 동작을 확인한다."""
+    print(msg)
+
+
 def _parse_dt(val):
     s = str(val or "").strip()
     if not s:
@@ -832,7 +837,18 @@ def check_once(sak):
     save_state(path, state)
     if migrated:
         log(f"[{now_str}] seen_orders.json 구버전 캐시 → 상태 {len(statuses)}건 초기화")
-    log(f"[{now_str}] 조회 {len(orders)}건 / 신규 {len(new_orders)}건 / 결제전환 {len(transitions)}건 / 클레임 {len(claim_alerts)}건")
+    counts = {str(i): 0 for i in range(1, 6)}
+    for o in orders.values():
+        st = str(o.get("_status") or "")
+        if st in counts:
+            counts[st] += 1
+    claim_state = ""
+    if gone:
+        claim_state = " / 클레임API:" + ("ok" if claim_ok else "불가")
+    diag(f"[{now_str}] 조회 {len(orders)}건 "
+         f"(1:{counts['1']},2:{counts['2']},3:{counts['3']},4:{counts['4']},5:{counts['5']}) "
+         f"/ 신규 {len(new_orders)} / 기록만 {len(shadow)} / 전환 {len(transitions)} "
+         f"/ 클레임 {len(claim_alerts)}{claim_state}")
 
 
 def probe_claims(sak):
