@@ -864,33 +864,23 @@ def probe_claims(sak):
             print(f"ShippingStat={st}: ok count={len(data.get('ResultObject') or [])}")
         except Exception as e:
             print(f"ShippingStat={st}: ERROR {e}")
-    variants = {
-        "A(status+dates+cond)": {"ClaimStatus": "1", "search_Sdate": sdate, "search_Edate": edate, "search_condition": "1"},
-        "B(status+dates)": {"ClaimStatus": "1", "search_Sdate": sdate, "search_Edate": edate},
-        "C(dates only)": {"search_Sdate": sdate, "search_Edate": edate},
-    }
-    for method in CLAIM_METHODS:
-        for label, params in variants.items():
-            try:
-                data = qapi(method, sak, **params)
-                print(f"{method} {label}: ok count={len(data.get('ResultObject') or [])}")
-            except Exception as e:
-                print(f"{method} {label}: ERROR {e}")
-    # 대조군: 존재하지 않는 메서드가 오류를 내는지 (빈 결과와 '미지원'을 구분)
-    try:
-        data = qapi("ShippingBasic.NotAMethodForProbe", sak, search_Sdate=sdate, search_Edate=edate)
-        print(f"control(bogus method): ok count={len(data.get('ResultObject') or [])} (오류 없음 = 메스드 검증 안 함)")
-    except Exception as e:
-        print(f"control(bogus method): ERROR {e} (정상적으로 거부됨)")
-    # 30일 범위로 실제 클레임 데이터가 나오는지 확인 (상태별 건수만)
-    s30 = (now - timedelta(days=30)).strftime("%Y%m%d")
-    for cs in ("1", "2", "3", "4", "5", "6"):
-        try:
-            data = qapi("ShippingBasic.GetClaimInfo_v2", sak, ClaimStatus=cs,
-                        search_Sdate=s30, search_Edate=edate, search_condition="1")
-            print(f"30d GetClaimInfo_v2 ClaimStatus={cs}: ok count={len(data.get('ResultObject') or [])}")
-        except Exception as e:
-            print(f"30d GetClaimInfo_v2 ClaimStatus={cs}: ERROR {e}")
+    # 30일 범위에서 실제 클레임 데이터가 나오는지 파라미터 표기별로 확인 (건수만)
+    s30, e30 = now - timedelta(days=30), now
+    d8 = lambda dt: dt.strftime("%Y%m%d")
+    d14 = lambda dt: dt.strftime("%Y%m%d%H%M%S")
+    for method in CLAIM_METHODS + ("ShippingBasic.GetClaimInfo",):
+        for cs in ("3", "6"):
+            combos = (
+                ("v2-params", {"ClaimStatus": cs, "search_Sdate": d8(s30), "search_Edate": d8(e30), "search_condition": "1"}),
+                ("v3-params", {"ClaimStatus": cs, "SearchStartDate": d8(s30), "SearchEndDate": d8(e30), "SearchCondition": "1"}),
+                ("v3-14digits", {"ClaimStatus": cs, "SearchStartDate": d14(s30), "SearchEndDate": d14(e30), "SearchCondition": "1"}),
+            )
+            for label, params in combos:
+                try:
+                    data = qapi(method, sak, **params)
+                    print(f"{method} {label} cs{cs}: ok count={len(data.get('ResultObject') or [])}")
+                except Exception as e:
+                    print(f"{method} {label} cs{cs}: ERROR {e}")
 
 
 def load_actions_secrets():
