@@ -533,12 +533,14 @@ def post(url, payload, as_json=False, max_retries=3):
 def _telegram_send(tok, chat, text, photo_url=""):
     """HTML 모드로 전송, 실패하면 태그를 벗긴 평문으로 폴백."""
     base = f"https://api.telegram.org/bot{tok}"
-    if photo_url and len(text) <= CAPTION_LIMIT:
+    photo_ok = bool(photo_url) and len(text) <= CAPTION_LIMIT
+    if photo_ok:
         try:
             post(f"{base}/sendPhoto", {"chat_id": chat, "photo": photo_url,
                                        "caption": text, "parse_mode": "HTML"})
             return True
         except Exception as e:
+            photo_ok = False
             log(f"[텔레그램] sendPhoto(HTML) 실패: {e}")
     try:
         post(f"{base}/sendMessage", {"chat_id": chat, "text": text, "parse_mode": "HTML"})
@@ -546,7 +548,7 @@ def _telegram_send(tok, chat, text, photo_url=""):
     except Exception as e:
         log(f"[텔레그램] HTML 전송 실패 → 평문 폴백: {e}")
     plain = html_to_plain(text)
-    if photo_url and len(plain) <= CAPTION_LIMIT:
+    if photo_ok and len(plain) <= CAPTION_LIMIT:
         try:
             post(f"{base}/sendPhoto", {"chat_id": chat, "photo": photo_url, "caption": plain})
             return True
