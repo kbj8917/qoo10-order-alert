@@ -783,7 +783,7 @@ def _notify_new_orders(sak, new_orders, all_orders):
 
 
 def _diag_money(orders, sak=None):
-    """임시 실측 로깅: 금액 관련 필드 구조만 숫자·해시로 출력 (개인정보 없음)."""
+    """임시 실측 로깅 v3: 금액 필드 구조만 숫자·해시로 출력 (개인정보 없음)."""
     import hashlib
 
     def h(no):
@@ -793,50 +793,52 @@ def _diag_money(orders, sak=None):
         return _num(field(o, *names, default=None))
 
     rows = list(orders.items())
-    diag("[DIAG2] raw=" + json.dumps(RAW_STATS, ensure_ascii=False, sort_keys=True))
-    diag(f"[DIAG2] n={len(rows)} rate={fetch_jpy_krw_rate():.4f}")
-    qty_dist, srt_dist = {}, {}
-    tot_eq, sp_eq = 0, 0
-    ship0 = 0
+    cnt = {"SellerDiscount": 0, "Cart_Discount_Seller": 0, "Cart_Discount_Qoo10": 0}
+    odd = []
     for no, o in rows:
+        for k in cnt:
+            if (num(o, k) or 0) > 0:
+                cnt[k] += 1
         q = num(o, "orderQty") or 1
-        qty_dist[str(int(q))] = qty_dist.get(str(int(q)), 0) + 1
-        srt = str(field(o, "shippingRateType", default="?"))
-        srt_dist[srt] = srt_dist.get(srt, 0) + 1
         op = num(o, "orderPrice") or 0
         dc = num(o, "discount") or 0
+        gd = num(o, "Cart_Discount_Qoo10") or 0
+        gs = num(o, "Cart_Discount_Seller") or 0
+        sd = num(o, "SellerDiscount") or 0
         tt = num(o, "total")
-        sp = num(o, "SettlePrice")
-        sr = num(o, "ShippingRate") or 0
-        if sr <= 0:
-            ship0 += 1
-        if tt is not None and abs(tt - (op - dc)) < 1:
-            tot_eq += 1
-        if sp is not None and abs(sp - op * 0.9) <= 1:
-            sp_eq += 1
-    diag("[DIAG2] qty=" + json.dumps(qty_dist, sort_keys=True)
-         + " srt=" + json.dumps(srt_dist, sort_keys=True)
-         + f" ship0={ship0} total=orderPrice-discount {tot_eq}/{len(rows)}"
-         + f" settle=0.9*orderPrice {sp_eq}/{len(rows)}")
-    picks = [r for r in rows if (num(r[1], "orderQty") or 1) >= 2]
-    picks = picks[:5] + [r for r in sorted(rows, key=lambda kv: _order_date(kv[1]) or "", reverse=True)[:3]]
-    codes = [str(field(o, "itemCode", "ItemCode") or "").strip() for _, o in picks]
-    listings = fetch_sheet_context([c for c in codes if c])
-    for i, (no, o) in enumerate(picks, 1):
+        if tt is None:
+            continue
+        base = op * q - dc - gd - gs - sd
+        if abs(tt - base) >= 1:
+            odd.append((no, o, tt, base))
+    diag("[DIAG3] nonzero=" + json.dumps(cnt, sort_keys=True) + f" odd={len(odd)}/{len(rows)}")
+    for i, (no, o, tt, base) in enumerate(odd[:8], 1):
         nums = {}
         for k, v in o.items():
             if re.search(r"(total|price|amount|fee|ship|discount|qty|quant|tax)", k, re.I):
                 n = _num(v)
                 if n is not None:
                     nums[k] = n
+        diag(f"[DIAG3] #{i} no={h(no)} calc_base={base} " + json.dumps(nums, ensure_ascii=False, sort_keys=True))
+    picks = [r for r in sorted(rows, key=lambda kv: _order_date(kv[1]) or "", reverse=True)[:4]]
+    codes = [str(field(o, "itemCode", "ItemCode") or "").strip() for _, o in picks]
+    listings = fetch_sheet_context([c for c in codes if c])
+    rate = fetch_jpy_krw_rate()
+    for i, (no, o) in enumerate(picks, 1):
         code = str(field(o, "itemCode", "ItemCode") or "").strip()
         lst = listings.get(code) if code else None
-        diag(f"[DIAG2] #{i} st={o.get('_status')} no={h(no)} srt={field(o, 'shippingRateType')} row={(lst or {}).get('row')} "
-             + json.dumps(nums, ensure_ascii=False, sort_keys=True))
-        if lst:
-            diag(f"[DIAG2] #{i} listing=" + json.dumps(
-                {k: lst.get(k) for k in ("buy_krw", "shipping_krw", "fee_rate", "margin_krw")},
-                ensure_ascii=False, sort_keys=True))
+        tt = num(o, "total") or 0
+        sr = num(o, "ShippingRate") or 0
+        q = num(o, "orderQty") or 1
+        if not lst:
+            continue
+        fee = _fee_rate(lst)
+        buy = _num(lst.get("buy_krw")) or 0
+        ship = _intl_ship_krw(lst) * q
+        old = tt * (1 - fee) * rate - buy * q - ship
+        new = (tt + sr) * (1 - fee) * rate - buy * q - ship
+        diag(f"[DIAG3] cmp#{i} no={h(no)} qty={q:.0f} total={tt:.0f} ship={sr:.0f} fee={fee} "
+             f"buy={buy:.0f} intl={ship:.0f} old={old:.0f} new={new:.0f} sheet={lst.get('margin_krw')}")
 
 
 def _handle_first_run(sak, path, orders, now):
