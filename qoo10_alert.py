@@ -779,6 +779,43 @@ def _notify_new_orders(sak, new_orders, all_orders):
                photo_url=img_url)
 
 
+def _diag_money(orders, sak=None):
+    """임시 실측 로깅: 금액 관련 필드 구조만 숫자·해시로 출력 (개인정보 없음)."""
+    import hashlib
+    money_re = re.compile(r"(total|price|amount|fee|ship|rate|discount|coupon|qty|quant|tax|"
+                          r"commission|settle|payment|cost|charge|sum|unit)", re.I)
+    items = sorted(orders.items(), key=lambda kv: _order_date(kv[1]) or "", reverse=True)
+    if not items:
+        diag("[DIAG] 조회 주문 0건")
+        return
+    keyset = set()
+    for _, o in orders.items():
+        keyset |= set(o.keys())
+    diag("[DIAG] keys=" + ",".join(sorted(k for k in keyset if k != "_status")))
+    picks = items[:6]
+    codes = [str(field(o, "itemCode", "ItemCode") or "").strip() for _, o in picks]
+    listings = fetch_sheet_context([c for c in codes if c])
+    diag("[DIAG] rate=%.4f" % fetch_jpy_krw_rate())
+    for i, (no, o) in enumerate(picks, 1):
+        h = hashlib.sha1(no.encode()).hexdigest()[:8]
+        nums = {}
+        for k, v in o.items():
+            if not money_re.search(k):
+                continue
+            n = _num(v)
+            if n is not None:
+                nums[k] = n
+        code = str(field(o, "itemCode", "ItemCode") or "").strip()
+        lst = listings.get(code) if code else None
+        row = (lst or {}).get("row")
+        diag(f"[DIAG] #{i} st={o.get('_status')} no={h} row={row} "
+             + json.dumps(nums, ensure_ascii=False, sort_keys=True))
+        if lst:
+            diag(f"[DIAG] #{i} listing=" + json.dumps(
+                {k: lst.get(k) for k in ("buy_krw", "shipping_krw", "fee_rate", "margin_krw")},
+                ensure_ascii=False, sort_keys=True))
+
+
 def _handle_first_run(sak, path, orders, now):
     """캐시 없음: 최근 15분 주문만 실제 신규로 알리고 나머지는 기록만."""
     statuses = {no: str(o.get("_status") or "") for no, o in orders.items()}
@@ -924,6 +961,7 @@ def check_once(sak):
     claim_state = ""
     if gone:
         claim_state = " / 클레임API:" + ("ok" if claim_ok else "불가")
+    _diag_money(orders, sak)
     diag(f"[{now_str}] 조회 {len(orders)}건 "
          f"(1:{counts['1']},2:{counts['2']},3:{counts['3']},4:{counts['4']},5:{counts['5']}) "
          f"/ 신규 {len(new_orders)} / 기록만 {len(shadow)} / 전환 {len(transitions)} "
