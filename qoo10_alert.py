@@ -34,7 +34,6 @@ DEFAULT_FEE_RATE = 0.10       # 큐텐 수수료(기본 10%) — 시트/환경�
 DEFAULT_INTL_SHIP_KRW = 0.0   # 국제배송비 기본값(시트에 없으면 0 = '미포함' 표기)
 DEFAULT_JPY_KRW = 9.0         # 환율 조회 실패 시 폴백
 FIRST_RUN_MINUTES = 15        # 캐시가 없을 때 신규로 인정하는 최근 주문 구간
-RAW_STATS = {}                # 임시: 상태별 원본 행 수 / 고유 주문 수
 
 
 def env(name, default=""):
@@ -148,8 +147,6 @@ def fetch_orders(sak):
             errors.append(f"{st}: {e}")
             log(f"[주문] 상태 {st} 조회 실패: {e}")
             continue
-        RAW_STATS[st] = [len(data.get("ResultObject") or []),
-                         len({str(field(o, 'orderNo', 'OrderNo')) for o in data.get("ResultObject") or []})]
         for o in data.get("ResultObject") or []:
             no = str(field(o, "orderNo", "OrderNo"))
             if no:
@@ -353,13 +350,21 @@ def _fmt_amount(v):
     return f"{n:,.0f}"
 
 
+def _pct_num(v):
+    """'16%' / '16퍼센트' 같은 수수료 표기에서 숫자만 남긴다."""
+    if isinstance(v, str):
+        return v.replace("%", "").replace("퍼센트", "").strip()
+    return v
+
+
 def _fee_rate(listing):
     """큐텐 수수료율(0~1). listing fee_rate/qoo10_fee_rate → env QOO10_FEE_RATE → 10%."""
     raw = None
     if listing:
-        raw = _num(field(listing, "fee_rate", "qoo10_fee_rate", "feeRate", "FeeRate", default=None))
+        raw = _num(_pct_num(field(listing, "fee_rate", "qoo10_fee_rate", "feeRate",
+                                   "FeeRate", default=None)))
     if raw is None:
-        raw = _num(env("QOO10_FEE_RATE"))
+        raw = _num(_pct_num(env("QOO10_FEE_RATE")))
     if raw is None:
         return DEFAULT_FEE_RATE
     if raw > 1:          # 16 / 16% 처럼 퍼센트로 들어온 경우
@@ -386,36 +391,54 @@ def _intl_ship_krw(listing):
     return raw
 
 
+def _item_jpy(o):
+    """물건 대금(엔). Qoo10 total = 단가×수량 − 판매자 할인 이고, 고객 배송비는 별도다."""
+    return _num(field(o, "total", "Total", "orderPrice", "OrderPrice",
+                      "paymentAmount", "PaymentAmount",
+                      "totalPrice", "TotalPrice", "claimPrice", "ClaimPrice"))
+
+
+def _customer_ship_jpy(o):
+    """고객이 결제한 배송비(엔). shippingRateType=Charge면 ShippingRate에 별도로 실려 온다."""
+    v = _num(field(o, "ShippingRate", "shippingRate", "deliveryFee", "DeliveryFee",
+                   "shippingFee", "ShippingFee", default=0))
+    return v if v and v > 0 else 0.0
+
+
 def margin_line(o, listing, rate):
     """예상 정산원화·마진 한 줄 (시트 buy_krw + 주문 엔화 금액이 모두 있을 때만).
 
+    정산 기준 = (물건 대금 total + 고객 결제 배송비 ShippingRate) × (1−수수료) × 환율.
+    시트 '마진 리스팅' N열 수식 `(판매가 M + 고객 결제 배송비 E)`와 같은 기준이다.
+    (Qoo10 total에는 고객 배송비가 빠져 있어 total만 쓰면 주문마다 마진이 과소 계상된다.)
     마진 = 정산액 − 매입가×수량 − 국제배송비×수량.
     국제배송비를 반영하지 못한 경우(0원)에는 '순마진'이라 쓰지 않고
-    '배송비 제외 마진'으로 표기해 흑자 오인을 막는다.
+    '해외배송비 제외 마진'으로 표기해 흑자 오인을 막는다.
     """
     if not listing:
         return ""
     buy_krw = _num(field(listing, "buy_krw", "buyKrw"))
-    total = _num(field(o, "total", "Total", "orderPrice", "OrderPrice",
-                       "paymentAmount", "PaymentAmount",
-                       "totalPrice", "TotalPrice", "claimPrice", "ClaimPrice"))
-    if not buy_krw or buy_krw <= 0 or not total or total <= 0:
+    item_jpy = _item_jpy(o)
+    if not buy_krw or buy_krw <= 0 or not item_jpy or item_jpy <= 0:
         return ""
     qty = _num(field(o, "orderQty", "OrderQty", "qty", "Qty",
                      "quantity", "Quantity", default=1))
     qty = qty if qty and qty > 0 else 1
     rate = rate or fetch_jpy_krw_rate()
     fee = _fee_rate(listing)
-    ship_krw = _intl_ship_krw(listing) * qty   # 단가 기준 배송비 × 수량
-    settle = total * (1 - fee) * rate
+    ship_jpy = _customer_ship_jpy(o)          # 고객이 낸 배송비 (수량 합계 금액)
+    paid_jpy = item_jpy + ship_jpy            # 정산 기준 금액
+    ship_krw = _intl_ship_krw(listing) * qty  # 단가 기준 국제배송비 × 수량
+    settle = paid_jpy * (1 - fee) * rate
     margin = settle - buy_krw * qty - ship_krw
     fee_pct = f"{fee * 100:.2f}".rstrip("0").rstrip(".")
+    base = f"물건 ¥{item_jpy:,.0f}" + (f"+배송 ¥{ship_jpy:,.0f}" if ship_jpy > 0 else "")
     if ship_krw > 0:
         line = (f"💰 예상정산 약 {settle:,.0f}원 · 순마진 약 {margin:,.0f}원 "
-                f"(배송비 {ship_krw:,.0f}원·수수료 {fee_pct}%·환율 {rate:.2f})")
+                f"({base} · 해외배송 {ship_krw:,.0f}원 · 수수료 {fee_pct}%·환율 {rate:.2f})")
     else:
-        line = (f"💰 예상정산 약 {settle:,.0f}원 · 배송비 제외 마진 약 {margin:,.0f}원 "
-                f"(국제배송비 미포함 · 수수료 {fee_pct}%·환율 {rate:.2f})")
+        line = (f"💰 예상정산 약 {settle:,.0f}원 · 해외배송비 제외 마진 약 {margin:,.0f}원 "
+                f"({base} · 수수료 {fee_pct}%·환율 {rate:.2f})")
     # 시트가 직접 계산해 내려준 마진(해외배송비·부가세 환급까지 반영)이 있으면 함께 표기
     sheet_margin = _num(field(listing, "margin_krw", "MarginKrw",
                               "final_margin_krw", "FinalMarginKrw", default=None))
@@ -451,9 +474,8 @@ def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_origin
     opt = str(field(o, "option", "Option", "optionCode", "optionName", "OptionName",
                     "itemOption", "ItemOption") or "").strip()
     qty = str(field(o, "orderQty", "OrderQty", "qty", "Qty", "quantity", "Quantity") or "").strip()
-    total = _fmt_amount(field(o, "total", "Total", "orderPrice", "OrderPrice",
-                              "paymentAmount", "PaymentAmount",
-                              "totalPrice", "TotalPrice", "claimPrice", "ClaimPrice"))
+    item_jpy = _item_jpy(o)
+    ship_jpy = _customer_ship_jpy(o)
     buyer = str(field(o, "buyer", "Buyer") or "").strip()
     receiver = str(field(o, "receiver", "Receiver", "receiverName", "ReceiverName") or "").strip()
     memo = str(field(o, "shippingMsg", "ShippingMsg", "deliveryMemo", "DeliveryMemo", "memo") or "").strip()
@@ -480,8 +502,11 @@ def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_origin
             lines.append(f"옵션: {esc(truncate(opt, opt_limit))}")
     if qty:
         lines.append(f"수량: {esc(qty)}")
-    if total:
-        lines.append(f"금액: ¥{esc(total)}")
+    if item_jpy:
+        amount = f"¥{esc(_fmt_amount(item_jpy))}"
+        if ship_jpy > 0:
+            amount += f" + 배송 ¥{esc(_fmt_amount(ship_jpy))}"
+        lines.append(f"금액: {amount}")
     if receiver and receiver != buyer:
         lines.append(f"수령인: {esc(receiver)}")
     if buyer:
@@ -782,65 +807,6 @@ def _notify_new_orders(sak, new_orders, all_orders):
                photo_url=img_url)
 
 
-def _diag_money(orders, sak=None):
-    """임시 실측 로깅 v3: 금액 필드 구조만 숫자·해시로 출력 (개인정보 없음)."""
-    import hashlib
-
-    def h(no):
-        return hashlib.sha1(str(no).encode()).hexdigest()[:8]
-
-    def num(o, *names):
-        return _num(field(o, *names, default=None))
-
-    rows = list(orders.items())
-    cnt = {"SellerDiscount": 0, "Cart_Discount_Seller": 0, "Cart_Discount_Qoo10": 0}
-    odd = []
-    for no, o in rows:
-        for k in cnt:
-            if (num(o, k) or 0) > 0:
-                cnt[k] += 1
-        q = num(o, "orderQty") or 1
-        op = num(o, "orderPrice") or 0
-        dc = num(o, "discount") or 0
-        gd = num(o, "Cart_Discount_Qoo10") or 0
-        gs = num(o, "Cart_Discount_Seller") or 0
-        sd = num(o, "SellerDiscount") or 0
-        tt = num(o, "total")
-        if tt is None:
-            continue
-        base = op * q - dc - gd - gs - sd
-        if abs(tt - base) >= 1:
-            odd.append((no, o, tt, base))
-    diag("[DIAG3] nonzero=" + json.dumps(cnt, sort_keys=True) + f" odd={len(odd)}/{len(rows)}")
-    for i, (no, o, tt, base) in enumerate(odd[:8], 1):
-        nums = {}
-        for k, v in o.items():
-            if re.search(r"(total|price|amount|fee|ship|discount|qty|quant|tax)", k, re.I):
-                n = _num(v)
-                if n is not None:
-                    nums[k] = n
-        diag(f"[DIAG3] #{i} no={h(no)} calc_base={base} " + json.dumps(nums, ensure_ascii=False, sort_keys=True))
-    picks = [r for r in sorted(rows, key=lambda kv: _order_date(kv[1]) or "", reverse=True)[:4]]
-    codes = [str(field(o, "itemCode", "ItemCode") or "").strip() for _, o in picks]
-    listings = fetch_sheet_context([c for c in codes if c])
-    rate = fetch_jpy_krw_rate()
-    for i, (no, o) in enumerate(picks, 1):
-        code = str(field(o, "itemCode", "ItemCode") or "").strip()
-        lst = listings.get(code) if code else None
-        tt = num(o, "total") or 0
-        sr = num(o, "ShippingRate") or 0
-        q = num(o, "orderQty") or 1
-        if not lst:
-            continue
-        fee = _fee_rate(lst)
-        buy = _num(lst.get("buy_krw")) or 0
-        ship = _intl_ship_krw(lst) * q
-        old = tt * (1 - fee) * rate - buy * q - ship
-        new = (tt + sr) * (1 - fee) * rate - buy * q - ship
-        diag(f"[DIAG3] cmp#{i} no={h(no)} qty={q:.0f} total={tt:.0f} ship={sr:.0f} fee={fee} "
-             f"buy={buy:.0f} intl={ship:.0f} old={old:.0f} new={new:.0f} sheet={lst.get('margin_krw')}")
-
-
 def _handle_first_run(sak, path, orders, now):
     """캐시 없음: 최근 15분 주문만 실제 신규로 알리고 나머지는 기록만."""
     statuses = {no: str(o.get("_status") or "") for no, o in orders.items()}
@@ -986,7 +952,6 @@ def check_once(sak):
     claim_state = ""
     if gone:
         claim_state = " / 클레임API:" + ("ok" if claim_ok else "불가")
-    _diag_money(orders, sak)
     diag(f"[{now_str}] 조회 {len(orders)}건 "
          f"(1:{counts['1']},2:{counts['2']},3:{counts['3']},4:{counts['4']},5:{counts['5']}) "
          f"/ 신규 {len(new_orders)} / 기록만 {len(shadow)} / 전환 {len(transitions)} "

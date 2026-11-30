@@ -19,9 +19,12 @@ python qoo10_alert.py --probe    # 배송/클레임 API 점검 (건수만 출력
 
 ## 카드 구성
 - 상품/옵션 한글 번역(+원문), 수량, 금액, 수령인(구매자와 다를 때), 📝 배송메모, 상태
-- 💰 예상정산·마진: 시트 `buy_krw` + 주문 엔화 금액 → `정산 = total × (1 − 수수료율) × 환율`, `마진 = 정산 − buy_krw × 수량 − 국제배송비 × 수량`
-  - 국제배송비가 반영된 경우: `순마진 약 X원 (배송비 Y원·수수료 10%·환율 9.00)`
-  - 시트/설정에 국제배송비가 없어 0원인 경우: `배송비 제외 마진 약 X원 (국제배송비 미포함 · 수수료 10%·환율 9.00)` — 배송비를 빼면 적자인 주문을 흑자로 오해하지 않게 '순마진'이라 쓰지 않는다
+- 금액: `금액: ¥2,158 + 배송 ¥590` — 물건 대금(수량 합계, 판매자 할인 반영)과 고객 결제 배송비를 나눠 표기
+- 💰 예상정산·마진: 시트 `buy_krw` + 주문 엔화 금액 → `정산 = (물건 대금 total + 고객 결제 배송비 ShippingRate) × (1 − 수수료율) × 환율`, `마진 = 정산 − buy_krw × 수량 − 국제배송비 × 수량`
+  - 정산 기준을 `total`만으로 잡으면 고객이 낸 배송비가 빠져 주문마다 마진이 과소 계상된다(실측 187/195건 `ShippingRate` 590~1,230엔). 시트 `마진 리스팅` N열 수식 `(판매가 M + 고객 결제 배송비 E)`와 같은 기준으로 맞췄다.
+  - Qoo10 `total` = `orderPrice(단가) × orderQty − discount(판매자 할인)` = **수량 합계 금액**(고객 배송비 미포함). 따라서 `total`에 수량을 다시 곱하지 않고, 매입가·국제배송비에만 수량을 곱한다. `Cart_Discount_Qoo10`(큐텐 부담 쿠폰)은 `total`에 반영되지 않는다.
+  - 국제배송비가 반영된 경우: `순마진 약 X원 (물건 ¥1,998+배송 ¥590 · 해외배송 4,990원 · 수수료 16%·환율 8.37)`
+  - 시트/설정에 국제배송비가 없어 0원인 경우: `해외배송비 제외 마진 약 X원 (물건 ¥1,998+배송 ¥590 · 수수료 16%·환율 8.37)` — 해외배송비를 빼면 적자인 주문을 흑자로 오해하지 않게 '순마진'이라 쓰지 않는다
   - 시트가 계산한 `margin_krw`가 함께 내려오면 줄 끝에 `· 시트 마진 Z원` 추가
   - 수수료율: `listing.fee_rate`/`qoo10_fee_rate` → `QOO10_FEE_RATE` → 10% (16·0.16 표기 모두 허용)
   - 국제배송비: `listing.shipping_krw`/`intl_ship_krw`/`delivery_krw` → `QOO10_INTL_SHIP_KRW` → 0원 (단가 기준 × 수량)
@@ -30,6 +33,12 @@ python qoo10_alert.py --probe    # 배송/클레임 API 점검 (건수만 출력
 - 사진 캡션 1024자 제한: 넘치면 제목/옵션을 줄여 사진이 탈락하지 않게 함
 - HTML 이스케이프는 `format_order` 안에서 한 번만 한다(`status_line`은 원문으로 넘긴다) — 이중 `&amp;` 없음
 - ❌ 취소/클레임 카드: `itemTitle`/`ItemName`/`GoodsName`, `option`/`OptionName`, `orderQty`/`Qty`/`Quantity`, `total`/`TotalPrice`/`ClaimPrice`, `orderDate`/`ClaimDate`, `claimReason`/`CancelReason` 등 필드명 차이를 흡수한다. claim API가 `orderNo`만 돌려줘도 `헤더 → 주문번호 → 클레임 상태` 3줄로 깔끔하게 렌더링된다.
+
+## 단위 테스트
+```
+python3 -m unittest discover -s tests -t .     # 표준 라이브러리 unittest만 사용
+```
+- `tests/test_margin.py`: 정산 기준(물건+고객배송비), 수량 합계 `total`, 수수료율 표기, 해외배송비 미포함 라벨, 카드 금액 줄, 캡션 1024자 제한.
 
 ## 상태 파일 `seen_orders.json`
 ```json
