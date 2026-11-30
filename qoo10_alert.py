@@ -34,6 +34,7 @@ DEFAULT_FEE_RATE = 0.10       # 큐텐 수수료(기본 10%) — 시트/환경�
 DEFAULT_INTL_SHIP_KRW = 0.0   # 국제배송비 기본값(시트에 없으면 0 = '미포함' 표기)
 DEFAULT_JPY_KRW = 9.0         # 환율 조회 실패 시 폴백
 FIRST_RUN_MINUTES = 15        # 캐시가 없을 때 신규로 인정하는 최근 주문 구간
+RAW_STATS = {}                # 임시: 상태별 원본 행 수 / 고유 주문 수
 
 
 def env(name, default=""):
@@ -147,6 +148,8 @@ def fetch_orders(sak):
             errors.append(f"{st}: {e}")
             log(f"[주문] 상태 {st} 조회 실패: {e}")
             continue
+        RAW_STATS[st] = [len(data.get("ResultObject") or []),
+                         len({str(field(o, 'orderNo', 'OrderNo')) for o in data.get("ResultObject") or []})]
         for o in data.get("ResultObject") or []:
             no = str(field(o, "orderNo", "OrderNo"))
             if no:
@@ -782,36 +785,56 @@ def _notify_new_orders(sak, new_orders, all_orders):
 def _diag_money(orders, sak=None):
     """임시 실측 로깅: 금액 관련 필드 구조만 숫자·해시로 출력 (개인정보 없음)."""
     import hashlib
-    money_re = re.compile(r"(total|price|amount|fee|ship|rate|discount|coupon|qty|quant|tax|"
-                          r"commission|settle|payment|cost|charge|sum|unit)", re.I)
-    items = sorted(orders.items(), key=lambda kv: _order_date(kv[1]) or "", reverse=True)
-    if not items:
-        diag("[DIAG] 조회 주문 0건")
-        return
-    keyset = set()
-    for _, o in orders.items():
-        keyset |= set(o.keys())
-    diag("[DIAG] keys=" + ",".join(sorted(k for k in keyset if k != "_status")))
-    picks = items[:6]
+
+    def h(no):
+        return hashlib.sha1(str(no).encode()).hexdigest()[:8]
+
+    def num(o, *names):
+        return _num(field(o, *names, default=None))
+
+    rows = list(orders.items())
+    diag("[DIAG2] raw=" + json.dumps(RAW_STATS, ensure_ascii=False, sort_keys=True))
+    diag(f"[DIAG2] n={len(rows)} rate={fetch_jpy_krw_rate():.4f}")
+    qty_dist, srt_dist = {}, {}
+    tot_eq, sp_eq = 0, 0
+    ship0 = 0
+    for no, o in rows:
+        q = num(o, "orderQty") or 1
+        qty_dist[str(int(q))] = qty_dist.get(str(int(q)), 0) + 1
+        srt = str(field(o, "shippingRateType", default="?"))
+        srt_dist[srt] = srt_dist.get(srt, 0) + 1
+        op = num(o, "orderPrice") or 0
+        dc = num(o, "discount") or 0
+        tt = num(o, "total")
+        sp = num(o, "SettlePrice")
+        sr = num(o, "ShippingRate") or 0
+        if sr <= 0:
+            ship0 += 1
+        if tt is not None and abs(tt - (op - dc)) < 1:
+            tot_eq += 1
+        if sp is not None and abs(sp - op * 0.9) <= 1:
+            sp_eq += 1
+    diag("[DIAG2] qty=" + json.dumps(qty_dist, sort_keys=True)
+         + " srt=" + json.dumps(srt_dist, sort_keys=True)
+         + f" ship0={ship0} total=orderPrice-discount {tot_eq}/{len(rows)}"
+         + f" settle=0.9*orderPrice {sp_eq}/{len(rows)}")
+    picks = [r for r in rows if (num(r[1], "orderQty") or 1) >= 2]
+    picks = picks[:5] + [r for r in sorted(rows, key=lambda kv: _order_date(kv[1]) or "", reverse=True)[:3]]
     codes = [str(field(o, "itemCode", "ItemCode") or "").strip() for _, o in picks]
     listings = fetch_sheet_context([c for c in codes if c])
-    diag("[DIAG] rate=%.4f" % fetch_jpy_krw_rate())
     for i, (no, o) in enumerate(picks, 1):
-        h = hashlib.sha1(no.encode()).hexdigest()[:8]
         nums = {}
         for k, v in o.items():
-            if not money_re.search(k):
-                continue
-            n = _num(v)
-            if n is not None:
-                nums[k] = n
+            if re.search(r"(total|price|amount|fee|ship|discount|qty|quant|tax)", k, re.I):
+                n = _num(v)
+                if n is not None:
+                    nums[k] = n
         code = str(field(o, "itemCode", "ItemCode") or "").strip()
         lst = listings.get(code) if code else None
-        row = (lst or {}).get("row")
-        diag(f"[DIAG] #{i} st={o.get('_status')} no={h} row={row} "
+        diag(f"[DIAG2] #{i} st={o.get('_status')} no={h(no)} srt={field(o, 'shippingRateType')} row={(lst or {}).get('row')} "
              + json.dumps(nums, ensure_ascii=False, sort_keys=True))
         if lst:
-            diag(f"[DIAG] #{i} listing=" + json.dumps(
+            diag(f"[DIAG2] #{i} listing=" + json.dumps(
                 {k: lst.get(k) for k in ("buy_krw", "shipping_krw", "fee_rate", "margin_krw")},
                 ensure_ascii=False, sort_keys=True))
 
