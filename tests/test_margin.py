@@ -120,5 +120,232 @@ class CardAmountTest(unittest.TestCase):
         self.assertLessEqual(len(text), qa.CAPTION_LIMIT)
 
 
+class UrlParsingTest(unittest.TestCase):
+    """시트 H열·Q열·Y열 어디에 URL이 몇 개 들어 있어도 1~2개로 정리한다."""
+
+    def test_two_urls_in_one_cell_by_newline_comma_space(self):
+        cell = ("https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A1\n"
+                "https://www.musinsa.com/products/7787467")
+        self.assertEqual(qa.parse_urls(cell), [
+            "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A1",
+            "https://www.musinsa.com/products/7787467"])
+        self.assertEqual(len(qa.parse_urls("https://a.com/1, https://b.com/2")), 2)
+        self.assertEqual(len(qa.parse_urls("https://a.com/1 https://b.com/2")), 2)
+
+    def test_duplicates_and_extra_urls(self):
+        self.assertEqual(qa.parse_urls("https://a.com/1 https://a.com/1"), ["https://a.com/1"])
+        self.assertEqual(len(qa.parse_urls("https://a.com/1 https://b.com/2 https://c.com/3")), 2)
+
+    def test_trailing_punctuation_is_trimmed(self):
+        self.assertEqual(qa.parse_urls("매입처: https://a.com/1)."), ["https://a.com/1"])
+
+    def test_listing_url_fields_are_merged(self):
+        listing = {"url": "https://a.com/1", "url2": "https://b.com/2", "urls": ["https://c.com/3"]}
+        self.assertEqual(qa.extract_listing_urls(listing), ["https://a.com/1", "https://b.com/2"])
+
+    def test_listing_without_url(self):
+        self.assertEqual(qa.extract_listing_urls({"buy_krw": 1000}), [])
+        self.assertEqual(qa.extract_listing_urls(None), [])
+
+
+class ShippingEstimateTest(unittest.TestCase):
+    """K열(예상 해외배송비)이 비었을 때 상품명 키워드로 추정한다."""
+
+    def test_small_makeup(self):
+        self.assertEqual(qa.estimate_intl_shipping("라카 데빌 멜팅 립 틴트 4g"), 4990)
+        self.assertEqual(qa.estimate_intl_shipping("클리오 아이라이너"), 4990)
+
+    def test_skincare(self):
+        self.assertEqual(qa.estimate_intl_shipping("유시몰 핸드크림"), 6506)
+        self.assertEqual(qa.estimate_intl_shipping("토리든 세럼"), 6506)
+
+    def test_bulk_or_set(self):
+        self.assertEqual(qa.estimate_intl_shipping("닥터지 2개 세트"), 8500)
+        self.assertEqual(qa.estimate_intl_shipping("히알루론 세럼패드 70매"), 8500)
+        self.assertEqual(qa.estimate_intl_shipping("대용량 바디워시"), 8500)
+
+    def test_default(self):
+        self.assertEqual(qa.estimate_intl_shipping("이름 모를 잡화"), 5500)
+        self.assertEqual(qa.estimate_intl_shipping(""), 5500)
+
+
+PAGE_JSONLD = """<html><head>
+<script type="application/ld+json">{"@type":"Product","offers":[{"price":"8840","priceCurrency":"KRW"}]}</script>
+</head><body>\uc0c1\ud488</body></html>"""
+
+PAGE_META = """<html><head>
+<meta property="product:price:amount" content="8,840"/>
+<meta property="product:price:currency" content="KRW"/>
+</head></html>"""
+
+PAGE_SALE = '<html><script>var opt = {"salePrice":8840,"originPrice":12000};</script></html>'
+
+PAGE_BLOCKED = "<html><body>Access Denied</body></html>"
+
+
+class PagePriceTest(unittest.TestCase):
+    def test_jsonld(self):
+        self.assertEqual(qa.extract_page_price(PAGE_JSONLD), (8840.0, "KRW", "JSON-LD"))
+
+    def test_meta(self):
+        self.assertEqual(qa.extract_page_price(PAGE_META), (8840.0, "KRW", "meta"))
+
+    def test_embedded_sale_price(self):
+        self.assertEqual(qa.extract_page_price(PAGE_SALE), (8840.0, "KRW", "salePrice"))
+
+    def test_not_found(self):
+        self.assertIsNone(qa.extract_page_price(PAGE_BLOCKED))
+
+    def test_lowest_offer_wins(self):
+        page = ('<script type="application/ld+json">{"offers":['
+                '{"price":"9900","priceCurrency":"KRW"},'
+                '{"price":"7900","priceCurrency":"KRW"}]}</script>')
+        self.assertEqual(qa.extract_page_price(page)[0], 7900)
+
+
+LISTING = {"buy_krw": 8000, "fee_rate": 0.26, "ko_title": "라카 데빌 멜팅 립 틴트",
+           "shipping_krw": 4990}
+URL_A = "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo=A1"
+URL_B = "https://www.musinsa.com/products/7787467"
+
+
+def fetcher(mapping):
+    """url → (price, status) 가짜 매입처 조회."""
+    return lambda url: mapping.get(url, (None, "차단(403)"))
+
+
+class ResolvePricingTest(unittest.TestCase):
+    def setUp(self):
+        self._env = os.environ.get("PRICE_LOOKUP")
+        os.environ["PRICE_LOOKUP"] = "1"
+
+    def tearDown(self):
+        if self._env is None:
+            os.environ.pop("PRICE_LOOKUP", None)
+        else:
+            os.environ["PRICE_LOOKUP"] = self._env
+
+    def test_single_url_cheaper_than_sheet(self):
+        listing = dict(LISTING, url=URL_A)
+        p = qa.resolve_pricing(order(), listing, RATE,
+                               live_fetcher=fetcher({URL_A: (7000, "ok")}),
+                               naver_fetcher=lambda q: (7500, "ok"))
+        self.assertEqual(p["buy_krw"], 7000)
+        self.assertIn("URL1 실시간 기준", p["basis"])
+        self.assertIn("최저 매입가: 7,000원", p["basis"])
+        self.assertIn("시트 8,000", p["basis"])
+        self.assertIn("네이버 최저가 7,500", p["basis"])
+
+    def test_two_urls_take_the_lowest(self):
+        listing = dict(LISTING, url=URL_A, url2=URL_B)
+        p = qa.resolve_pricing(order(), listing, RATE,
+                               live_fetcher=fetcher({URL_A: (7600, "ok"), URL_B: (6900, "ok")}),
+                               naver_fetcher=lambda q: (None, "미설정"))
+        self.assertEqual(p["buy_krw"], 6900)
+        self.assertIn("URL2 실시간 기준", p["basis"])
+        self.assertIn("URL1 실시간 7,600", p["basis"])
+
+    def test_blocked_url_falls_back_to_sheet(self):
+        listing = dict(LISTING, url=URL_A)
+        p = qa.resolve_pricing(order(), listing, RATE,
+                               live_fetcher=fetcher({URL_A: (None, "차단(403)")}),
+                               naver_fetcher=lambda q: (None, "미설정"))
+        self.assertEqual(p["buy_krw"], 8000)
+        self.assertIn("시트 기준", p["basis"])
+        self.assertIn("URL1 차단(403)", p["basis"])
+        self.assertIn("네이버 미설정", p["basis"])
+
+    def test_naver_can_win(self):
+        listing = dict(LISTING, url=URL_A)
+        p = qa.resolve_pricing(order(), listing, RATE,
+                               live_fetcher=fetcher({URL_A: (None, "타임아웃")}),
+                               naver_fetcher=lambda q: (7200, "ok"))
+        self.assertEqual(p["buy_krw"], 7200)
+        self.assertIn("네이버 최저가 기준", p["basis"])
+
+    def test_absurdly_low_live_price_is_ignored(self):
+        """시트 매입가의 절반보다 싼 실시간 값은 다른 상품을 집은 것으로 보고 버린다."""
+        listing = dict(LISTING, url=URL_A)
+        p = qa.resolve_pricing(order(), listing, RATE,
+                               live_fetcher=fetcher({URL_A: (1200, "ok")}),
+                               naver_fetcher=lambda q: (None, "미설정"))
+        self.assertEqual(p["buy_krw"], 8000)
+        self.assertIn("URL1 무시(급락)", p["basis"])
+
+    def test_lookup_can_be_turned_off(self):
+        os.environ["PRICE_LOOKUP"] = "0"
+        listing = dict(LISTING, url=URL_A)
+        calls = []
+        p = qa.resolve_pricing(order(), listing, RATE,
+                               live_fetcher=lambda u: calls.append(u) or (1000, "ok"),
+                               naver_fetcher=lambda q: (1000, "ok"))
+        self.assertEqual(p["buy_krw"], 8000)
+        self.assertEqual(calls, [])
+
+    def test_no_buy_price_at_all(self):
+        self.assertIsNone(qa.resolve_pricing(order(), {"fee_rate": 0.26}, RATE,
+                                             live_fetcher=lambda u: (None, "실패"),
+                                             naver_fetcher=lambda q: (None, "미설정")))
+
+    def test_fetcher_exception_does_not_break_alert(self):
+        def boom(_url):
+            raise RuntimeError("network down")
+        listing = dict(LISTING, url=URL_A)
+        p = qa.resolve_pricing(order(), listing, RATE, live_fetcher=boom,
+                               naver_fetcher=lambda q: (None, "미설정"))
+        self.assertEqual(p["buy_krw"], 8000)
+        self.assertIn("URL1 실패", p["basis"])
+
+
+class EnrichAndCardTest(unittest.TestCase):
+    def test_missing_sheet_shipping_is_estimated(self):
+        listing = {"buy_krw": 14900, "fee_rate": 0.16, "shipping_krw": None,
+                   "ko_title": "라카 데빌 멜팅 립 틴트"}
+        enriched = qa.enrich_listing(order(), listing)
+        self.assertEqual(enriched["shipping_krw"], 4990)
+        self.assertTrue(enriched["shipping_estimated"])
+        line = qa.margin_line(order(), enriched, RATE)
+        self.assertIn("해외배송 약 4,990원(추정)", line)
+        self.assertIn("순마진", line)
+
+    def test_zero_sheet_shipping_is_replaced_by_estimate(self):
+        listing = {"buy_krw": 14900, "shipping_krw": 0, "ko_title": "세럼"}
+        enriched = qa.enrich_listing(order(), listing)
+        self.assertEqual(enriched["shipping_krw"], 6506)
+
+    def test_existing_sheet_shipping_is_kept(self):
+        listing = {"buy_krw": 14900, "shipping_krw": 4990, "ko_title": "립 틴트"}
+        enriched = qa.enrich_listing(order(), listing)
+        self.assertEqual(enriched["shipping_krw"], 4990)
+        self.assertFalse(enriched.get("shipping_estimated"))
+
+    def test_margin_line_uses_pricing_buy_price(self):
+        line = qa.margin_line(order(), listing(), RATE, pricing={"buy_krw": 7000})
+        settle = (1998 + 590) * (1 - 0.16) * RATE
+        self.assertIn(f"순마진 약 {settle - 7000 - 4990:,.0f}원", line)
+
+    def test_card_shows_basis_line(self):
+        pricing = {"buy_krw": 7000,
+                   "basis": "최저 매입가: 7,000원 (URL1 실시간 기준 · 시트 8,000 · 네이버 미설정)"}
+        text = qa.format_order(order(), listing=listing(), rate=RATE, pricing=pricing)
+        self.assertIn("🏷 최저 매입가: 7,000원", text)
+        self.assertIn("순마진", text)
+
+    def test_card_stays_within_caption_limit_with_basis(self):
+        o = order(itemTitle="아주 긴 일본어 상품명 " * 20, option="옵션 " * 30)
+        pricing = {"buy_krw": 7000, "basis": "최저 매입가: 7,000원 (" + "·" * 40 + ")"}
+        text = qa.format_order(o, listing=listing(), rate=RATE, pricing=pricing)
+        self.assertLessEqual(len(text), qa.CAPTION_LIMIT)
+
+    def test_prepare_listing_returns_both(self):
+        os.environ["PRICE_LOOKUP"] = "0"
+        try:
+            enriched, pricing = qa.prepare_listing({}, dict(LISTING, url=URL_A), RATE)
+        finally:
+            os.environ.pop("PRICE_LOOKUP", None)
+        self.assertEqual(enriched["shipping_krw"], 4990)
+        self.assertEqual(pricing["buy_krw"], 8000)
+
+
 if __name__ == "__main__":
     unittest.main()

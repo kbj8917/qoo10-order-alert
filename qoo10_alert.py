@@ -14,11 +14,13 @@ import html
 import json
 import os
 import re
+import socket
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 API_BASE = "https://api.qoo10.jp/GMKT.INC.Front.QAPIService/ebayjapan.qapi"
@@ -34,6 +36,10 @@ DEFAULT_FEE_RATE = 0.10       # 큐텐 수수료(기본 10%) — 시트/환경�
 DEFAULT_INTL_SHIP_KRW = 0.0   # 국제배송비 기본값(시트에 없으면 0 = '미포함' 표기)
 DEFAULT_JPY_KRW = 9.0         # 환율 조회 실패 시 폴백
 FIRST_RUN_MINUTES = 15        # 캐시가 없을 때 신규로 인정하는 최근 주문 구간
+MAX_LISTING_URLS = 2          # 매입처 URL 은 1~2개까지 비교한다
+LIVE_PRICE_TIMEOUT = 4.0      # 매입처 실시간 가격 조회 타임아웃(초)
+NAVER_SHOP_API = "https://openapi.naver.com/v1/search/shop.json"
+NAVER_SHOP_JSON = "https://search.shopping.naver.com/api/search/all"
 
 
 def env(name, default=""):
@@ -391,6 +397,379 @@ def _intl_ship_krw(listing):
     return raw
 
 
+# ------------------------------------------------- 매입가 최저가 비교 · 해외배송비 추정
+_URL_RE = re.compile(r"https?://[^\s,;|'\"<>()\[\]{}]+", re.I)
+_PRICE_META_KEYS = ("product:price:amount", "og:price:amount", "product:price")
+_PRICE_META_CURRENCY = ("product:price:currency", "og:price:currency")
+# 몰이 HTML 안에 심어 두는 판매가 필드 (구조화 데이터가 없을 때만 쓴다)
+_SALE_PRICE_PATTERNS = (
+    ("salePrice", r'"salePrice"\s*:\s*"?([\d,]{3,12})'),
+    ("finalPrice", r'"finalPrice"\s*:\s*"?([\d,]{3,12})'),
+    ("sellingPrice", r'"sellingPrice"\s*:\s*"?([\d,]{3,12})'),
+    ("discountedPrice", r'"discountedPrice"\s*:\s*"?([\d,]{3,12})'),
+    ("customerPrice", r'"customerPrice"\s*:\s*"?([\d,]{3,12})'),
+)
+# 상품명 키워드 → 예상 해외배송비(원). 위에서부터 먼저 맞는 규칙을 쓴다.
+_SHIP_ESTIMATE_RULES = (
+    (8500, "대용량·세트", ("대용량", "세트", "기획", "1+1", "2개", "3개", "2입", "3입",
+                          "패드", "박스", "선물세트", "점보", "jumbo", "대형", "멀티", "리필")),
+    (6506, "스킨케어", ("스킨", "로션", "크림", "세럼", "앰플", "토너", "에센스", "미스트",
+                       "클렌징", "폼", "샴푸", "바디", "핸드", "마스크", "팩", "선크림", "선케어",
+                       "오일", "워시", "헤어", "향수", "쿠션", "파운데", "비비", "프라이머")),
+    (4990, "소형 메이크업", ("립", "틴트", "아이라이너", "라이너", "마스카라", "섀도", "브로우",
+                            "아이브로우", "네일", "매니큐어", "컨실러", "하이라이터", "블러셔",
+                            "펜슬", "스틱", "파우더", "치크", "아이섀도")),
+)
+DEFAULT_SHIP_ESTIMATE_KRW = 5500
+
+
+def parse_urls(*values):
+    """문자열·리스트 어디에 있든 URL만 뽑아 순서대로 중복 없이 최대 2개.
+
+    시트 H열(상품 URL)·Q열(URL원본)·Y열(비교 URL)에 줄바꿈·공백·쉼표로
+    URL이 2개 붙어 있어도 각각을 따로 꺼낸다.
+    """
+    out = []
+    for v in values:
+        if isinstance(v, (list, tuple, set)):
+            out.extend(parse_urls(*list(v)))
+            continue
+        for raw in _URL_RE.findall(str(v or "")):
+            u = raw.rstrip(".,;:)]}>\"'")
+            if u and u not in out:
+                out.append(u)
+    return out[:MAX_LISTING_URLS]
+
+
+def extract_listing_urls(listing):
+    """웹훅 JSON(listing)의 URL 필드 전부에서 매입처 URL을 1~2개 모은다."""
+    if not isinstance(listing, dict):
+        return []
+    vals = [v for k, v in listing.items() if "url" in str(k).lower() and v]
+    return parse_urls(*vals)
+
+
+def estimate_intl_shipping(name):
+    """상품명 키워드로 예상 해외배송비(원)를 추정. 못 알아보면 기본 5,500원.
+
+    시트 K열(예상 해외배송비)이 비어 있거나 0일 때만 쓴다(알림에 '(추정)' 표기).
+    """
+    s = str(name or "").lower()
+    for amount, _, keys in _SHIP_ESTIMATE_RULES:
+        if any(k in s for k in keys):
+            return amount
+    return DEFAULT_SHIP_ESTIMATE_KRW
+
+
+def _live_timeout():
+    try:
+        return max(1.0, float(env("LIVE_PRICE_TIMEOUT", str(LIVE_PRICE_TIMEOUT)) or LIVE_PRICE_TIMEOUT))
+    except ValueError:
+        return LIVE_PRICE_TIMEOUT
+
+
+def _price_num(v):
+    n = _num(str(v).replace(" ", "").replace(",", ""))
+    return n if n and n > 0 else None
+
+
+def _collect_jsonld(node, out, depth=0):
+    """JSON-LD 안의 (price, priceCurrency) 쌍을 모은다 (offers 가 중첩·배열이어도)."""
+    if depth > 6:
+        return
+    if isinstance(node, dict):
+        price = node.get("price")
+        if price in (None, ""):
+            price = node.get("lowPrice")
+        cur = node.get("priceCurrency") or ""
+        if price not in (None, ""):
+            out.append((price, str(cur).upper(), "JSON-LD"))
+        for v in node.values():
+            _collect_jsonld(v, out, depth + 1)
+    elif isinstance(node, (list, tuple)):
+        for v in node:
+            _collect_jsonld(v, out, depth + 1)
+
+
+def _meta_tags(html_text):
+    tags = {}
+    for attrs in re.findall(r"<meta\s+([^>]*?)/?>", html_text, re.I):
+        d = {k.lower(): v for k, v in re.findall(r"([\w:.-]+)\s*=\s*[\"']([^\"']*)[\"']", attrs)}
+        key = (d.get("property") or d.get("name") or "").strip().lower()
+        if key and key not in tags:
+            tags[key] = d.get("content", "")
+    return tags
+
+
+def extract_page_price(html_text):
+    """상품 페이지 HTML → (가격, 통화, 근거) 후보 중 최저값. 못 찾으면 None.
+
+    JSON-LD → meta(product:price:amount) → 몰 내장 판매가 필드 순으로 본다.
+    """
+    text = html_text or ""
+    cands = []
+    for block in re.findall(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+                            text, re.I | re.S):
+        try:
+            _collect_jsonld(json.loads(block.strip()), cands)
+        except (ValueError, TypeError):
+            continue
+    meta = _meta_tags(text)
+    for key in _PRICE_META_KEYS:
+        if meta.get(key):
+            cur = next((meta[c] for c in _PRICE_META_CURRENCY if meta.get(c)), "")
+            cands.append((meta[key], str(cur).upper(), "meta"))
+    if not cands:
+        for label, pattern in _SALE_PRICE_PATTERNS:
+            m = re.search(pattern, text, re.I)
+            if m:
+                cands.append((m.group(1), "", label))
+                break
+    best = None
+    for raw, cur, src in cands:
+        n = _price_num(str(raw).replace("원", "").replace("¥", ""))
+        if n is None or not (100 <= n <= 5_000_000):
+            continue
+        if cur not in ("", "KRW", "JPY", "원"):
+            continue
+        if best is None or n < best[0]:
+            best = (n, cur or "KRW", src)
+    return best
+
+
+def fetch_live_price(url, rate=None, timeout=None):
+    """매입처 URL 의 현재 판매가를 원화로 읽는다. → (가격|None, 상태)
+
+    해외 IP(GitHub Actions)에서는 몰이 403·418·429로 막는 일이 흔하다.
+    실패해도 예외를 올리지 않고 상태만 돌려줘 알림 자체는 계속 나가게 한다.
+    """
+    if not url:
+        return None, "URL없음"
+    timeout = timeout or _live_timeout()
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+        "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8",
+        "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read(600_000)
+            charset = r.headers.get_content_charset() or "utf-8"
+        page = raw.decode(charset, "ignore")
+    except urllib.error.HTTPError as e:
+        return None, f"차단({e.code})" if e.code in (401, 403, 418, 429) else f"실패({e.code})"
+    except Exception as e:  # 타임아웃·DNS·TLS 등
+        timed_out = isinstance(e, (TimeoutError, socket.timeout)) or \
+            isinstance(getattr(e, "reason", None), (TimeoutError, socket.timeout))
+        return None, "타임아웃" if timed_out else "실패"
+    found = extract_page_price(page)
+    if not found:
+        return None, "파싱실패"
+    price, cur, _ = found
+    if cur == "JPY":
+        price = price * (rate or fetch_jpy_krw_rate())
+    return int(round(price)), "ok"
+
+
+def naver_query(text, limit=80):
+    """네이버 쇼핑 검색어: 대괄호·수량/용량 토큰을 덜어 브랜드+상품명만 남긴다."""
+    s = re.sub(r"\[[^\]]*\]|\([^)]*\)|【[^】]*】", " ", str(text or ""))
+    s = re.sub(r"\d+(?:\.\d+)?\s*(?:ml|mL|g|kg|매|개|입|종|호|정|장|팩|세트|colors?|호수)", " ", s)
+    s = re.sub(r"[^0-9A-Za-z가-힣\s]+", " ", s)
+    tokens = [t for t in s.split() if len(t) > 1]
+    return " ".join(tokens)[:limit].strip()
+
+
+def _relevant_naver_item(title, query):
+    plain = re.sub(r"<[^>]+>", "", str(title or ""))
+    tokens = [t for t in str(query or "").split() if len(t) > 1]
+    if not tokens:
+        return False
+    need = min(2, len(tokens))
+    return sum(1 for t in tokens if t in plain) >= need
+
+
+def naver_lowest_price(query, timeout=None):
+    """네이버 쇼핑 최저가 → (가격|None, 상태).
+
+    1) 공식 검색 API(NAVER_CLIENT_ID·NAVER_CLIENT_SECRET)가 있으면 그것부터.
+       ※ 네이버 개발자센터의 '쇼핑' 검색 API는 2026-07-31 종료 예정/종료 안내가 있어
+          404(SE05)가 오면 종료로 보고 폴백으로 넘어간다.
+    2) 키가 없거나 공식 API가 막히면 쇼핑 검색 JSON(키 없이)을 한 번만 시도한다.
+       클라우드 IP에서는 418로 막히는 경우가 많아, 실패하면 '차단(418)'으로 남기고 넘어간다.
+    """
+    q = str(query or "").strip()
+    if not q:
+        return None, "검색어없음"
+    timeout = timeout or _live_timeout()
+    cid, sec = env("NAVER_CLIENT_ID"), env("NAVER_CLIENT_SECRET")
+    status = "미설정"
+    if cid and sec:
+        url = NAVER_SHOP_API + "?" + urllib.parse.urlencode(
+            {"query": q[:80], "display": 20, "sort": "asc", "exclude": "used:rental:cbshop"})
+        req = urllib.request.Request(url, headers={
+            "X-Naver-Client-Id": cid, "X-Naver-Client-Secret": sec,
+            "User-Agent": "qoo10-order-alert/1.3"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            prices = []
+            for it in data.get("items") or []:
+                n = _price_num(it.get("lprice"))
+                if n and _relevant_naver_item(it.get("title"), q):
+                    prices.append(int(n))
+            if prices:
+                return min(prices), "ok"
+            status = "결과없음"
+        except urllib.error.HTTPError as e:
+            status = f"API오류({e.code})"
+        except Exception:
+            status = "API실패"
+    if env("NAVER_SCRAPE_FALLBACK", "1") == "0":
+        return None, status
+    try:
+        url = NAVER_SHOP_JSON + "?" + urllib.parse.urlencode({"query": q[:80], "sort": "price_asc"})
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+                          "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+            "Accept": "application/json, text/plain, */*",
+            "Accept-Language": "ko-KR,ko;q=0.9",
+            "Referer": "https://search.shopping.naver.com/",
+        })
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        products = ((data.get("shoppingResult") or {}).get("products")) or data.get("products") or []
+        prices = []
+        for p in products:
+            item = p.get("item") if isinstance(p, dict) and isinstance(p.get("item"), dict) else p
+            if not isinstance(item, dict):
+                continue
+            n = _price_num(item.get("price") or item.get("lowPrice"))
+            if n and _relevant_naver_item(item.get("productTitle") or item.get("title"), q):
+                prices.append(int(n))
+        if prices:
+            return min(prices), "ok"
+        if status == "미설정":
+            status = "결과없음"
+    except urllib.error.HTTPError as e:
+        if status == "미설정":
+            status = f"차단({e.code})" if e.code in (401, 403, 418, 429) else f"실패({e.code})"
+    except Exception:
+        if status == "미설정":
+            status = "실패"
+    return None, status
+
+
+def _safe_live(fetcher, url):
+    try:
+        return fetcher(url)
+    except Exception:
+        return None, "실패"
+
+
+def _safe_naver(fetcher, query):
+    try:
+        return fetcher(query)
+    except Exception:
+        return None, "실패"
+
+
+def _sane_live_price(price, sheet_buy):
+    """실시간으로 읽은 값이 매입가로 믿을 만한지.
+
+    시트 매입가의 절반보다 싸면 다른 옵션·다른 상품을 잘못 집었을 가능성이 커서 버린다
+    (잘못 낮은 매입가는 마진을 부풀려 발주 판단을 망친다).
+    """
+    if not price or price < 500 or price > 2_000_000:
+        return False
+    if sheet_buy and price < sheet_buy * 0.5:
+        return False
+    return True
+
+
+def resolve_pricing(o, listing, rate, live_fetcher=None, naver_fetcher=None):
+    """시트 매입가 · 매입처 URL 실시간가(최대 2개) · 네이버 최저가 중 최저 유효가를 채택.
+
+    반환: {"buy_krw": int, "basis": "최저 매입가: … (시트 기준 · URL1 차단(403) · 네이버 미설정)",
+            "sheet_buy_krw": int|None} / 매입가를 하나도 못 잡으면 None
+    매입가 조회는 알림을 보내는 순간에만 돌고(5분 크론 전체 호출 없음), 실패해도 예외를 올리지 않는다.
+    """
+    if not isinstance(listing, dict):
+        return None
+    sheet = _num(field(listing, "buy_krw", "buyKrw", "price_krw"))
+    sheet = int(sheet) if sheet and sheet > 0 else None
+    cands = []
+    notes = []
+    if sheet:
+        cands.append((sheet, "시트"))
+    if env("PRICE_LOOKUP", "1") != "0":
+        urls = extract_listing_urls(listing)
+        live_fetcher = live_fetcher or (lambda u: fetch_live_price(u, rate))
+        naver_fetcher = naver_fetcher or naver_lowest_price
+        query = naver_query(field(listing, "ko_title", "title_ko", "title"))
+        results = {}
+        with ThreadPoolExecutor(max_workers=MAX_LISTING_URLS + 1) as pool:
+            jobs = {pool.submit(_safe_live, live_fetcher, u): f"URL{i}"
+                    for i, u in enumerate(urls, 1)}
+            if query:
+                jobs[pool.submit(_safe_naver, naver_fetcher, query)] = "네이버"
+            for fut, label in jobs.items():
+                results[label] = fut.result()
+        for label in ("URL1", "URL2"):
+            if label not in results:
+                continue
+            price, status = results[label]
+            if price and _sane_live_price(price, sheet):
+                cands.append((int(price), f"{label} 실시간"))
+            elif price:
+                notes.append(f"{label} 무시(급락)")
+            else:
+                notes.append(f"{label} {status}")
+        if "네이버" not in results:
+            notes.append("네이버 검색어없음")
+        else:
+            price, status = results["네이버"]
+            if price and _sane_live_price(price, sheet):
+                cands.append((int(price), "네이버 최저가"))
+            elif price:
+                notes.append("네이버 무시(급락)")
+            else:
+                notes.append(f"네이버 {status}")
+    if not cands:
+        return None
+    best_price, best_label = min(cands, key=lambda c: c[0])
+    head = "시트 기준" if best_label == "시트" else f"{best_label} 기준"
+    parts = [head]
+    parts += [f"{lbl} {p:,.0f}" for p, lbl in cands if lbl != best_label]
+    parts += notes
+    return {"buy_krw": best_price, "sheet_buy_krw": sheet,
+            "basis": f"최저 매입가: {best_price:,.0f}원 (" + " · ".join(parts) + ")"}
+
+
+def enrich_listing(o, listing):
+    """시트 예상 해외배송비(K열)가 비어 있으면 상품명 키워드로 추정해 채운다."""
+    if not isinstance(listing, dict):
+        return listing
+    out = dict(listing)
+    if _intl_ship_krw(out) <= 0:
+        name = " ".join(str(x) for x in (
+            field(out, "ko_title", "title_ko"), field(out, "ja_title"),
+            field(o, "itemTitle", "ItemTitle", "itemName", "ItemName")) if x)
+        est = estimate_intl_shipping(name)
+        if est and est > 0:
+            out["shipping_krw"] = est
+            out["shipping_estimated"] = True
+    return out
+
+
+def prepare_listing(o, listing, rate):
+    """알림 카드에 쓸 (보강된 listing, 최저가 pricing) 한 쌍."""
+    if not isinstance(listing, dict):
+        return listing, None
+    return enrich_listing(o, listing), resolve_pricing(o, listing, rate)
+
+
 def _item_jpy(o):
     """물건 대금(엔). Qoo10 total = 단가×수량 − 판매자 할인 이고, 고객 배송비는 별도다."""
     return _num(field(o, "total", "Total", "orderPrice", "OrderPrice",
@@ -405,9 +784,10 @@ def _customer_ship_jpy(o):
     return v if v and v > 0 else 0.0
 
 
-def margin_line(o, listing, rate):
-    """예상 정산원화·마진 한 줄 (시트 buy_krw + 주문 엔화 금액이 모두 있을 때만).
+def margin_line(o, listing, rate, pricing=None):
+    """예상 정산원화·마진 한 줄 (매입가 + 주문 엔화 금액이 모두 있을 때만).
 
+    매입가는 pricing(최저가 비교 결과)이 있으면 그것을, 없으면 시트 매입가를 쓴다.
     정산 기준 = (물건 대금 total + 고객 결제 배송비 ShippingRate) × (1−수수료) × 환율.
     시트 '마진 리스팅' N열 수식 `(판매가 M + 고객 결제 배송비 E)`와 같은 기준이다.
     (Qoo10 total에는 고객 배송비가 빠져 있어 total만 쓰면 주문마다 마진이 과소 계상된다.)
@@ -417,7 +797,9 @@ def margin_line(o, listing, rate):
     """
     if not listing:
         return ""
-    buy_krw = _num(field(listing, "buy_krw", "buyKrw"))
+    buy_krw = _num((pricing or {}).get("buy_krw")) if pricing else None
+    if not buy_krw or buy_krw <= 0:
+        buy_krw = _num(field(listing, "buy_krw", "buyKrw"))
     item_jpy = _item_jpy(o)
     if not buy_krw or buy_krw <= 0 or not item_jpy or item_jpy <= 0:
         return ""
@@ -433,9 +815,11 @@ def margin_line(o, listing, rate):
     margin = settle - buy_krw * qty - ship_krw
     fee_pct = f"{fee * 100:.2f}".rstrip("0").rstrip(".")
     base = f"물건 ¥{item_jpy:,.0f}" + (f"+배송 ¥{ship_jpy:,.0f}" if ship_jpy > 0 else "")
+    ship_txt = (f"해외배송 약 {ship_krw:,.0f}원(추정)" if listing.get("shipping_estimated")
+                else f"해외배송 {ship_krw:,.0f}원")
     if ship_krw > 0:
         line = (f"💰 예상정산 약 {settle:,.0f}원 · 순마진 약 {margin:,.0f}원 "
-                f"({base} · 해외배송 {ship_krw:,.0f}원 · 수수료 {fee_pct}%·환율 {rate:.2f})")
+                f"({base} · {ship_txt} · 수수료 {fee_pct}%·환율 {rate:.2f})")
     else:
         line = (f"💰 예상정산 약 {settle:,.0f}원 · 해외배송비 제외 마진 약 {margin:,.0f}원 "
                 f"({base} · 수수료 {fee_pct}%·환율 {rate:.2f})")
@@ -448,14 +832,18 @@ def margin_line(o, listing, rate):
 
 
 def link_line(o, listing, title_ko=""):
-    """긴 URL을 그대로 노출하지 않고 한 줄 하이퍼링크로 정리."""
+    """긴 URL을 그대로 노출하지 않고 한 줄 하이퍼링크로 정리.
+
+    매입처 URL이 2개(시트 H/Q + Y 비교URL)면 둘 다 '매입처 · 비교매입처'로 건다.
+    """
     parts = []
-    if listing and listing.get("url"):
-        url = str(listing["url"])
+    urls = extract_listing_urls(listing) if listing else []
+    for idx, url in enumerate(urls):
         mall = detect_mall(url)
         buy_krw = _num(listing.get("buy_krw"))
-        price = f" · {buy_krw:,.0f}원" if buy_krw and buy_krw > 0 else ""
-        label = f"매입처({mall}{price})" if mall or price else "매입처"
+        price = f" · {buy_krw:,.0f}원" if (idx == 0 and buy_krw and buy_krw > 0) else ""
+        name = "매입처" if idx == 0 else "비교매입처"
+        label = f"{name}({mall}{price})" if mall or price else name
         parts.append(f'<a href="{esc_attr(url)}">{esc(label)}</a>')
     title = str(field(o, "itemTitle", "ItemTitle") or "").strip()
     query = (listing.get("ko_title") if listing else "") or title_ko or title
@@ -469,7 +857,7 @@ def link_line(o, listing, title_ko=""):
     return ("🔗 " + " · ".join(parts)) if parts else ""
 
 
-def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_original, status_line=""):
+def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_original, status_line="", pricing=None):
     title = str(field(o, "itemTitle", "ItemTitle", "itemName", "ItemName", "goodsName", "GoodsName") or "").strip()
     opt = str(field(o, "option", "Option", "optionCode", "optionName", "OptionName",
                     "itemOption", "ItemOption") or "").strip()
@@ -519,9 +907,11 @@ def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_origin
         lines.append(esc(truncate(status_line, 200)))
     elif st:
         lines.append(f"상태: {esc(STATUS_NAMES.get(st, st))}")
-    m = margin_line(o, listing, rate)
+    m = margin_line(o, listing, rate, pricing=pricing)
     if m:
         lines.append(m)
+    if pricing and pricing.get("basis"):
+        lines.append("🏷 " + esc(pricing["basis"]))
     lk = link_line(o, listing, title_ko)
     if lk:
         lines.append(lk)
@@ -529,18 +919,19 @@ def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_origin
 
 
 def format_order(o, bundle_count=0, listing=None, rate=None, limit=CAPTION_LIMIT,
-                 header=None, status_line=""):
+                 header=None, status_line="", pricing=None):
     """주문 1건 카드. limit(사진 캡션 1024자)을 넘으면 제목/옵션을 줄여 사진 탈락을 막는다."""
     if header is None:
         header = (f"📮[합배송 {bundle_count}건] 🛒 Qoo10 신규 주문!"
                   if bundle_count >= 2 else "🛒 Qoo10 신규 주문!")
     if not limit:
-        return _compose_order(o, header, listing, rate, None, None, True, status_line)
+        return _compose_order(o, header, listing, rate, None, None, True, status_line, pricing)
     plan = [(160, 100, True), (120, 80, True), (90, 60, True),
             (70, 45, False), (50, 30, False), (30, 20, False), (0, 0, False)]
     text = ""
     for title_limit, opt_limit, with_original in plan:
-        text = _compose_order(o, header, listing, rate, title_limit, opt_limit, with_original, status_line)
+        text = _compose_order(o, header, listing, rate, title_limit, opt_limit, with_original,
+                              status_line, pricing)
         if len(text) <= limit:
             return text
     # 그래도 길면 줄 단위로 자른다(태그가 중간에서 끊기지 않게).
@@ -787,6 +1178,30 @@ def find_delay_warnings(all_orders, now_jst=None):
 
 
 # ---------------------------------------------------------------- 점검 1회
+PRICING_DIAG = []          # 실행 1회 동안의 매입가 선정 요약 (주문번호 없이 상품번호·금액만)
+
+
+def pricing_for(codes, listings, rate, cache=None):
+    """상품번호별 (보강된 listing, 최저가 pricing). 같은 상품이 여러 건이어도 한 번만 조회한다."""
+    cache = cache if cache is not None else {}
+    out = {}
+    for code in {str(c or "").strip() for c in codes if str(c or "").strip()}:
+        if code in cache:
+            out[code] = cache[code]
+            continue
+        listing = listings.get(code)
+        if not listing:
+            continue
+        enriched, pricing = prepare_listing({"itemCode": code}, listing, rate)
+        cache[code] = (enriched, pricing)
+        out[code] = cache[code]
+        if pricing:
+            PRICING_DIAG.append(f"{code}: {pricing['basis']}")
+        else:
+            PRICING_DIAG.append(f"{code}: 매입가 없음")
+    return out
+
+
 def _notify_new_orders(sak, new_orders, all_orders):
     # 합배송·지연 탐지는 실제 미처리(1·2) 주문만 대상으로 한다 (3~5 발송/배송완료 제외).
     pending = {no: o for no, o in all_orders.items() if str(o.get("_status") or "") in ("1", "2")}
@@ -797,13 +1212,16 @@ def _notify_new_orders(sak, new_orders, all_orders):
     codes = [str(field(o, "itemCode", "ItemCode") or "").strip() for o in sorted_new]
     listings = fetch_sheet_context(codes)
     rate = fetch_jpy_krw_rate()
+    # 매입가 최저가 비교·해외배송비 추정은 알림을 보내는 이 순간에만 돈다(5분 크론 전체 호출 없음)
+    priced = pricing_for(codes, listings, rate)
     img_cache = {}
     for o in sorted_new:
         no = str(field(o, "orderNo", "OrderNo"))
         item_code = str(field(o, "itemCode", "ItemCode") or "").strip()
         img_url = fetch_item_image(sak, item_code, cache=img_cache) if item_code else ""
+        enriched, pricing = priced.get(item_code, (listings.get(item_code), None))
         notify(format_order(o, bundle_count=order_bundle.get(no, 0),
-                            listing=listings.get(item_code), rate=rate),
+                            listing=enriched, rate=rate, pricing=pricing),
                photo_url=img_url)
 
 
@@ -826,6 +1244,7 @@ def _handle_first_run(sak, path, orders, now):
 
 def check_once(sak):
     path = env("STATE_FILE", "seen_orders.json")
+    PRICING_DIAG.clear()
     state = load_state(path)
     orders = fetch_orders(sak)
     now = datetime.now(JST)
@@ -896,28 +1315,34 @@ def check_once(sak):
 
     if transitions:
         rate = fetch_jpy_krw_rate()
-        listings = fetch_sheet_context([str(field(o, "itemCode", "ItemCode") or "").strip() for o in transitions])
+        codes = [str(field(o, "itemCode", "ItemCode") or "").strip() for o in transitions]
+        listings = fetch_sheet_context(codes)
+        priced = pricing_for(codes, listings, rate)
         img_cache = {}
         for o in sorted(transitions, key=lambda x: _order_date(x)):
             no = str(field(o, "orderNo", "OrderNo"))
             code = str(field(o, "itemCode", "ItemCode") or "").strip()
             img_url = fetch_item_image(sak, code, cache=img_cache) if code else ""
-            notify(format_order(o, listing=listings.get(code), rate=rate,
+            enriched, pricing = priced.get(code, (listings.get(code), None))
+            notify(format_order(o, listing=enriched, rate=rate, pricing=pricing,
                                 header="💳 결제완료 (발주 가능!)",
                                 status_line="상태: 배송요청(신규) — 입금 확인 완료, 발주 가능"),
                    photo_url=img_url)
 
     if claim_alerts:
         rate = fetch_jpy_krw_rate()
-        listings = fetch_sheet_context([str(field(o, "itemCode", "ItemCode") or "")
-                                        for o in [orders.get(n) or r for n, _, _, r in claim_alerts]])
+        codes = [str(field(o, "itemCode", "ItemCode") or "")
+                 for o in [orders.get(n) or r for n, _, _, r in claim_alerts]]
+        listings = fetch_sheet_context(codes)
+        priced = pricing_for(codes, listings, rate)
         for no, cstat, reason, raw in claim_alerts:
             o = orders.get(no) or raw or {"orderNo": no}
             line = f"클레임: {CLAIM_STATUS_NAMES.get(cstat, cstat)}"
             if reason:
                 line += f" (사유: {truncate(reason, 80)})"
             code = str(field(o, "itemCode", "ItemCode") or "").strip()
-            notify(format_order(o, listing=listings.get(code), rate=rate,
+            enriched, pricing = priced.get(code, (listings.get(code), None))
+            notify(format_order(o, listing=enriched, rate=rate, pricing=pricing,
                                 header="❌ 주문 취소/클레임", status_line=line))
 
     # ---- 상태 갱신 및 기록
@@ -956,6 +1381,8 @@ def check_once(sak):
          f"(1:{counts['1']},2:{counts['2']},3:{counts['3']},4:{counts['4']},5:{counts['5']}) "
          f"/ 신규 {len(new_orders)} / 기록만 {len(shadow)} / 전환 {len(transitions)} "
          f"/ 클레임 {len(claim_alerts)}{claim_state}")
+    for line in PRICING_DIAG:
+        diag(f"[매입가] {line}")
 
 
 def probe_claims(sak):
