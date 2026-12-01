@@ -32,14 +32,24 @@ def listing(**kw):
 
 
 class MarginLineTest(unittest.TestCase):
+    def test_three_line_block(self):
+        """예상정산 / 내 비용 / 순마진 세 줄로 나뉘어 나온다."""
+        lines = qa.margin_line(order(), listing(), RATE).split("\n")
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[0].startswith("💵 예상정산: "))
+        self.assertTrue(lines[1].startswith("🧾 내 비용: "))
+        self.assertRegex(lines[2], r"^[📈📉] ")
+
     def test_customer_shipping_is_in_settlement_base(self):
         """정산 기준은 물건 대금 + 고객 결제 배송비 (시트 N열 수식과 동일)."""
         line = qa.margin_line(order(total=1998, ShippingRate=590), listing(), RATE)
         settle = (1998 + 590) * (1 - 0.16) * RATE
         margin = settle - 14900 - 4990
-        self.assertIn(f"예상정산 약 {settle:,.0f}원", line)
-        self.assertIn(f"순마진 약 {margin:,.0f}원", line)
+        self.assertIn(f"예상정산: {settle:,.0f}원", line)
+        self.assertIn(f"순마진: {margin:,.0f}원", line)
         self.assertIn("물건 ¥1,998+배송 ¥590", line)
+        # 수수료를 뺀 금액이 1줄 괄호 안에 보여야 한다
+        self.assertIn(f"-{(1998 + 590) * 0.16 * RATE:,.0f}원", line)
         # 기존 계산(total만 사용)보다 배송비만큼 크게 나와야 한다
         old = 1998 * (1 - 0.16) * RATE - 14900 - 4990
         self.assertGreater(margin, old)
@@ -48,27 +58,44 @@ class MarginLineTest(unittest.TestCase):
     def test_no_shipping_fee_keeps_item_amount_only(self):
         line = qa.margin_line(order(total=1998, ShippingRate=0), listing(), RATE)
         settle = 1998 * (1 - 0.16) * RATE
-        self.assertIn(f"예상정산 약 {settle:,.0f}원", line)
+        self.assertIn(f"예상정산: {settle:,.0f}원", line)
         self.assertIn("(물건 ¥1,998 ", line)
+        self.assertNotIn("+배송", line)
 
     def test_quantity_uses_line_total_and_multiplies_costs(self):
         """total은 수량 합계 금액이므로 다시 곱하지 않고, 매입가·국제배송비만 수량을 곱한다."""
         o = order(orderQty=5, orderPrice=2398, discount=2400, total=9590, ShippingRate=1170)
         line = qa.margin_line(o, listing(buy_krw=12510, shipping_krw=4990, fee_rate=0.26), RATE)
         settle = (9590 + 1170) * (1 - 0.26) * RATE
-        margin = settle - 12510 * 5 - 4990 * 5
-        self.assertIn(f"예상정산 약 {settle:,.0f}원", line)
-        self.assertIn(f"순마진 약 {margin:,.0f}원", line)
+        buy_total = 12510 * 5
+        margin = settle - buy_total - 4990 * 5
+        self.assertIn(f"예상정산: {settle:,.0f}원", line)
+        self.assertIn(f"순마진: {margin:,.0f}원", line)
         self.assertIn("물건 ¥9,590+배송 ¥1,170", line)
+        # 수량이 2 이상이면 단가×수량 합계로 보여준다
+        self.assertIn(f"구매 {buy_total:,.0f}원(12,510×5)", line)
+        self.assertIn(f"국제배송 {4990 * 5:,.0f}원", line)
 
     def test_without_intl_shipping_uses_clear_label(self):
         line = qa.margin_line(order(), listing(shipping_krw=0), RATE)
         self.assertIn("해외배송비 제외 마진", line)
         self.assertNotIn("순마진", line)
+        self.assertIn("국제배송 미입력", line)
 
     def test_intl_shipping_shown_in_won(self):
         line = qa.margin_line(order(), listing(shipping_krw=2000), RATE)
-        self.assertIn("해외배송 2,000원", line)
+        self.assertIn("국제배송 2,000원", line)
+
+    def test_margin_percent_is_against_settlement(self):
+        line = qa.margin_line(order(), listing(), RATE)
+        settle = (1998 + 590) * (1 - 0.16) * RATE
+        margin = settle - 14900 - 4990
+        pct = margin / ((1998 + 590) * RATE) * 100
+        self.assertIn(f"({pct:.1f}%)", line)
+
+    def test_profit_uses_up_arrow_and_plus_sign(self):
+        line = qa.margin_line(order(), listing(buy_krw=8000, shipping_krw=4990, fee_rate=0.26), RATE)
+        self.assertIn("📈 순마진: +", line)
 
     def test_fee_rate_percent_and_fraction(self):
         a = qa.margin_line(order(), listing(fee_rate=0.16), RATE)
@@ -80,14 +107,15 @@ class MarginLineTest(unittest.TestCase):
 
     def test_sheet_margin_is_appended(self):
         line = qa.margin_line(order(), listing(margin_krw=6246), RATE)
-        self.assertIn("· 시트 마진 6,246원", line)
+        self.assertIn("· 시트 6,246원", line)
 
     def test_string_amounts_are_parsed(self):
         o = order(total="2,158", ShippingRate="590", orderQty="2")
         line = qa.margin_line(o, listing(), RATE)
         settle = (2158 + 590) * (1 - 0.16) * RATE
-        self.assertIn(f"예상정산 약 {settle:,.0f}원", line)
+        self.assertIn(f"예상정산: {settle:,.0f}원", line)
         self.assertIn("물건 ¥2,158+배송 ¥590", line)
+        self.assertIn("구매 29,800원(14,900×2)", line)
 
     def test_missing_listing_or_buy_price_returns_empty(self):
         self.assertEqual(qa.margin_line(order(), None, RATE), "")
@@ -100,7 +128,7 @@ class MarginLineTest(unittest.TestCase):
     def test_negative_shipping_is_ignored(self):
         line = qa.margin_line(order(ShippingRate=-100), listing(), RATE)
         settle = 1998 * (1 - 0.16) * RATE
-        self.assertIn(f"예상정산 약 {settle:,.0f}원", line)
+        self.assertIn(f"예상정산: {settle:,.0f}원", line)
 
 
 class CardAmountTest(unittest.TestCase):
@@ -109,6 +137,9 @@ class CardAmountTest(unittest.TestCase):
                                listing=listing(), rate=RATE)
         self.assertIn("금액: ¥2,158 + 배송 ¥590", text)
         self.assertIn("물건 ¥2,158+배송 ¥590", text)
+        self.assertIn("\n💵 예상정산: ", text)
+        self.assertIn("\n🧾 내 비용: ", text)
+        self.assertIn("\n📉 순마진: ", text)
 
     def test_amount_line_without_shipping(self):
         text = qa.format_order(order(total=1998, ShippingRate=0), listing=listing(), rate=RATE)
@@ -305,7 +336,7 @@ class EnrichAndCardTest(unittest.TestCase):
         self.assertEqual(enriched["shipping_krw"], 4990)
         self.assertTrue(enriched["shipping_estimated"])
         line = qa.margin_line(order(), enriched, RATE)
-        self.assertIn("해외배송 약 4,990원(추정)", line)
+        self.assertIn("국제배송 4,990원(추정)", line)
         self.assertIn("순마진", line)
 
     def test_zero_sheet_shipping_is_replaced_by_estimate(self):
@@ -322,7 +353,8 @@ class EnrichAndCardTest(unittest.TestCase):
     def test_margin_line_uses_pricing_buy_price(self):
         line = qa.margin_line(order(), listing(), RATE, pricing={"buy_krw": 7000})
         settle = (1998 + 590) * (1 - 0.16) * RATE
-        self.assertIn(f"순마진 약 {settle - 7000 - 4990:,.0f}원", line)
+        self.assertIn("구매 7,000원", line)
+        self.assertIn(f"순마진: +{settle - 7000 - 4990:,.0f}원", line)
 
     def test_card_shows_basis_line(self):
         pricing = {"buy_krw": 7000,

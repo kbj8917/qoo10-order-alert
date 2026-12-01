@@ -785,13 +785,17 @@ def _customer_ship_jpy(o):
 
 
 def margin_line(o, listing, rate, pricing=None):
-    """예상 정산원화·마진 한 줄 (매입가 + 주문 엔화 금액이 모두 있을 때만).
+    """예상정산 · 내 비용 · 순마진 3줄 블록 (매입가 + 주문 엔화 금액이 모두 있을 때만).
 
     매입가는 pricing(최저가 비교 결과)이 있으면 그것을, 없으면 시트 매입가를 쓴다.
     정산 기준 = (물건 대금 total + 고객 결제 배송비 ShippingRate) × (1−수수료) × 환율.
     시트 '마진 리스팅' N열 수식 `(판매가 M + 고객 결제 배송비 E)`와 같은 기준이다.
     (Qoo10 total에는 고객 배송비가 빠져 있어 total만 쓰면 주문마다 마진이 과소 계상된다.)
-    마진 = 정산액 − 매입가×수량 − 국제배송비×수량.
+
+    한 줄에 괄호로 몰아넣으면 눈에 안 들어와서 세 줄로 나눈다.
+    1줄 = 고객이 낸 돈(물건 + 고객 배송비)에서 수수료를 뗀 정산금액
+    2줄 = 내가 쓴 돈(매입가×수량 + 국제배송비×수량)
+    3줄 = 그 차액(순마진)과 정산금액 대비 마진율
     국제배송비를 반영하지 못한 경우(0원)에는 '순마진'이라 쓰지 않고
     '해외배송비 제외 마진'으로 표기해 흑자 오인을 막는다.
     """
@@ -812,23 +816,39 @@ def margin_line(o, listing, rate, pricing=None):
     paid_jpy = item_jpy + ship_jpy            # 정산 기준 금액
     ship_krw = _intl_ship_krw(listing) * qty  # 단가 기준 국제배송비 × 수량
     settle = paid_jpy * (1 - fee) * rate
-    margin = settle - buy_krw * qty - ship_krw
+    buy_total = buy_krw * qty                  # 내 구매금액 (수량 합계)
+    total_cost = buy_total + ship_krw          # 내 비용 = 구매 + 국제배송
+    margin = settle - total_cost
     fee_pct = f"{fee * 100:.2f}".rstrip("0").rstrip(".")
     base = f"물건 ¥{item_jpy:,.0f}" + (f"+배송 ¥{ship_jpy:,.0f}" if ship_jpy > 0 else "")
-    ship_txt = (f"해외배송 약 {ship_krw:,.0f}원(추정)" if listing.get("shipping_estimated")
-                else f"해외배송 {ship_krw:,.0f}원")
+
+    # 1줄: 고객 배송비 포함 정산금액, 수수료를 떼고 나서 얼마 들어오는지
+    line1 = (f"💵 예상정산: {settle:,.0f}원 ({base} · 수수료 {fee_pct}% "
+             f"-{paid_jpy * fee * rate:,.0f}원 · 환율 {rate:.2f})")
+
+    # 2줄: 내가 쓴 돈 (구매금액 + 국제배송비)
+    buy_txt = (f"구매 {buy_total:,.0f}원({buy_krw:,.0f}×{qty:g})" if qty >= 2
+               else f"구매 {buy_total:,.0f}원")
     if ship_krw > 0:
-        line = (f"💰 예상정산 약 {settle:,.0f}원 · 순마진 약 {margin:,.0f}원 "
-                f"({base} · {ship_txt} · 수수료 {fee_pct}%·환율 {rate:.2f})")
+        ship_txt = (f"국제배송 {ship_krw:,.0f}원"
+                    + ("(추정)" if listing.get("shipping_estimated") else ""))
     else:
-        line = (f"💰 예상정산 약 {settle:,.0f}원 · 해외배송비 제외 마진 약 {margin:,.0f}원 "
-                f"({base} · 수수료 {fee_pct}%·환율 {rate:.2f})")
+        ship_txt = "국제배송 미입력"
+    line2 = f"🧾 내 비용: {total_cost:,.0f}원 ({buy_txt} + {ship_txt})"
+
+    # 3줄: 차액 순마진과 마진율 (정산금액 = 고객이 낸 돈 기준)
+    label = "순마진" if ship_krw > 0 else "해외배송비 제외 마진"
+    pct = (margin / (paid_jpy * rate) * 100) if paid_jpy and rate else 0.0
+    if margin >= 0:
+        line3 = f"📈 {label}: +{margin:,.0f}원 ({pct:.1f}%)"
+    else:
+        line3 = f"📉 {label}: {margin:,.0f}원 ({pct:.1f}%)"
     # 시트가 직접 계산해 내려준 마진(해외배송비·부가세 환급까지 반영)이 있으면 함께 표기
     sheet_margin = _num(field(listing, "margin_krw", "MarginKrw",
                               "final_margin_krw", "FinalMarginKrw", default=None))
     if sheet_margin is not None:
-        line += f" · 시트 마진 {sheet_margin:,.0f}원"
-    return line
+        line3 += f" · 시트 {sheet_margin:,.0f}원"
+    return "\n".join([line1, line2, line3])
 
 
 def link_line(o, listing, title_ko=""):
