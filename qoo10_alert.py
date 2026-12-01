@@ -784,6 +784,64 @@ def _customer_ship_jpy(o):
     return v if v and v > 0 else 0.0
 
 
+MEGA_COUPON_RATE = 20.0   # 메가와리 쿠폰 할인율(20%) — 셀러 10% + Qoo10 10% 부담
+MEGA_COUPON_TOL = 1.0     # 단가 반올림 오차 허용(%p)
+
+
+def coupon_info(o):
+    """쿠폰·할인 내역 → dict (사용 여부 판별용).
+
+    실측(2026-12-01, 75일 779건 · 같은 상품 안에서 20% 할인/무할인 주문이 섞임):
+    - `discount` = **구매자가 적용한 메가와리 20% 쿠폰 할인액**. 상품 단위 고정 할인이
+      아니라 주문마다 붙었다 빠지므로(동일 상품·옵션에 20% 61건 / 0% 10건) 쿠폰이다.
+      메가와리 기간(11-20~)에만 20.0%로 나타나고, 그 전에는 0 또는 판매자 10% 할인이었다.
+    - `total` = `orderPrice × orderQty − discount` → 쿠폰 할인은 이미 total에 반영된다.
+    - `Cart_Discount_Qoo10` = 큐텐 부담 카트쿠폰. `total`에서 차감되지 않아 셀러 수취액에
+      영향이 없다(구매자 결제액에서만 빠진다).
+    - `Cart_Discount_Seller`/`SellerDiscount` = 판매자 부담 쿠폰·할인. 실측 전건 0.
+    - 셀러 분담금(20% 중 10%)은 API 필드로 내려오지 않는다 → 할인액의 절반으로 추정 표기.
+    """
+    price = _num(field(o, "orderPrice", "OrderPrice"))
+    qty = _num(field(o, "orderQty", "OrderQty", "qty", "Qty", "quantity", "Quantity", default=1))
+    qty = qty if qty and qty > 0 else 1
+    base = (price or 0) * qty
+    disc = _num(field(o, "discount", "Discount", default=0)) or 0.0
+    q10 = _num(field(o, "Cart_Discount_Qoo10", "CartDiscountQoo10", default=0)) or 0.0
+    shop_coupon = (_num(field(o, "Cart_Discount_Seller", "CartDiscountSeller", default=0)) or 0.0)
+    shop_discount = _num(field(o, "SellerDiscount", default=0)) or 0.0
+    pct = (disc / base * 100) if base > 0 else 0.0
+    mega = disc > 0 and abs(pct - MEGA_COUPON_RATE) <= MEGA_COUPON_TOL
+    return {"base": base, "discount": disc, "pct": pct, "mega": mega,
+            "qoo10_coupon": q10, "shop_coupon": shop_coupon + shop_discount}
+
+
+def coupon_line(o):
+    """카드용 쿠폰 줄. 메가와리 쿠폰 사용 여부를 맨 앞에 둔다.
+
+    사용: `🎟 메가와리 쿠폰 사용 -¥480 (20% · 셀러분담 약 ¥240)`
+    미사용: `🎟 메가와리 쿠폰 미사용` (다른 할인이 있으면 뒤에 덧붙인다)
+    API가 쿠폰 종류를 따로 주지 않으므로, 할인액이 판매가의 20%인지를 근거로 판별한다.
+    """
+    info = coupon_info(o)
+    if not info["base"] or info["base"] <= 0:
+        return ""
+    parts = []
+    if info["mega"]:
+        share = info["discount"] / 2
+        parts.append(f"🎟 메가와리 쿠폰 사용 -¥{info['discount']:,.0f}"
+                     f" ({info['pct']:.0f}% · 셀러분담 약 ¥{share:,.0f})")
+    elif info["discount"] > 0:
+        parts.append(f"🎟 메가와리 쿠폰 미사용 (다른 할인 -¥{info['discount']:,.0f}"
+                     f" {info['pct']:.0f}%)")
+    else:
+        parts.append("🎟 메가와리 쿠폰 미사용 (정가 결제)")
+    if info["qoo10_coupon"] > 0:
+        parts.append(f"큐텐쿠폰 -¥{info['qoo10_coupon']:,.0f}(셀러부담 없음)")
+    if info["shop_coupon"] > 0:
+        parts.append(f"샵쿠폰 -¥{info['shop_coupon']:,.0f}")
+    return " · ".join(parts)
+
+
 def margin_line(o, listing, rate, pricing=None):
     """예상정산 · 내 비용 · 순마진 3줄 블록 (매입가 + 주문 엔화 금액이 모두 있을 때만).
 
@@ -915,6 +973,9 @@ def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_origin
         if ship_jpy > 0:
             amount += f" + 배송 ¥{esc(_fmt_amount(ship_jpy))}"
         lines.append(f"금액: {amount}")
+    cl = coupon_line(o)
+    if cl:
+        lines.append(esc(cl))
     if receiver and receiver != buyer:
         lines.append(f"수령인: {esc(receiver)}")
     if buyer:
