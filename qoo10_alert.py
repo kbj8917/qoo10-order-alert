@@ -995,6 +995,37 @@ def link_line(o, listing, title_ko=""):
     return ("🔗 " + " · ".join(parts)) if parts else ""
 
 
+def seller_item_code(o, listing=None):
+    """판매자상품코드(셀러가 직접 붙인 관리코드, 예: `z0505`).
+
+    출처 1순위: `ShippingBasic.GetShippingInfo_v2`의 `sellerItemCode`(공식 스펙 필드).
+    비어 있으면 시트 웹훅 listing의 `seller_code`(마진 리스팅 A열)를 쓴다 —
+    웹훅이 아직 `seller_code`를 안 내려주면 빈 문자열이 되어 표시하지 않는다.
+    """
+    code = str(field(o, "sellerItemCode", "SellerItemCode", "sellerCode", "SellerCode",
+                     default="") or "").strip()
+    if not code and isinstance(listing, dict):
+        code = str(field(listing, "seller_code", "sellerCode", "sellerItemCode",
+                         default="") or "").strip()
+    return code
+
+
+def item_codes_line(o, listing=None):
+    """상품 식별 줄 — `🔖 판매자상품코드 z0505 · 상품번호 1044741588`.
+
+    판매자상품코드는 시트·발주 대조에 바로 쓰는 값이라 상품명 아래에 둔다.
+    값이 비어 있으면 그 항목만 빼서 빈칸이 남지 않게 하고, 둘 다 없으면 줄을 만들지 않는다.
+    """
+    parts = []
+    seller = seller_item_code(o, listing)
+    if seller:
+        parts.append(f"판매자상품코드 {esc(seller)}")
+    item_code = str(field(o, "itemCode", "ItemCode") or "").strip()
+    if item_code:
+        parts.append(f"상품번호 {esc(item_code)}")
+    return ("🔖 " + " · ".join(parts)) if parts else ""
+
+
 def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_original, status_line="", pricing=None):
     title = str(field(o, "itemTitle", "ItemTitle", "itemName", "ItemName", "goodsName", "GoodsName") or "").strip()
     opt = str(field(o, "option", "Option", "optionCode", "optionName", "OptionName",
@@ -1026,6 +1057,9 @@ def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_origin
                 lines.append(f"옵션(원문): {esc(truncate(opt, opt_limit))}")
         else:
             lines.append(f"옵션: {esc(truncate(opt, opt_limit))}")
+    cl_line = item_codes_line(o, listing)
+    if cl_line:
+        lines.append(cl_line)
     if qty:
         lines.append(f"수량: {esc(qty)}")
     if item_jpy:
@@ -1097,7 +1131,8 @@ def format_summary(new_orders, total_orders_count, bundle_lines=None, warn_nos=N
         opt = str(field(o, "option", "Option", "optionCode") or "").strip()
         key = code or title or "상품"
         if key not in groups:
-            groups[key] = {"title": title, "count": 0, "qty": 0, "opts": {}, "opt_seq": []}
+            groups[key] = {"title": title, "count": 0, "qty": 0, "opts": {}, "opt_seq": [],
+                           "seller": seller_item_code(o)}
             order_seq.append(key)
         g = groups[key]
         g["count"] += 1
@@ -1123,7 +1158,8 @@ def format_summary(new_orders, total_orders_count, bundle_lines=None, warn_nos=N
         g = groups[key]
         title_ko = translate_ja_to_ko(g["title"])
         name = title_ko or g["title"]
-        lines.append(f"• {esc(truncate(name, 120))} — {g['qty']}개 발주")
+        mark = f" [{esc(g['seller'])}]" if g.get("seller") else ""
+        lines.append(f"• {esc(truncate(name, 120))}{mark} — {g['qty']}개 발주")
         for opt in g["opt_seq"]:
             opt_ko = translate_ja_to_ko(opt)
             opt_label = opt_ko or opt
@@ -1534,6 +1570,9 @@ def check_once(sak):
          f"(1:{counts['1']},2:{counts['2']},3:{counts['3']},4:{counts['4']},5:{counts['5']}) "
          f"/ 신규 {len(new_orders)} / 기록만 {len(shadow)} / 전환 {len(transitions)} "
          f"/ 클레임 {len(claim_alerts)}{claim_state}")
+    # 판매자상품코드가 실제 응답에 실려 오는지 건수만 집계 (개인정보·코드값은 로그에 남기지 않음)
+    code_yes = sum(1 for o in orders.values() if seller_item_code(o))
+    diag(f"[코드] 판매자상품코드 있음 {code_yes} / 없음 {len(orders) - code_yes}")
     for line in PRICING_DIAG.items():
         diag(f"[매입가] {line[0]} {line[1]}건")
     if PRICING_DIAG:
