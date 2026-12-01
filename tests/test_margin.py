@@ -62,19 +62,31 @@ class MarginLineTest(unittest.TestCase):
         self.assertIn("(물건 ¥1,998 ", line)
         self.assertNotIn("+배송", line)
 
-    def test_quantity_uses_line_total_and_multiplies_costs(self):
-        """total은 수량 합계 금액이므로 다시 곱하지 않고, 매입가·국제배송비만 수량을 곱한다."""
+    def test_quantity_uses_line_total_and_multiplies_only_buy_price(self):
+        """total은 수량 합계 금액이므로 다시 곱하지 않고, 매입가만 수량을 곱한다.
+
+        국제배송비는 합포장 기준으로 주문당 1회만 뺀다(KSE 라이트는 2~3개도 한 건).
+        """
         o = order(orderQty=5, orderPrice=2398, discount=2400, total=9590, ShippingRate=1170)
         line = qa.margin_line(o, listing(buy_krw=12510, shipping_krw=4990, fee_rate=0.26), RATE)
         settle = (9590 + 1170) * (1 - 0.26) * RATE
         buy_total = 12510 * 5
-        margin = settle - buy_total - 4990 * 5
+        margin = settle - buy_total - 4990
         self.assertIn(f"예상정산: {settle:,.0f}원", line)
         self.assertIn(f"순마진: {margin:,.0f}원", line)
         self.assertIn("물건 ¥9,590+배송 ¥1,170", line)
         # 수량이 2 이상이면 단가×수량 합계로 보여준다
         self.assertIn(f"구매 {buy_total:,.0f}원(12,510×5)", line)
-        self.assertIn(f"국제배송 {4990 * 5:,.0f}원", line)
+        self.assertIn("국제배송 4,990원(합포장 1회)", line)
+
+    def test_two_units_charge_intl_shipping_once(self):
+        """1250340497 실측: 2개 주문에 국제배송비를 2배로 곱해 29,492원이 됐다 → 1회만 뺀다."""
+        o = order(orderQty=2, orderPrice=7110, total=14220, ShippingRate=0)
+        line = qa.margin_line(o, listing(buy_krw=7110, shipping_krw=7636), RATE)
+        self.assertIn("구매 14,220원(7,110×2)", line)
+        self.assertIn("국제배송 7,636원", line)
+        self.assertIn(f"내 비용: {14220 + 7636:,.0f}원", line)
+        self.assertNotIn("15,272", line)
 
     def test_without_intl_shipping_uses_clear_label(self):
         line = qa.margin_line(order(), listing(shipping_krw=0), RATE)
@@ -180,24 +192,46 @@ class UrlParsingTest(unittest.TestCase):
 
 
 class ShippingEstimateTest(unittest.TestCase):
-    """K열(예상 해외배송비)이 비었을 때 상품명 키워드로 추정한다."""
+    """2026-10 KSE 실청구서(156건) 요율로 추정한다: 엔화 요율 × 환율 + 수출목록변환 165원."""
 
-    def test_small_makeup(self):
-        self.assertEqual(qa.estimate_intl_shipping("라카 데빌 멜팅 립 틴트 4g"), 4990)
-        self.assertEqual(qa.estimate_intl_shipping("클리오 아이라이너"), 4990)
+    def test_invoice_rate_to_won(self):
+        self.assertEqual(qa.kse_ship_krw(330, 8.32), 2911)    # KSE Light 0.1kg
+        self.assertEqual(qa.kse_ship_krw(360, 8.32), 3160)    # KSE Light 0.25kg
+        self.assertEqual(qa.kse_ship_krw(525, 8.32), 4533)    # 일반 0.25kg
+        self.assertEqual(qa.kse_ship_krw(590, 8.32), 5074)    # 일반 0.5kg
+        self.assertEqual(qa.kse_ship_krw(680, 8.32), 5823)    # 일반 0.75kg
+        self.assertEqual(qa.kse_ship_krw(910, 8.32), 7736)    # 일반 2.0kg
+        # 10월 청구 환율(8.6024)로 계산하면 Light 0.1kg가 실제 청구대로 3,004원
+        self.assertEqual(qa.kse_ship_krw(330, 8.6024), 3004)
+
+    def test_light_small_makeup(self):
+        self.assertEqual(qa.estimate_intl_shipping("라카 데빌 멜팅 립 틴트 4g"), 2911)
+        self.assertEqual(qa.estimate_intl_shipping("클리오 아이라이너"), 2911)
+        self.assertEqual(qa.estimate_intl_shipping("롬앤 주시 틴트 미니"), 2911)
+
+    def test_small_compact(self):
+        self.assertEqual(qa.estimate_intl_shipping("클리오 킬커버 쿠션"), 4533)
+        self.assertEqual(qa.estimate_intl_shipping("더샘 블러셔 팔레트"), 4533)
 
     def test_skincare(self):
-        self.assertEqual(qa.estimate_intl_shipping("유시몰 핸드크림"), 6506)
-        self.assertEqual(qa.estimate_intl_shipping("토리든 세럼"), 6506)
+        self.assertEqual(qa.estimate_intl_shipping("유시몰 핸드크림"), 5074)
+        self.assertEqual(qa.estimate_intl_shipping("토리든 세럼"), 5074)
 
     def test_bulk_or_set(self):
-        self.assertEqual(qa.estimate_intl_shipping("닥터지 2개 세트"), 8500)
-        self.assertEqual(qa.estimate_intl_shipping("히알루론 세럼패드 70매"), 8500)
-        self.assertEqual(qa.estimate_intl_shipping("대용량 바디워시"), 8500)
+        self.assertEqual(qa.estimate_intl_shipping("닥터지 2개 세트"), 5823)
+        self.assertEqual(qa.estimate_intl_shipping("히알루론 세럼패드 70매"), 5823)
+        self.assertEqual(qa.estimate_intl_shipping("대용량 바디워시"), 5823)
 
-    def test_default(self):
-        self.assertEqual(qa.estimate_intl_shipping("이름 모를 잡화"), 5500)
-        self.assertEqual(qa.estimate_intl_shipping(""), 5500)
+    def test_bulky_goods(self):
+        self.assertEqual(qa.estimate_intl_shipping("스탠리 텀블러 473ml"), 5823)
+        self.assertEqual(qa.estimate_intl_shipping("노스페이스 아우터"), 7736)
+
+    def test_default_is_0_5kg(self):
+        self.assertEqual(qa.estimate_intl_shipping("이름 모를 잡화"), 5074)
+        self.assertEqual(qa.estimate_intl_shipping(""), 5074)
+
+    def test_rate_is_applied(self):
+        self.assertEqual(qa.estimate_intl_shipping("립 틴트", 8.6024), 3004)
 
 
 PAGE_JSONLD = """<html><head>
@@ -333,16 +367,44 @@ class EnrichAndCardTest(unittest.TestCase):
         listing = {"buy_krw": 14900, "fee_rate": 0.16, "shipping_krw": None,
                    "ko_title": "라카 데빌 멜팅 립 틴트"}
         enriched = qa.enrich_listing(order(), listing)
-        self.assertEqual(enriched["shipping_krw"], 4990)
+        self.assertEqual(enriched["shipping_krw"], 2911)
         self.assertTrue(enriched["shipping_estimated"])
         line = qa.margin_line(order(), enriched, RATE)
-        self.assertIn("국제배송 4,990원(추정)", line)
+        self.assertIn("국제배송 2,911원(추정)", line)
         self.assertIn("순마진", line)
 
     def test_zero_sheet_shipping_is_replaced_by_estimate(self):
         listing = {"buy_krw": 14900, "shipping_krw": 0, "ko_title": "세럼"}
         enriched = qa.enrich_listing(order(), listing)
-        self.assertEqual(enriched["shipping_krw"], 6506)
+        self.assertEqual(enriched["shipping_krw"], 5074)
+
+    def test_template_default_sheet_value_is_replaced_by_kse_estimate(self):
+        """시트 K열이 일괄 기본값 7,636원이면 KSE Light 2,911원으로 보정하고 '(KSE추정)'·1회를 밝힌다."""
+        listing = {"buy_krw": 7110, "shipping_krw": 7636,
+                   "ko_title": "라카 데빌 멜팅 립 틴트 4g"}
+        enriched = qa.enrich_listing(order(orderQty=2, orderPrice=7110, total=14220), listing)
+        self.assertEqual(enriched["shipping_krw"], 2911)
+        self.assertEqual(enriched["shipping_sheet_krw"], 7636)
+        self.assertEqual(enriched["shipping_note"], "KSE추정")
+        line = qa.margin_line(order(orderQty=2, orderPrice=7110, total=14220), enriched, RATE)
+        self.assertIn("국제배송 2,911원(KSE추정·합포장 1회)", line)
+        self.assertIn("내 비용: 17,131원", line)   # 14,220 + 2,911 (2배로 곱하지 않는다)
+
+    def test_template_default_with_skincare_name(self):
+        listing = {"buy_krw": 14900, "shipping_krw": 7636, "ko_title": "토리든 세럼"}
+        self.assertEqual(qa.enrich_listing(order(), listing)["shipping_krw"], 5074)
+
+    def test_template_default_with_unknown_name_uses_default(self):
+        listing = {"buy_krw": 14900, "shipping_krw": 7636, "ko_title": "이름 모를 잡화"}
+        self.assertEqual(qa.enrich_listing(order(), listing)["shipping_krw"], 5074)
+
+    def test_custom_sheet_value_beats_estimate(self):
+        """사용자가 시트에 직접 넣은 값(7,636이 아닌 값)은 그대로 쓴다."""
+        listing = {"buy_krw": 14900, "shipping_krw": 5000, "ko_title": "립 틴트"}
+        enriched = qa.enrich_listing(order(), listing)
+        self.assertEqual(enriched["shipping_krw"], 5000)
+        self.assertFalse(enriched.get("shipping_estimated"))
+        self.assertIn("국제배송 5,000원", qa.margin_line(order(), enriched, RATE))
 
     def test_existing_sheet_shipping_is_kept(self):
         listing = {"buy_krw": 14900, "shipping_krw": 4990, "ko_title": "립 틴트"}

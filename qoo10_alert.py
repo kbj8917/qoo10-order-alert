@@ -409,18 +409,37 @@ _SALE_PRICE_PATTERNS = (
     ("discountedPrice", r'"discountedPrice"\s*:\s*"?([\d,]{3,12})'),
     ("customerPrice", r'"customerPrice"\s*:\s*"?([\d,]{3,12})'),
 )
-# 상품명 키워드 → 예상 해외배송비(원). 위에서부터 먼저 맞는 규칙을 쓴다.
-_SHIP_ESTIMATE_RULES = (
-    (8500, "대용량·세트", ("대용량", "세트", "기획", "1+1", "2개", "3개", "2입", "3입",
-                          "패드", "박스", "선물세트", "점보", "jumbo", "대형", "멀티", "리필")),
-    (6506, "스킨케어", ("스킨", "로션", "크림", "세럼", "앰플", "토너", "에센스", "미스트",
-                       "클렌징", "폼", "샴푸", "바디", "핸드", "마스크", "팩", "선크림", "선케어",
-                       "오일", "워시", "헤어", "향수", "쿠션", "파운데", "비비", "프라이머")),
-    (4990, "소형 메이크업", ("립", "틴트", "아이라이너", "라이너", "마스카라", "섀도", "브로우",
-                            "아이브로우", "네일", "매니큐어", "컨실러", "하이라이터", "블러셔",
-                            "펜슬", "스틱", "파우더", "치크", "아이섀도")),
+# 시트 '마진 리스팅' K열(해외배송비)에 새 행마다 깔려 있는 템플릿 기본값.
+# 이 값이 그대로 내려오면 '사용자가 책정한 값'이 아니라 일괄 기본값으로 보고 KSE 청구 기준으로 보정한다.
+SHEET_DEFAULT_SHIP_KRW = 7636
+
+# ------------------------------------------------- KSE 일본 배송 원가 (2026-10 실청구서 기준)
+# 출처: downloads/261001-261031_(quf8917)_빙고_청구서.xlsx 총 156건 전수 집계.
+# 국제배송비 = 엔화 요율 × 환율 + 수출목록변환 수수료(건당 165원).
+KSE_EXPORT_FEE_KRW = 165        # 수출목록변환 수수료 (공급가 150 + 부가세 15, 전건 동일)
+KSE_DEFAULT_RATE = 8.32         # rate를 못 받았을 때 기준 환율(2026-12)
+
+# (엔화 요율, 구간, 상품명 키워드) — 위에서부터 먼저 맞는 규칙을 쓴다.
+# 0.1kg 330엔(KSE Light, 66건) · 0.25kg 360엔(Light, 1건) · 0.25kg 525엔(44건)
+# 0.5kg 590엔(19건) · 0.75kg 680엔(19건) · 1.0kg 720엔 · 1.25kg 760엔 · 1.5kg 810엔 · 2.0kg 910엔
+KSE_LIGHT_JPY = 330             # KSE Light(NEKOPOS) 0.1kg — 손바닥만 한 단품
+_KSE_SHIP_TIERS = (
+    (910, "2.0kg 의류·대형", ("아우터", "재킷", "자켓", "코트", "맨투맨", "후드", "니트", "가디건",
+                          "원피스", "셔츠", "팬츠", "가방", "신발", "대형", "점보", "jumbo")),
+    (680, "0.75kg 대용량·세트", ("대용량", "세트", "기획", "1+1", "2개", "3개", "2입", "3입",
+                             "패드", "박스", "선물세트", "멀티", "리필", "텀블러", "보온병",
+                              "머그", "컵")),
+    (590, "0.5kg 스킨케어", ("스킨", "로션", "크림", "세럼", "앰플", "토너", "에센스", "미스트",
+                          "클렌징", "폼", "샴푸", "바디", "핸드", "마스크", "팩", "선크림", "선케어",
+                          "오일", "워시", "헤어", "향수", "파운데", "비비", "프라이머")),
+    (525, "0.25kg 소형 화장품", ("쿠션", "컨실러", "하이라이터", "블러셔", "치크", "팔레트", "섀도",
+                             "아이섀도", "스틱", "파우더", "펜슬", "네일", "매니큐어")),
+    (KSE_LIGHT_JPY, "KSE Light 0.1kg", ("립", "틴트", "글로스", "아이라이너", "라이너", "마스카라",
+                                       "브로우", "아이브로우", "미니", "마스크팩", "시트마스크",
+                                       "패치", "퍼프")),
 )
-DEFAULT_SHIP_ESTIMATE_KRW = 5500
+# 키워드를 못 알아볼 때는 가장 흔한 일반 구간(0.5kg)으로 잡아 마진을 낙관적으로 보지 않게 한다.
+DEFAULT_KSE_TIER_JPY = 590
 
 
 def parse_urls(*values):
@@ -449,16 +468,28 @@ def extract_listing_urls(listing):
     return parse_urls(*vals)
 
 
-def estimate_intl_shipping(name):
-    """상품명 키워드로 예상 해외배송비(원)를 추정. 못 알아보면 기본 5,500원.
+def kse_ship_krw(jpy, rate=None):
+    """KSE 요율(엔) → 국제배송비(원). 엔화 요율 × 환율 + 수출목록변환 수수료 165원.
 
-    시트 K열(예상 해외배송비)이 비어 있거나 0일 때만 쓴다(알림에 '(추정)' 표기).
+    2026-10 실청구서 예: Light 0.1kg 330엔 → 330×8.32+165 = 2,911원,
+    0.5kg 590엔 → 5,074원, 0.75kg 680엔 → 5,823원, 2.0kg 910엔 → 7,736원.
+    """
+    rate = rate or KSE_DEFAULT_RATE
+    return int(round(float(jpy) * float(rate) + KSE_EXPORT_FEE_KRW))
+
+
+def estimate_intl_shipping(name, rate=None):
+    """상품명 키워드로 KSE 청구 기준 국제배송비(원)를 추정. 못 알아보면 0.5kg(약 5,074원).
+
+    근거는 2026-10 KSE 실청구서 156건을 구간별로 집계한 요율표다(위 _KSE_SHIP_TIERS).
+    시트 K열(예상 해외배송비)이 비어 있거나 0일 때, 또는 K열이 템플릿 기본값(7,636원)일 때 쓴다.
+    알림에는 '(추정)' / '(KSE추정)'으로 기준을 밝힌다.
     """
     s = str(name or "").lower()
-    for amount, _, keys in _SHIP_ESTIMATE_RULES:
+    for jpy, _, keys in _KSE_SHIP_TIERS:
         if any(k in s for k in keys):
-            return amount
-    return DEFAULT_SHIP_ESTIMATE_KRW
+            return kse_ship_krw(jpy, rate)
+    return kse_ship_krw(DEFAULT_KSE_TIER_JPY, rate)
 
 
 def _live_timeout():
@@ -747,19 +778,37 @@ def resolve_pricing(o, listing, rate, live_fetcher=None, naver_fetcher=None):
             "basis": f"최저 매입가: {best_price:,.0f}원 (" + " · ".join(parts) + ")"}
 
 
-def enrich_listing(o, listing):
-    """시트 예상 해외배송비(K열)가 비어 있으면 상품명 키워드로 추정해 채운다."""
+def _sheet_ship_is_template_default(value):
+    """K열 값이 시트 템플릿 일괄 기본값(7,636원)인지. 사용자가 직접 넣은 다른 값은 건드리지 않는다."""
+    return value is not None and abs(float(value) - SHEET_DEFAULT_SHIP_KRW) < 1
+
+
+def enrich_listing(o, listing, rate=None):
+    """시트 예상 해외배송비(K열)를 상품명 기반 KSE 청구 기준 추정으로 보정한다.
+
+    - K열이 비었거나 0        → 추정치로 채운다            (알림 '(추정)')
+    - K열이 7,636원(템플릿 기본값) → 추정치로 보정한다         (알림 '(KSE추정)')
+    - 그 밖의 값(사용자가 직접 책정) → 시트 값을 그대로 쓴다
+    추정은 KSE 실청구서 요율(엔) × 환율 + 수출목록변환 165원으로 계산한다.
+    """
     if not isinstance(listing, dict):
         return listing
     out = dict(listing)
-    if _intl_ship_krw(out) <= 0:
-        name = " ".join(str(x) for x in (
-            field(out, "ko_title", "title_ko"), field(out, "ja_title"),
-            field(o, "itemTitle", "ItemTitle", "itemName", "ItemName")) if x)
-        est = estimate_intl_shipping(name)
-        if est and est > 0:
-            out["shipping_krw"] = est
-            out["shipping_estimated"] = True
+    cur = _intl_ship_krw(out)
+    if cur > 0 and not _sheet_ship_is_template_default(cur):
+        return out
+    name = " ".join(str(x) for x in (
+        field(out, "ko_title", "title_ko"), field(out, "ja_title"),
+        field(o, "itemTitle", "ItemTitle", "itemName", "ItemName")) if x)
+    est = estimate_intl_shipping(name, rate)
+    if est and est > 0:
+        if cur > 0:                     # 7,636원 템플릿 기본값을 KSE 추정치로 교체
+            out["shipping_sheet_krw"] = cur
+            out["shipping_note"] = "KSE추정"
+        else:
+            out["shipping_note"] = "추정"
+        out["shipping_krw"] = est
+        out["shipping_estimated"] = True
     return out
 
 
@@ -767,7 +816,7 @@ def prepare_listing(o, listing, rate):
     """알림 카드에 쓸 (보강된 listing, 최저가 pricing) 한 쌍."""
     if not isinstance(listing, dict):
         return listing, None
-    return enrich_listing(o, listing), resolve_pricing(o, listing, rate)
+    return enrich_listing(o, listing, rate), resolve_pricing(o, listing, rate)
 
 
 def _item_jpy(o):
@@ -852,7 +901,7 @@ def margin_line(o, listing, rate, pricing=None):
 
     한 줄에 괄호로 몰아넣으면 눈에 안 들어와서 세 줄로 나눈다.
     1줄 = 고객이 낸 돈(물건 + 고객 배송비)에서 수수료를 뗀 정산금액
-    2줄 = 내가 쓴 돈(매입가×수량 + 국제배송비×수량)
+    2줄 = 내가 쓴 돈(매입가×수량 + 국제배송비 1회 — 합포장 기준)
     3줄 = 그 차액(순마진)과 정산금액 대비 마진율
     국제배송비를 반영하지 못한 경우(0원)에는 '순마진'이라 쓰지 않고
     '해외배송비 제외 마진'으로 표기해 흑자 오인을 막는다.
@@ -872,7 +921,11 @@ def margin_line(o, listing, rate, pricing=None):
     fee = _fee_rate(listing)
     ship_jpy = _customer_ship_jpy(o)          # 고객이 낸 배송비 (수량 합계 금액)
     paid_jpy = item_jpy + ship_jpy            # 정산 기준 금액
-    ship_krw = _intl_ship_krw(listing) * qty  # 단가 기준 국제배송비 × 수량
+    # 국제배송비는 수량과 무관하게 주문당 1회만 뺀다(합포장 기준).
+    # KSE 라이트는 1kg·두께 3cm까지 한 건으로 붙고, 같은 주문의 2~3개는 한 상자로 나가기 때문.
+    # 아우터·텀블러·세트처럼 부피가 큰 상품을 여러 개 사는 주문은 한 상자로 안 들어가므로,
+    # 그때는 시트 K열에 그 상품의 실제 배송비를 직접 넣어 두면 시트 값이 우선한다(템플릿값 7,636원만 보정).
+    ship_krw = _intl_ship_krw(listing)
     settle = paid_jpy * (1 - fee) * rate
     buy_total = buy_krw * qty                  # 내 구매금액 (수량 합계)
     total_cost = buy_total + ship_krw          # 내 비용 = 구매 + 국제배송
@@ -888,8 +941,13 @@ def margin_line(o, listing, rate, pricing=None):
     buy_txt = (f"구매 {buy_total:,.0f}원({buy_krw:,.0f}×{qty:g})" if qty >= 2
                else f"구매 {buy_total:,.0f}원")
     if ship_krw > 0:
+        marks = []
+        if listing.get("shipping_estimated"):
+            marks.append(listing.get("shipping_note") or "추정")
+        if qty >= 2:
+            marks.append("합포장 1회")
         ship_txt = (f"국제배송 {ship_krw:,.0f}원"
-                    + ("(추정)" if listing.get("shipping_estimated") else ""))
+                    + (f"({'·'.join(marks)})" if marks else ""))
     else:
         ship_txt = "국제배송 미입력"
     line2 = f"🧾 내 비용: {total_cost:,.0f}원 ({buy_txt} + {ship_txt})"
