@@ -213,6 +213,14 @@ class ShippingEstimateTest(unittest.TestCase):
         self.assertEqual(qa.estimate_intl_shipping("클리오 킬커버 쿠션"), 4533)
         self.assertEqual(qa.estimate_intl_shipping("더샘 블러셔 팔레트"), 4533)
 
+    def test_makeup_shape_beats_skincare_keyword(self):
+        """'마스크 핏 쿠션'이 마스크(스킨케어)로 먼저 빠지지 않고 0.25kg(쿠션)로 잡혀야 한다."""
+        self.assertEqual(qa.estimate_intl_shipping("마스크 핏 쿠션"), 4533)
+        self.assertEqual(qa.estimate_intl_shipping("아이브로우 펜슬"), 2911)
+        self.assertEqual(qa.estimate_intl_shipping("브로우 펜슬"), 2911)
+        self.assertEqual(qa.estimate_intl_shipping("수분 크림"), 5074)
+        self.assertEqual(qa.estimate_intl_shipping("진정 마스크팩 10매"), 5074)
+
     def test_skincare(self):
         self.assertEqual(qa.estimate_intl_shipping("유시몰 핸드크림"), 5074)
         self.assertEqual(qa.estimate_intl_shipping("토리든 세럼"), 5074)
