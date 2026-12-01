@@ -1178,7 +1178,11 @@ def find_delay_warnings(all_orders, now_jst=None):
 
 
 # ---------------------------------------------------------------- 점검 1회
-PRICING_DIAG = []          # 실행 1회 동안의 매입가 선정 요약 (주문번호 없이 상품번호·금액만)
+PRICING_DIAG = {}          # 실행 1회 동안의 매입가 선정 집계 (금액·상품번호 없이 건수만 — 공개 저장소 로그)
+
+
+def _pricing_stat(kind):
+    PRICING_DIAG[kind] = PRICING_DIAG.get(kind, 0) + 1
 
 
 def pricing_for(codes, listings, rate, cache=None):
@@ -1195,10 +1199,18 @@ def pricing_for(codes, listings, rate, cache=None):
         enriched, pricing = prepare_listing({"itemCode": code}, listing, rate)
         cache[code] = (enriched, pricing)
         out[code] = cache[code]
-        if pricing:
-            PRICING_DIAG.append(f"{code}: {pricing['basis']}")
+        if not pricing:
+            _pricing_stat("시트매입가없음")
+            continue
+        basis = pricing["basis"]
+        if "URL1 실시간 기준" in basis or "URL2 실시간 기준" in basis:
+            _pricing_stat("URL실시간")
+        elif "네이버 최저가 기준" in basis:
+            _pricing_stat("네이버")
         else:
-            PRICING_DIAG.append(f"{code}: 매입가 없음")
+            _pricing_stat("시트폴백")
+        if "차단" in basis or "타임아웃" in basis or "파싱실패" in basis:
+            _pricing_stat("URL막힘")
     return out
 
 
@@ -1381,8 +1393,10 @@ def check_once(sak):
          f"(1:{counts['1']},2:{counts['2']},3:{counts['3']},4:{counts['4']},5:{counts['5']}) "
          f"/ 신규 {len(new_orders)} / 기록만 {len(shadow)} / 전환 {len(transitions)} "
          f"/ 클레임 {len(claim_alerts)}{claim_state}")
-    for line in PRICING_DIAG:
-        diag(f"[매입가] {line}")
+    for line in PRICING_DIAG.items():
+        diag(f"[매입가] {line[0]} {line[1]}건")
+    if PRICING_DIAG:
+        diag("[매입가] 위 집계는 이번 실행에서 알림을 보낸 상품 기준")
 
 
 def probe_claims(sak):
