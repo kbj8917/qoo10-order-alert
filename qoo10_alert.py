@@ -89,13 +89,28 @@ def qapi(method, key, **params):
     query.update({k: v for k, v in params.items() if v is not None})
     url = f"{API_BASE}?{urllib.parse.urlencode(query)}"
     qver = "1.2" if method == "ItemsLookup.GetItemDetailInfo" else "1.0"
-    req = urllib.request.Request(url, headers={
-        "GiosisCertificationKey": key,
-        "QAPIVersion": qver,
-        "User-Agent": "qoo10-order-alert/1.1",
-    })
-    with urllib.request.urlopen(req, timeout=30) as r:
-        body = r.read().decode("utf-8-sig")
+    last_err = None
+    for attempt in range(3):
+        req = urllib.request.Request(url, headers={
+            "GiosisCertificationKey": key,
+            "QAPIVersion": qver,
+            "User-Agent": "qoo10-order-alert/1.1",
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                body = r.read().decode("utf-8-sig")
+            break
+        except urllib.error.HTTPError as e:
+            last_err = e
+            if e.code not in (500, 502, 503, 504) or attempt >= 2:
+                raise
+        except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as e:
+            last_err = e
+            if attempt >= 2:
+                raise
+        time.sleep(1.5 * (attempt + 1))
+    else:
+        raise last_err
     try:
         data = json.loads(body)
     except json.JSONDecodeError:
@@ -1176,6 +1191,10 @@ def format_summary(new_orders, total_orders_count, bundle_lines=None, warn_nos=N
 
 
 # ---------------------------------------------------------------- 전송
+TEXT_LIMIT = 4096
+RETRYABLE_HTTP_CODES = (429, 500, 502, 503, 504)
+
+
 def post(url, payload, as_json=False, max_retries=3):
     if as_json:
         data, ctype = json.dumps(payload).encode(), "application/json"
@@ -1187,20 +1206,53 @@ def post(url, payload, as_json=False, max_retries=3):
             with urllib.request.urlopen(req, timeout=30) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
-            if e.code != 429 or attempt >= max_retries:
+            if e.code not in RETRYABLE_HTTP_CODES or attempt >= max_retries:
                 raise
-            wait = 3.0
-            try:
-                ra = e.headers.get("Retry-After")
-                if ra:
-                    wait = float(ra)
-                else:
-                    body = e.read().decode("utf-8", "ignore")
-                    pj = json.loads(body)
-                    wait = float((pj.get("parameters") or {}).get("retry_after") or wait)
-            except Exception:
-                pass
-            time.sleep(max(1.0, min(wait, 20.0)) + 0.5)
+            wait = min(2.0 ** attempt, 10.0)
+            if e.code == 429:
+                wait = 3.0
+                try:
+                    ra = e.headers.get("Retry-After")
+                    if ra:
+                        wait = float(ra)
+                    else:
+                        body = e.read().decode("utf-8", "ignore")
+                        pj = json.loads(body)
+                        wait = float((pj.get("parameters") or {}).get("retry_after") or wait)
+                except Exception:
+                    pass
+                wait = max(1.0, min(wait, 20.0)) + 0.5
+            time.sleep(wait)
+        except (urllib.error.URLError, TimeoutError, socket.timeout, OSError):
+            if attempt >= max_retries:
+                raise
+            time.sleep(min(2.0 ** attempt, 10.0))
+
+
+def _split_telegram_text(text, limit=TEXT_LIMIT):
+    text = str(text or "")
+    if len(text) <= limit:
+        return [text]
+    chunks, cur = [], []
+    cur_len = 0
+    for line in text.split("\n"):
+        if len(line) > limit:
+            if cur:
+                chunks.append("\n".join(cur))
+                cur, cur_len = [], 0
+            for i in range(0, len(line), limit):
+                chunks.append(line[i : i + limit])
+            continue
+        add = len(line) + (1 if cur else 0)
+        if cur_len + add > limit and cur:
+            chunks.append("\n".join(cur))
+            cur, cur_len = [line], len(line)
+        else:
+            cur.append(line)
+            cur_len += add
+    if cur:
+        chunks.append("\n".join(cur))
+    return chunks
 
 
 def _telegram_send(tok, chat, text, photo_url=""):
@@ -1214,20 +1266,22 @@ def _telegram_send(tok, chat, text, photo_url=""):
             return True
         except Exception as e:
             photo_ok = False
-            log(f"[텔레그램] sendPhoto(HTML) 실패: {e}")
+            diag(f"[텔레그램] sendPhoto(HTML) 실패 → 텍스트 폴백: {type(e).__name__}: {e}")
     try:
-        post(f"{base}/sendMessage", {"chat_id": chat, "text": text, "parse_mode": "HTML"})
+        for chunk in _split_telegram_text(text):
+            post(f"{base}/sendMessage", {"chat_id": chat, "text": chunk, "parse_mode": "HTML"})
         return True
     except Exception as e:
-        log(f"[텔레그램] HTML 전송 실패 → 평문 폴백: {e}")
+        diag(f"[텔레그램] HTML 전송 실패 → 평문 폴백: {type(e).__name__}: {e}")
     plain = html_to_plain(text)
     if photo_ok and len(plain) <= CAPTION_LIMIT:
         try:
             post(f"{base}/sendPhoto", {"chat_id": chat, "photo": photo_url, "caption": plain})
             return True
         except Exception as e:
-            log(f"[텔레그램] sendPhoto(평문) 실패: {e}")
-    post(f"{base}/sendMessage", {"chat_id": chat, "text": plain})
+            diag(f"[텔레그램] sendPhoto(평문) 실패: {type(e).__name__}: {e}")
+    for chunk in _split_telegram_text(plain):
+        post(f"{base}/sendMessage", {"chat_id": chat, "text": chunk})
     return True
 
 
@@ -1397,21 +1451,30 @@ def _notify_new_orders(sak, new_orders, all_orders):
     sorted_new = sorted(new_orders, key=lambda x: _order_date(x))
     order_bundle, bundle_lines = find_combined_map(sorted_new, pending)
     warn_nos = find_delay_warnings(pending)
-    notify(format_summary(sorted_new, len(pending), bundle_lines=bundle_lines, warn_nos=warn_nos))
+    try:
+        notify(format_summary(sorted_new, len(pending), bundle_lines=bundle_lines, warn_nos=warn_nos))
+    except Exception as e:
+        diag(f"[텔레그램] 신규주문 요약 전송 실패: {type(e).__name__}: {e}")
     codes = [str(field(o, "itemCode", "ItemCode") or "").strip() for o in sorted_new]
     listings = fetch_sheet_context(codes)
     rate = fetch_jpy_krw_rate()
     # 매입가 최저가 비교·해외배송비 추정은 알림을 보내는 이 순간에만 돈다(5분 크론 전체 호출 없음)
     priced = pricing_for(codes, listings, rate)
     img_cache = {}
+    sent_nos = []
     for o in sorted_new:
         no = str(field(o, "orderNo", "OrderNo"))
         item_code = str(field(o, "itemCode", "ItemCode") or "").strip()
         img_url = fetch_item_image(sak, item_code, cache=img_cache) if item_code else ""
         enriched, pricing = priced.get(item_code, (listings.get(item_code), None))
-        notify(format_order(o, bundle_count=order_bundle.get(no, 0),
-                            listing=enriched, rate=rate, pricing=pricing),
-               photo_url=img_url)
+        try:
+            notify(format_order(o, bundle_count=order_bundle.get(no, 0),
+                                listing=enriched, rate=rate, pricing=pricing),
+                   photo_url=img_url)
+            sent_nos.append(no)
+        except Exception as e:
+            diag(f"[텔레그램] 신규주문 알림 실패 (주문번호 {no}): {type(e).__name__}: {e}")
+    return sent_nos
 
 
 def _handle_first_run(sak, path, orders, now):
@@ -1499,9 +1562,11 @@ def check_once(sak):
                     dates.pop(no, None)
                     claims.pop(no, None)
 
+    sent_new_nos = []
     if new_orders:
-        _notify_new_orders(sak, new_orders, orders)
+        sent_new_nos = _notify_new_orders(sak, new_orders, orders)
 
+    failed_transitions = set()
     if transitions:
         rate = fetch_jpy_krw_rate()
         codes = [str(field(o, "itemCode", "ItemCode") or "").strip() for o in transitions]
@@ -1513,10 +1578,14 @@ def check_once(sak):
             code = str(field(o, "itemCode", "ItemCode") or "").strip()
             img_url = fetch_item_image(sak, code, cache=img_cache) if code else ""
             enriched, pricing = priced.get(code, (listings.get(code), None))
-            notify(format_order(o, listing=enriched, rate=rate, pricing=pricing,
-                                header="💳 결제완료 (발주 가능!)",
-                                status_line="상태: 배송요청(신규) — 입금 확인 완료, 발주 가능"),
-                   photo_url=img_url)
+            try:
+                notify(format_order(o, listing=enriched, rate=rate, pricing=pricing,
+                                    header="💳 결제완료 (발주 가능!)",
+                                    status_line="상태: 배송요청(신규) — 입금 확인 완료, 발주 가능"),
+                       photo_url=img_url)
+            except Exception as e:
+                failed_transitions.add(no)
+                diag(f"[텔레그램] 결제완료 전환 알림 실패 (주문번호 {no}): {type(e).__name__}: {e}")
 
     if claim_alerts:
         rate = fetch_jpy_krw_rate()
@@ -1531,17 +1600,23 @@ def check_once(sak):
                 line += f" (사유: {truncate(reason, 80)})"
             code = str(field(o, "itemCode", "ItemCode") or "").strip()
             enriched, pricing = priced.get(code, (listings.get(code), None))
-            notify(format_order(o, listing=enriched, rate=rate, pricing=pricing,
-                                header="❌ 주문 취소/클레임", status_line=line))
+            try:
+                notify(format_order(o, listing=enriched, rate=rate, pricing=pricing,
+                                    header="❌ 주문 취소/클레임", status_line=line))
+            except Exception as e:
+                claims.pop(no, None)
+                diag(f"[텔레그램] 클레임 알림 실패 (주문번호 {no}): {type(e).__name__}: {e}")
 
     # ---- 상태 갱신 및 기록
     for no, o in orders.items():
+        if no in failed_transitions:
+            continue
         statuses[no] = str(o.get("_status") or "")
         d = _order_date(o)
         if d:
             dates[no] = d
-    for o in new_orders:
-        seen.append(str(field(o, "orderNo", "OrderNo")))
+    for no in sent_new_nos:
+        seen.append(no)
     seen.extend(shadow)
     state["seen"] = list(dict.fromkeys(seen))
     state["statuses"] = statuses
