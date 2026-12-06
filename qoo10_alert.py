@@ -852,6 +852,7 @@ def _customer_ship_jpy(o):
 
 MEGA_COUPON_RATE = 20.0   # 메가와리 쿠폰 할인율(20%) — 셀러 10% + Qoo10 10% 부담
 MEGA_COUPON_TOL = 1.0     # 단가 반올림 오차 허용(%p)
+MEGA_QOO10_SHARE = 0.5    # 메가와리 할인액 중 Qoo10 부담·보전 비율(나머지 50%가 셀러 실부담)
 
 
 def coupon_info(o):
@@ -866,6 +867,11 @@ def coupon_info(o):
       영향이 없다(구매자 결제액에서만 빠진다).
     - `Cart_Discount_Seller`/`SellerDiscount` = 판매자 부담 쿠폰·할인. 실측 전건 0.
     - 셀러 분담금(20% 중 10%)은 API 필드로 내려오지 않는다 → 할인액의 절반으로 추정 표기.
+    - 보전분 실측(2026-12-05 QSM 精算内訳, 12-05 주문 20건 전수): 메가와리 쿠폰 주문은
+      `販売店負担割引金額`=할인액의 50%, `Qoo10負担割引金額`=50%, 그리고 `メガプロモーション補償金`에
+      할인액의 50%가 그대로 내려온다. 정산금액 = 商品決済金 − Qoo10サービス利用料 + メガプロモーション補償金
+      (예: 주문 1253052775 정가 3,498 · 할인 700 · 셀러부담 350 · Qoo10부담 350 · 보전 350 →
+       2,798 − 98 + 350 = 3,050). 즉 셀러 실부담은 10%이고 나머지 10%는 Qoo10이 되돌려 준다.
     """
     price = _num(field(o, "orderPrice", "OrderPrice"))
     qty = _num(field(o, "orderQty", "OrderQty", "qty", "Qty", "quantity", "Quantity", default=1))
@@ -877,14 +883,16 @@ def coupon_info(o):
     shop_discount = _num(field(o, "SellerDiscount", default=0)) or 0.0
     pct = (disc / base * 100) if base > 0 else 0.0
     mega = disc > 0 and abs(pct - MEGA_COUPON_RATE) <= MEGA_COUPON_TOL
-    return {"base": base, "discount": disc, "pct": pct, "mega": mega,
+    comp = disc * MEGA_QOO10_SHARE if mega else 0.0   # Qoo10 보전분(정산에 가산)
+    return {"base": base, "discount": disc, "pct": pct, "mega": mega, "comp": comp,
             "qoo10_coupon": q10, "shop_coupon": shop_coupon + shop_discount}
 
 
 def coupon_line(o):
     """카드용 쿠폰 줄. 메가와리 쿠폰 사용 여부를 맨 앞에 둔다.
 
-    사용: `🎟 메가와리 쿠폰 사용 -¥480 (20% · 셀러분담 약 ¥240)`
+    사용: `🎟 메가와리 쿠폰 -¥700 (20% · 셀러 350 / Qoo10보전 350)`
+          → 순마진에는 Qoo10 보전분(350)이 더해진다(margin_line).
     미사용: `🎟 메가와리 쿠폰 미사용` (다른 할인이 있으면 뒤에 덧붙인다)
     API가 쿠폰 종류를 따로 주지 않으므로, 할인액이 판매가의 20%인지를 근거로 판별한다.
     """
@@ -894,8 +902,8 @@ def coupon_line(o):
     parts = []
     if info["mega"]:
         share = info["discount"] / 2
-        parts.append(f"🎟 메가와리 쿠폰 사용 -¥{info['discount']:,.0f}"
-                     f" ({info['pct']:.0f}% · 셀러분담 약 ¥{share:,.0f})")
+        parts.append(f"🎟 메가와리 쿠폰 -¥{info['discount']:,.0f}"
+                     f" ({info['pct']:.0f}% · 셀러 {share:,.0f} / Qoo10보전 {share:,.0f})")
     elif info["discount"] > 0:
         parts.append(f"🎟 메가와리 쿠폰 미사용 (다른 할인 -¥{info['discount']:,.0f}"
                      f" {info['pct']:.0f}%)")
@@ -917,7 +925,7 @@ def margin_line(o, listing, rate, pricing=None):
     (Qoo10 total에는 고객 배송비가 빠져 있어 total만 쓰면 주문마다 마진이 과소 계상된다.)
 
     한 줄에 괄호로 몰아넣으면 눈에 안 들어와서 세 줄로 나눈다.
-    1줄 = 고객이 낸 돈(물건 + 고객 배송비)에서 수수료를 뗀 정산금액
+    1줄 = 고객이 낸 돈(물건 + 고객 배송비)에서 수수료를 뗀 정산금액 (+ 메가와리 Qoo10 보전분)
     2줄 = 내가 쓴 돈(매입가×수량 + 국제배송비 1회 — 합포장 기준)
     3줄 = 그 차액(순마진)과 정산금액 대비 마진율
     국제배송비를 반영하지 못한 경우(0원)에는 '순마진'이라 쓰지 않고
@@ -938,17 +946,23 @@ def margin_line(o, listing, rate, pricing=None):
     fee = _fee_rate(listing)
     ship_jpy = _customer_ship_jpy(o)          # 고객이 낸 배송비 (수량 합계 금액)
     paid_jpy = item_jpy + ship_jpy            # 정산 기준 금액
+    # 메가와리 20% 쿠폰은 할인액 전액이 셀러 부담이 아니다. Qoo10이 절반을 보전해 준다
+    # (2026-12-05 QSM 精算内訳 실측: 割引 700 → 셀러부담 350 · Qoo10부담 350 ·
+    #  메가프로モーション補償金 350, 정산 = 商品決済金 − 이용료 + 보전).
+    # 보전금은 이용료 부과 대상이 아니므로 수수료를 뗀 뒤에 더한다.
+    comp_jpy = float(coupon_info(o).get("comp") or 0.0)
     # 국제배송비는 수량과 무관하게 주문당 1회만 뺀다(합포장 기준).
     # KSE 라이트는 1kg·두께 3cm까지 한 건으로 붙고, 같은 주문의 2~3개는 한 상자로 나가기 때문.
     # 아우터·텀블러·세트처럼 부피가 큰 상품을 여러 개 사는 주문은 한 상자로 안 들어가므로,
     # 그때는 시트 K열에 그 상품의 실제 배송비를 직접 넣어 두면 시트 값이 우선한다(템플릿값 7,636원만 보정).
     ship_krw = _intl_ship_krw(listing)
-    settle = paid_jpy * (1 - fee) * rate
+    settle = (paid_jpy * (1 - fee) + comp_jpy) * rate
     buy_total = buy_krw * qty                  # 내 구매금액 (수량 합계)
     total_cost = buy_total + ship_krw          # 내 비용 = 구매 + 국제배송
     margin = settle - total_cost
     fee_pct = f"{fee * 100:.2f}".rstrip("0").rstrip(".")
-    base = f"물건 ¥{item_jpy:,.0f}" + (f"+배송 ¥{ship_jpy:,.0f}" if ship_jpy > 0 else "")
+    base = (f"물건 ¥{item_jpy:,.0f}" + (f"+배송 ¥{ship_jpy:,.0f}" if ship_jpy > 0 else "")
+            + (f"+보전 ¥{comp_jpy:,.0f}" if comp_jpy > 0 else ""))
 
     # 1줄: 고객 배송비 포함 정산금액, 수수료를 떼고 나서 얼마 들어오는지
     line1 = (f"💵 예상정산: {settle:,.0f}원 ({base} · 수수료 {fee_pct}% "
@@ -971,7 +985,7 @@ def margin_line(o, listing, rate, pricing=None):
 
     # 3줄: 차액 순마진과 마진율 (정산금액 = 고객이 낸 돈 기준)
     label = "순마진" if ship_krw > 0 else "해외배송비 제외 마진"
-    pct = (margin / (paid_jpy * rate) * 100) if paid_jpy and rate else 0.0
+    pct = (margin / ((paid_jpy + comp_jpy) * rate) * 100) if paid_jpy and rate else 0.0
     if margin >= 0:
         line3 = f"📈 {label}: +{margin:,.0f}원 ({pct:.1f}%)"
     else:

@@ -28,15 +28,15 @@ class CouponLineTest(unittest.TestCase):
     def test_mega_coupon_used(self):
         # 판매가 1,998 × 20% = 400 (단가 반올림) → total 1,598
         line = qa.coupon_line(order(discount=400, total=1598))
-        self.assertIn("메가와리 쿠폰 사용 -¥400", line)
+        self.assertIn("메가와리 쿠폰 -¥400", line)
         self.assertIn("20%", line)
-        self.assertIn("셀러분담 약 ¥200", line)
+        self.assertIn("셀러 200 / Qoo10보전 200", line)
 
     def test_mega_coupon_used_multiple_qty(self):
         # 2,398 × 5 = 11,990, 20% = 2,400 → 20.02%도 메가와리로 본다
         line = qa.coupon_line(order(orderPrice=2398, orderQty=5, discount=2400, total=9590))
-        self.assertIn("메가와리 쿠폰 사용 -¥2,400", line)
-        self.assertIn("셀러분담 약 ¥1,200", line)
+        self.assertIn("메가와리 쿠폰 -¥2,400", line)
+        self.assertIn("셀러 1,200 / Qoo10보전 1,200", line)
 
     def test_mega_coupon_not_used_full_price(self):
         line = qa.coupon_line(order(discount=0, total=1998))
@@ -60,7 +60,7 @@ class CouponLineTest(unittest.TestCase):
 
     def test_mega_and_qoo10_coupon_together(self):
         line = qa.coupon_line(order(discount=400, total=1598, Cart_Discount_Qoo10=300))
-        self.assertIn("메가와리 쿠폰 사용 -¥400", line)
+        self.assertIn("메가와리 쿠폰 -¥400", line)
         self.assertIn("큐텐쿠폰 -¥300", line)
 
     def test_shop_coupon_shown(self):
@@ -70,7 +70,7 @@ class CouponLineTest(unittest.TestCase):
     def test_uppercase_field_names(self):
         line = qa.coupon_line({"OrderPrice": 1998, "OrderQty": 1, "Discount": 400,
                                "Total": 1598, "CartDiscountQoo10": 0})
-        self.assertIn("메가와리 쿠폰 사용 -¥400", line)
+        self.assertIn("메가와리 쿠폰 -¥400", line)
 
     def test_no_price_returns_empty(self):
         self.assertEqual(qa.coupon_line({"orderNo": "X", "total": 1598}), "")
@@ -79,7 +79,7 @@ class CouponLineTest(unittest.TestCase):
         card = qa.format_order(order(discount=400, total=1598), limit=0)
         lines = card.split("\n")
         amount_i = next(i for i, l in enumerate(lines) if l.startswith("금액: "))
-        self.assertTrue(lines[amount_i + 1].startswith("🎟 메가와리 쿠폰 사용"))
+        self.assertTrue(lines[amount_i + 1].startswith("🎟 메가와리 쿠폰"))
         self.assertIn("금액: ¥1,598 + 배송 ¥590", card)
 
     def test_caption_within_limit_with_coupon_line(self):

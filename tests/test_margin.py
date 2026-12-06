@@ -69,12 +69,13 @@ class MarginLineTest(unittest.TestCase):
         """
         o = order(orderQty=5, orderPrice=2398, discount=2400, total=9590, ShippingRate=1170)
         line = qa.margin_line(o, listing(buy_krw=12510, shipping_krw=4990, fee_rate=0.26), RATE)
-        settle = (9590 + 1170) * (1 - 0.26) * RATE
+        # 메가와리 보전분(할인액 절반 1,200엔)은 수수료를 뗀 뒤 정산에 더해진다
+        settle = ((9590 + 1170) * (1 - 0.26) + 1200) * RATE
         buy_total = 12510 * 5
         margin = settle - buy_total - 4990
         self.assertIn(f"예상정산: {settle:,.0f}원", line)
-        self.assertIn(f"순마진: {margin:,.0f}원", line)
-        self.assertIn("물건 ¥9,590+배송 ¥1,170", line)
+        self.assertIn(f"순마진: +{margin:,.0f}원", line)
+        self.assertIn("물건 ¥9,590+배송 ¥1,170+보전 ¥1,200", line)
         # 수량이 2 이상이면 단가×수량 합계로 보여준다
         self.assertIn(f"구매 {buy_total:,.0f}원(12,510×5)", line)
         self.assertIn("국제배송 4,990원(합포장 1회)", line)
@@ -151,7 +152,7 @@ class CardAmountTest(unittest.TestCase):
         self.assertIn("물건 ¥2,158+배송 ¥590", text)
         self.assertIn("\n💵 예상정산: ", text)
         self.assertIn("\n🧾 내 비용: ", text)
-        self.assertIn("\n📉 순마진: ", text)
+        self.assertRegex(text, r"\n[📈📉] 순마진: ")
 
     def test_amount_line_without_shipping(self):
         text = qa.format_order(order(total=1998, ShippingRate=0), listing=listing(), rate=RATE)
@@ -447,6 +448,63 @@ class EnrichAndCardTest(unittest.TestCase):
             os.environ.pop("PRICE_LOOKUP", None)
         self.assertEqual(enriched["shipping_krw"], 4990)
         self.assertEqual(pricing["buy_krw"], 8000)
+
+
+class MegaCompensationTest(unittest.TestCase):
+    """메가와리 20% 쿠폰의 Qoo10 보전분(할인액 50%)을 순마진에 반영한다.
+
+    근거: 2026-12-05 QSM 販売精算内訳(대시보드 > 정산관리 > 판매내역) 12-05 주문 20건 실측.
+    - 주문 1253052775: 정가 3,498 · 할인 700 · 셀러부담 350 · Qoo10부담 350
+      · 메가프로모션보전금 350 · 이용료 98 · 정산금액 3,050 (= 2,798 − 98 + 350)
+    - 주문 1253080415: 정가 3,398 · 할인 680 · 보전 340 · 이용료 95 · 정산 2,963
+    """
+
+    # QSM 정산 기준과 같은 서비스 이용료율(3.5%)로 맞춰 비교하다
+    QSM_FEE = 0.035
+
+    def test_compensation_is_half_of_discount(self):
+        info = qa.coupon_info(order(orderPrice=3498, total=2798, discount=700))
+        self.assertTrue(info["mega"])
+        self.assertAlmostEqual(info["comp"], 350.0, places=6)
+
+    def test_no_compensation_without_mega(self):
+        info = qa.coupon_info(order(orderPrice=1998, total=1998, discount=0))
+        self.assertEqual(info["comp"], 0.0)
+
+    def test_settlement_matches_qsm_1253052775(self):
+        """실측 정산금액 3,050엔과 같은 금액이 나오는지(수수료 3.5% 기준)."""
+        o = order(orderPrice=3498, total=2798, discount=700, ShippingRate=0)
+        line = qa.margin_line(o, listing(buy_krw=20000, shipping_krw=3004, fee_rate=self.QSM_FEE), RATE)
+        settle_jpy = 2798 * (1 - self.QSM_FEE) + 350
+        self.assertAlmostEqual(settle_jpy, 3050.07, places=1)
+        self.assertIn(f"예상정산: {settle_jpy * RATE:,.0f}원", line)
+        self.assertIn("보전 ¥350", line)
+
+    def test_settlement_matches_qsm_1253080415(self):
+        o = order(orderPrice=3398, total=2718, discount=680, ShippingRate=0)
+        line = qa.margin_line(o, listing(buy_krw=17955, shipping_krw=2911, fee_rate=self.QSM_FEE), RATE)
+        settle_jpy = 2718 * (1 - self.QSM_FEE) + 340
+        self.assertAlmostEqual(settle_jpy, 2962.87, places=1)   # QSM 표기 2,963은 이용료 95엔 반올림 차이
+        self.assertIn(f"예상정산: {settle_jpy * RATE:,.0f}원", line)
+
+    def test_compensation_is_not_reduced_by_fee(self):
+        """보전금은 이용료 부과 대상이 아니므로 셀러 몫으로 100% 들어온다."""
+        o = order(orderPrice=3498, total=2798, discount=700, ShippingRate=0)
+        no_fee = qa.margin_line(o, listing(buy_krw=20000, shipping_krw=3004, fee_rate=0), RATE)
+        with_fee = qa.margin_line(o, listing(buy_krw=20000, shipping_krw=3004, fee_rate=0.1), RATE)
+        # 수수료가 붙어도 보전분 350엔은 그대로 남는다(깎이는 것은 상품 대금 쪽뿐)
+        self.assertIn("보전 ¥350", no_fee)
+        self.assertIn("보전 ¥350", with_fee)
+        diff_jpy = 2798 * 0.1
+        self.assertIn(f"-{diff_jpy * RATE:,.0f}원", with_fee)
+
+    def test_full_price_order_has_no_compensation_text(self):
+        line = qa.margin_line(order(total=1998, discount=0), listing(), RATE)
+        self.assertNotIn("보전", line)
+
+    def test_coupon_line_states_seller_and_qoo10_shares(self):
+        line = qa.coupon_line(order(orderPrice=3498, total=2798, discount=700))
+        self.assertIn("셀러 350 / Qoo10보전 350", line)
 
 
 if __name__ == "__main__":
