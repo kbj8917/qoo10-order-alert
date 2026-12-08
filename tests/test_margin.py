@@ -32,13 +32,14 @@ def listing(**kw):
 
 
 class MarginLineTest(unittest.TestCase):
-    def test_three_line_block(self):
-        """예상정산 / 내 비용 / 순마진 세 줄로 나뉘어 나온다."""
+    def test_margin_block_four_lines(self):
+        """예상정산 / 내 비용 / 순마진 세 줄 아래에 광고 참고마진 한 줄이 붙는다."""
         lines = qa.margin_line(order(), listing(), RATE).split("\n")
-        self.assertEqual(len(lines), 3)
+        self.assertEqual(len(lines), 4)
         self.assertTrue(lines[0].startswith("💵 예상정산: "))
         self.assertTrue(lines[1].startswith("🧾 내 비용: "))
         self.assertRegex(lines[2], r"^[📈📉] ")
+        self.assertTrue(lines[3].startswith("📣 스마트세일즈5%+외부1% 시 약 "))
 
     def test_customer_shipping_is_in_settlement_base(self):
         """정산 기준은 물건 대금 + 고객 결제 배송비 (시트 N열 수식과 동일)."""

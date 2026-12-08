@@ -395,6 +395,14 @@ def _fee_rate(listing):
     return raw
 
 
+# 스마트세일즈(5%) + 외부광고·외부링크(1%) — Qoo10 매뉴얼상 각각 **상품 결제금액(total,
+# 고객 배송비 제외)**에 부과되고 합산 6%다. `GetShippingInfo_v2`에는 광고 유입 여부가
+# 내려오지 않아, 어느 주문이든 '발생하면 이만큼'이라는 참고 마진으로만 병기한다.
+SMART_SALES_RATE = 0.05
+EXTERNAL_AD_RATE = 0.01
+AD_FEE_RATE = SMART_SALES_RATE + EXTERNAL_AD_RATE   # 0.06 (합산 6%)
+
+
 def _intl_ship_krw(listing):
     """국제배송비(원). listing shipping_krw/intl_ship_krw/delivery_krw → env → 0.
 
@@ -917,7 +925,7 @@ def coupon_line(o):
 
 
 def margin_line(o, listing, rate, pricing=None):
-    """예상정산 · 내 비용 · 순마진 3줄 블록 (매입가 + 주문 엔화 금액이 모두 있을 때만).
+    """예상정산 · 내 비용 · 순마진 3줄 + 광고 참고마진 1줄 (매입가·주문 엔화 금액이 있을 때만).
 
     매입가는 pricing(최저가 비교 결과)이 있으면 그것을, 없으면 시트 매입가를 쓴다.
     정산 기준 = (물건 대금 total + 고객 결제 배송비 ShippingRate) × (1−수수료) × 환율.
@@ -930,6 +938,8 @@ def margin_line(o, listing, rate, pricing=None):
     3줄 = 그 차액(순마진)과 정산금액 대비 마진율
     국제배송비를 반영하지 못한 경우(0원)에는 '순마진'이라 쓰지 않고
     '해외배송비 제외 마진'으로 표기해 흑자 오인을 막는다.
+    4줄 = 스마트세일즈 5% + 외부광고 1%(합산 6%)가 상품 결제금액에 붙었을 때의 참고 마진.
+    API가 광고 유입 여부를 주지 않으므로 순마진에서 total×6%×환율만큼 더 뺀 '가정' 값이다.
     """
     if not listing:
         return ""
@@ -995,7 +1005,21 @@ def margin_line(o, listing, rate, pricing=None):
                               "final_margin_krw", "FinalMarginKrw", default=None))
     if sheet_margin is not None:
         line3 += f" · 시트 {sheet_margin:,.0f}원"
-    return "\n".join([line1, line2, line3])
+
+    # 4줄: 스마트세일즈 5% + 외부광고 1% 유입 시 참고 마진
+    # 두 수수료는 상품 결제금액(total = item_jpy, 고객 배송비 제외) 기준으로 각각 부과된다.
+    # 광고 유입 여부는 API로 알 수 없어 모든 주문에 '발생하면' 기준으로 병기한다.
+    ad_fee_krw = item_jpy * AD_FEE_RATE * rate
+    ad_margin = margin - ad_fee_krw
+    line4 = f"📣 스마트세일즈5%+외부1% 시 약 {ad_margin:+,.0f}원"
+    marks = []
+    if ad_margin < 0:
+        marks.append("적자")
+    if ship_krw <= 0:
+        marks.append("해외배송비 제외")
+    if marks:
+        line4 += f" ({' · '.join(marks)})"
+    return "\n".join([line1, line2, line3, line4])
 
 
 def link_line(o, listing, title_ko=""):
