@@ -32,7 +32,7 @@ STATUS_NAMES = {"1": "배송대기", "2": "배송요청(신규)", "3": "발송�
 CLAIM_STATUS_NAMES = {"1": "취소요청", "2": "취소중", "3": "취소완료", "4": "반품요청", "5": "반품중", "6": "반품완료"}
 CLAIM_METHODS = ("ShippingBasic.GetClaimInfo_v2", "ShippingBasic.GetClaimInfo_V3")
 CAPTION_LIMIT = 1024          # 텔레그램 sendPhoto 캡션 상한
-DEFAULT_FEE_RATE = 0.10       # 큐텐 수수료(기본 10%) — 시트/환경변수로 덮어쓴다
+DEFAULT_FEE_RATE = 0.125      # 큐텐 이용료(기본 12.5%, QSM 실측 12.0~13.5% 평균) — 시트/환경변수로 덮어쓴다
 DEFAULT_INTL_SHIP_KRW = 0.0   # 국제배송비 기본값(시트에 없으면 0 = '미포함' 표기)
 DEFAULT_JPY_KRW = 9.0         # 환율 조회 실패 시 폴백
 FIRST_RUN_MINUTES = 15        # 캐시가 없을 때 신규로 인정하는 최근 주문 구간
@@ -395,12 +395,15 @@ def _fee_rate(listing):
     return raw
 
 
-# 스마트세일즈(5%) + 외부광고·외부링크(1%) — Qoo10 매뉴얼상 각각 **상품 결제금액(total,
-# 고객 배송비 제외)**에 부과되고 합산 6%다. `GetShippingInfo_v2`에는 광고 유입 여부가
-# 내려오지 않아, 어느 주문이든 '발생하면 이만큼'이라는 참고 마진으로만 병기한다.
+# 스마트세일즈(5%)는 **상품 결제금액(total, 고객 배송비 제외)**에 부과되고 정산 시 E항목으로
+# 따로 차감된다. 반면 외부광고(외부링크) 1%는 Qoo10 이용료율(12.0~13.5%)에 이미 포함돼 있다
+# (2026-12-12 QSM 정산 43건: Google 유입 19건 13.0~13.5% / 그 외 24건 12.0~12.5%).
+# 그래서 참고 마진은 스마트세일즈 5%만 더 뺀다 — 6%로 빼면 흑자 건이 적자로 보인다.
 SMART_SALES_RATE = 0.05
-EXTERNAL_AD_RATE = 0.01
-AD_FEE_RATE = SMART_SALES_RATE + EXTERNAL_AD_RATE   # 0.06 (합산 6%)
+EXTERNAL_AD_RATE = 0.01     # 이용료에 포함 — 계산에는 쓰지 않는다(문서·근거용)
+
+# 고객이 결제한 배송비에 Qoo10이 떼는 수수료율(QSM 送料詳細内訳 실측: 590~1,170엔 전건 10.0%).
+CUSTOMER_SHIP_FEE_RATE = 0.10
 
 
 def _intl_ship_krw(listing):
@@ -928,9 +931,13 @@ def margin_line(o, listing, rate, pricing=None):
     """예상정산 · 내 비용 · 순마진 3줄 + 광고 참고마진 1줄 (매입가·주문 엔화 금액이 있을 때만).
 
     매입가는 pricing(최저가 비교 결과)이 있으면 그것을, 없으면 시트 매입가를 쓴다.
-    정산 기준 = (물건 대금 total + 고객 결제 배송비 ShippingRate) × (1−수수료) × 환율.
-    시트 '마진 리스팅' N열 수식 `(판매가 M + 고객 결제 배송비 E)`와 같은 기준이다.
-    (Qoo10 total에는 고객 배송비가 빠져 있어 total만 쓰면 주문마다 마진이 과소 계상된다.)
+    정산 기준(2026-12-12 QSM 精算管理 43건 실측으로 정정):
+      정산 = (물건 대금 × (1 − 이용료율) + 고객 결제 배송비 × 0.90 + 보전) × 환율
+    - 이용료(`fee`)는 **물건 대금에만** 부과된다. QSM 실측 이용료는 12.0~13.5%(외부광고
+      유입은 +1%p)이고, 그 안에 외부광고 1%가 이미 포함돼 있다.
+    - 고객이 낸 배송비(ShippingRate)는 상품 대금과 분리 정산되며 **10.0%만** 떼인다
+      (590·680·720·910·1,170엔 전건 10%).
+    - 물건 대금 total은 고객 배송비를 포함하지 않는다(Qoo10 total = 단가×수량 − 할인).
 
     한 줄에 괄호로 몰아넣으면 눈에 안 들어와서 세 줄로 나눈다.
     1줄 = 고객이 낸 돈(물건 + 고객 배송비)에서 수수료를 뗀 정산금액 (+ 메가와리 Qoo10 보전분)
@@ -938,8 +945,10 @@ def margin_line(o, listing, rate, pricing=None):
     3줄 = 그 차액(순마진)과 정산금액 대비 마진율
     국제배송비를 반영하지 못한 경우(0원)에는 '순마진'이라 쓰지 않고
     '해외배송비 제외 마진'으로 표기해 흑자 오인을 막는다.
-    4줄 = 스마트세일즈 5% + 외부광고 1%(합산 6%)가 상품 결제금액에 붙었을 때의 참고 마진.
-    API가 광고 유입 여부를 주지 않으므로 순마진에서 total×6%×환율만큼 더 뺀 '가정' 값이다.
+    4줄 = 스마트세일즈 5%가 **별도로** 붙었을 때의 참고 마진.
+    스마트세일즈 5%는 정산 시 E항목으로 따로 차감되므로 순마진에서 total×5%×환율만큼
+    더 뺀 '가정' 값이다. 외부광고 1%는 이용료에 이미 포함돼 있어 다시 빼지 않는다
+    (예전 4줄의 '5%+외부1%=6%' 이중 차감은 흑자 건을 적자로 보이게 했다).
     """
     if not listing:
         return ""
@@ -966,7 +975,12 @@ def margin_line(o, listing, rate, pricing=None):
     # 아우터·텀블러·세트처럼 부피가 큰 상품을 여러 개 사는 주문은 한 상자로 안 들어가므로,
     # 그때는 시트 K열에 그 상품의 실제 배송비를 직접 넣어 두면 시트 값이 우선한다(템플릿값 7,636원만 보정).
     ship_krw = _intl_ship_krw(listing)
-    settle = (paid_jpy * (1 - fee) + comp_jpy) * rate
+    # 이용료는 물건 대금에만, 고객 배송비는 10%만 뗀다(QSM 실측).
+    fee_item_jpy = item_jpy * fee
+    fee_ship_jpy = ship_jpy * CUSTOMER_SHIP_FEE_RATE
+    settle = (item_jpy * (1 - fee)
+              + ship_jpy * (1 - CUSTOMER_SHIP_FEE_RATE)
+              + comp_jpy) * rate
     buy_total = buy_krw * qty                  # 내 구매금액 (수량 합계)
     total_cost = buy_total + ship_krw          # 내 비용 = 구매 + 국제배송
     margin = settle - total_cost
@@ -975,8 +989,13 @@ def margin_line(o, listing, rate, pricing=None):
             + (f"+보전 ¥{comp_jpy:,.0f}" if comp_jpy > 0 else ""))
 
     # 1줄: 고객 배송비 포함 정산금액, 수수료를 떼고 나서 얼마 들어오는지
-    line1 = (f"💵 예상정산: {settle:,.0f}원 ({base} · 수수료 {fee_pct}% "
-             f"-{paid_jpy * fee * rate:,.0f}원 · 환율 {rate:.2f})")
+    fee_krw = (fee_item_jpy + fee_ship_jpy) * rate
+    if ship_jpy > 0:
+        fee_txt = (f"수수료 물건 {fee_pct}%+배송 "
+                   f"{CUSTOMER_SHIP_FEE_RATE * 100:g}% -{fee_krw:,.0f}원")
+    else:
+        fee_txt = f"수수료 {fee_pct}% -{fee_krw:,.0f}원"
+    line1 = (f"💵 예상정산: {settle:,.0f}원 ({base} · {fee_txt} · 환율 {rate:.2f})")
 
     # 2줄: 내가 쓴 돈 (구매금액 + 국제배송비)
     buy_txt = (f"구매 {buy_total:,.0f}원({buy_krw:,.0f}×{qty:g})" if qty >= 2
@@ -1006,12 +1025,13 @@ def margin_line(o, listing, rate, pricing=None):
     if sheet_margin is not None:
         line3 += f" · 시트 {sheet_margin:,.0f}원"
 
-    # 4줄: 스마트세일즈 5% + 외부광고 1% 유입 시 참고 마진
-    # 두 수수료는 상품 결제금액(total = item_jpy, 고객 배송비 제외) 기준으로 각각 부과된다.
-    # 광고 유입 여부는 API로 알 수 없어 모든 주문에 '발생하면' 기준으로 병기한다.
-    ad_fee_krw = item_jpy * AD_FEE_RATE * rate
+    # 4줄: 스마트세일즈 5%가 별도로 붙었을 때의 참고 마진
+    # 스마트세일즈는 상품 결제금액(total = item_jpy, 고객 배송비 제외) 기준으로 부과되고
+    # 정산 시 E항목으로 따로 차감된다. 광고 유입 여부는 API로 알 수 없어 '발생하면' 기준으로 병기한다.
+    # 외부광고 1%는 이용료(12~13.5%)에 이미 포함되어 있으므로 여기서 또 빼지 않는다(이중 차감 금지).
+    ad_fee_krw = item_jpy * SMART_SALES_RATE * rate
     ad_margin = margin - ad_fee_krw
-    line4 = f"📣 스마트세일즈5%+외부1% 시 약 {ad_margin:+,.0f}원"
+    line4 = f"📣 스마트세일즈5% 별도 시 약 {ad_margin:+,.0f}원"
     marks = []
     if ad_margin < 0:
         marks.append("적자")

@@ -17,6 +17,14 @@ import qoo10_alert as qa  # noqa: E402
 RATE = 8.3689
 
 
+def settle_krw(o, fee, comp_jpy=0.0):
+    """정산금액(원) — 물건 대금에 이용료, 고객 배송비는 10%만 뗀다(QSM 실측)."""
+    total = float(o.get("total") or 0)
+    ship = float(o.get("ShippingRate") or 0)
+    return (total * (1 - fee) + ship * (1 - qa.CUSTOMER_SHIP_FEE_RATE)
+            + comp_jpy) * RATE
+
+
 def order(**kw):
     base = {"orderNo": "TEST", "orderQty": 1, "orderPrice": 1998,
             "discount": 0, "total": 1998, "ShippingRate": 590,
@@ -39,22 +47,23 @@ class MarginLineTest(unittest.TestCase):
         self.assertTrue(lines[0].startswith("💵 예상정산: "))
         self.assertTrue(lines[1].startswith("🧾 내 비용: "))
         self.assertRegex(lines[2], r"^[📈📉] ")
-        self.assertTrue(lines[3].startswith("📣 스마트세일즈5%+외부1% 시 약 "))
+        self.assertTrue(lines[3].startswith("📣 스마트세일즈5% 별도 시 약 "))
 
     def test_customer_shipping_is_in_settlement_base(self):
-        """정산 기준은 물건 대금 + 고객 결제 배송비 (시트 N열 수식과 동일)."""
+        """정산 기준은 물건 대금 + 고객 결제 배송비, 배송비는 10%만 뗀다(시트 N열 수식과 동일)."""
         line = qa.margin_line(order(total=1998, ShippingRate=590), listing(), RATE)
-        settle = (1998 + 590) * (1 - 0.16) * RATE
+        settle = (1998 * (1 - 0.16) + 590 * 0.90) * RATE
         margin = settle - 14900 - 4990
         self.assertIn(f"예상정산: {settle:,.0f}원", line)
         self.assertIn(f"순마진: {margin:,.0f}원", line)
         self.assertIn("물건 ¥1,998+배송 ¥590", line)
-        # 수수료를 뺀 금액이 1줄 괄호 안에 보여야 한다
-        self.assertIn(f"-{(1998 + 590) * 0.16 * RATE:,.0f}원", line)
-        # 기존 계산(total만 사용)보다 배송비만큼 크게 나와야 한다
+        # 수수료를 뺀 금액이 1줄 괄호 안에 보여야 한다 (물건 16% + 배송 10%)
+        self.assertIn(f"-{(1998 * 0.16 + 590 * 0.10) * RATE:,.0f}원", line)
+        self.assertIn("수수료 물건 16%+배송 10%", line)
+        # 기존 계산(total만 사용)보다 배송비 90%만큼 크게 나와야 한다
         old = 1998 * (1 - 0.16) * RATE - 14900 - 4990
         self.assertGreater(margin, old)
-        self.assertAlmostEqual(margin - old, 590 * (1 - 0.16) * RATE, places=0)
+        self.assertAlmostEqual(margin - old, 590 * 0.90 * RATE, places=0)
 
     def test_no_shipping_fee_keeps_item_amount_only(self):
         line = qa.margin_line(order(total=1998, ShippingRate=0), listing(), RATE)
@@ -71,7 +80,7 @@ class MarginLineTest(unittest.TestCase):
         o = order(orderQty=5, orderPrice=2398, discount=2400, total=9590, ShippingRate=1170)
         line = qa.margin_line(o, listing(buy_krw=12510, shipping_krw=4990, fee_rate=0.26), RATE)
         # 메가와리 보전분(할인액 절반 1,200엔)은 수수료를 뗀 뒤 정산에 더해진다
-        settle = ((9590 + 1170) * (1 - 0.26) + 1200) * RATE
+        settle = settle_krw(o, 0.26, comp_jpy=1200)
         buy_total = 12510 * 5
         margin = settle - buy_total - 4990
         self.assertIn(f"예상정산: {settle:,.0f}원", line)
@@ -102,7 +111,7 @@ class MarginLineTest(unittest.TestCase):
 
     def test_margin_percent_is_against_settlement(self):
         line = qa.margin_line(order(), listing(), RATE)
-        settle = (1998 + 590) * (1 - 0.16) * RATE
+        settle = settle_krw(order(total=1998, ShippingRate=590), 0.16)
         margin = settle - 14900 - 4990
         pct = margin / ((1998 + 590) * RATE) * 100
         self.assertIn(f"({pct:.1f}%)", line)
@@ -117,7 +126,7 @@ class MarginLineTest(unittest.TestCase):
         c = qa.margin_line(order(), listing(fee_rate="16%"), RATE)
         self.assertEqual(a, b)
         self.assertEqual(a, c)
-        self.assertIn("수수료 16%", a)
+        self.assertIn("물건 16%", a)
 
     def test_sheet_margin_is_appended(self):
         line = qa.margin_line(order(), listing(margin_krw=6246), RATE)
@@ -126,7 +135,7 @@ class MarginLineTest(unittest.TestCase):
     def test_string_amounts_are_parsed(self):
         o = order(total="2,158", ShippingRate="590", orderQty="2")
         line = qa.margin_line(o, listing(), RATE)
-        settle = (2158 + 590) * (1 - 0.16) * RATE
+        settle = (2158 * (1 - 0.16) + 590 * 0.90) * RATE
         self.assertIn(f"예상정산: {settle:,.0f}원", line)
         self.assertIn("물건 ¥2,158+배송 ¥590", line)
         self.assertIn("구매 29,800원(14,900×2)", line)
@@ -424,7 +433,7 @@ class EnrichAndCardTest(unittest.TestCase):
 
     def test_margin_line_uses_pricing_buy_price(self):
         line = qa.margin_line(order(), listing(), RATE, pricing={"buy_krw": 7000})
-        settle = (1998 + 590) * (1 - 0.16) * RATE
+        settle = (1998 * (1 - 0.16) + 590 * 0.90) * RATE
         self.assertIn("구매 7,000원", line)
         self.assertIn(f"순마진: +{settle - 7000 - 4990:,.0f}원", line)
 
