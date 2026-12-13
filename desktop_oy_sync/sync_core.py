@@ -474,7 +474,8 @@ class Sheet:
             )
         if "rows" not in data:
             raise SheetError(
-                "Apps Script 웹훅이 rows 응답을 주지 않았습니다 — 새 버전(v7)으로 재배포가 필요합니다."
+                "이 웹훅은 자동연동용이 아닙니다. SHEET_SYNC_WEBHOOK_URL 시크릿(자동연동 전용 "
+                "Apps Script 웹앱 URL)을 확인해 주세요 — docs/google_apps_script_sync_webhook.gs"
             )
         return data.get("rows") or []
 
