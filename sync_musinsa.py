@@ -70,18 +70,34 @@ def pick_price(goods):
     return None
 
 
+def _sell_end_passed(value):
+    """sellEndDate('2026-01-13T11:00:00')가 이미 지났는지."""
+    txt = str(value or "").strip()
+    if not txt:
+        return False
+    try:
+        from datetime import datetime, timezone, timedelta
+        dt = datetime.fromisoformat(txt[:19])
+        return dt < datetime.now(timezone(timedelta(hours=9))).replace(tzinfo=None)
+    except ValueError:
+        return False
+
+
 def classify(goods):
-    """(ok, soldout, reason) — 품절/판매중지/조회불가 판정."""
+    """(ok, soldout, reason) — 품절/판매중지/조회불가 판정.
+
+    2026-12-13 실측: `isSale`/`isSellPeriod` 는 상시판매 상품에서도 false 로 내려와
+    그 값만으로 품절을 판정하면 **멀쩡한 판매중 상품을 품절 처리**하게 된다.
+    그래서 명시적 신호(goodsSaleType·isOutOfStock·sellEndDate 경과)만 쓴다.
+    """
     if not isinstance(goods, dict):
         return False, False, "응답에서 상품 JSON을 찾지 못함"
     sale_type = str(goods.get("goodsSaleType") or "").upper()
-    out_of_stock = bool(goods.get("isOutOfStock"))
-    is_sale = goods.get("isSale")
     if sale_type in ("SOLDOUT", "STOP_SALE"):
         return True, True, sale_type
-    if out_of_stock:
+    if bool(goods.get("isOutOfStock")):
         return True, True, "OUT_OF_STOCK"
-    if is_sale is False and goods.get("isSellPeriod") is False:
+    if _sell_end_passed(goods.get("sellEndDate")):
         return True, True, "판매기간 종료"
     if goods.get("isSalesCountry") is False:
         return False, False, "해외(한국) 판매 불가 상품"

@@ -64,6 +64,25 @@ class ClassifyTest(unittest.TestCase):
         ok, sold, why = ms.classify({"goodsSaleType": "SALE", "isOutOfStock": True})
         self.assertTrue(sold)
 
+    def test_is_sale_false_is_not_soldout(self):
+        """실측: 상시판매 상품도 isSale/isSellPeriod 가 false 로 내려온다 → 품절 아님."""
+        ok, sold, why = ms.classify({"goodsSaleType": "SALE", "isOutOfStock": False,
+                                     "isSale": False, "isSellPeriod": False,
+                                     "sellEndDate": None})
+        self.assertTrue(ok)
+        self.assertFalse(sold)
+
+    def test_sell_end_passed(self):
+        ok, sold, why = ms.classify({"goodsSaleType": "SALE", "isOutOfStock": False,
+                                     "sellEndDate": "2026-01-13T11:00:00"})
+        self.assertTrue(sold)
+        self.assertEqual(why, "판매기간 종료")
+
+    def test_sell_end_future(self):
+        ok, sold, why = ms.classify({"goodsSaleType": "SALE", "isOutOfStock": False,
+                                     "sellEndDate": "2999-12-31T23:59:59"})
+        self.assertFalse(sold)
+
     def test_global_only_is_not_ok(self):
         ok, sold, why = ms.classify({"goodsSaleType": "SALE", "isSalesCountry": False})
         self.assertFalse(ok)
