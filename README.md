@@ -88,3 +88,59 @@ python3 -m unittest discover -s tests -t .     # 표준 라이브러리 unittest
 `NAVER_SCRAPE_FALLBACK`(기본 `1`, `0`이면 키 없는 네이버 폴백 안 함), `LIVE_PRICE_TIMEOUT`(URL 조회 타임아웃 초, 기본 `4`).
 
 > 워크플로가 `S: ${{ toJSON(secrets) }}`로 **모든** Secrets를 넘기므로, `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`를 저장소 Secrets에 추가하면 워크플로 수정 없이 바로 환경변수로 들어온다(추가한 실행부터 적용).
+
+---
+
+# 재고·가격 자동연동 (무신사 · 올리브영 → 큐텐)
+
+주문 알림과 **완전히 분리된** 모듈이다. 기존 `qoo10_alert.py`·`alert.yml` 은 건드리지 않는다.
+
+| 파일 | 역할 |
+|---|---|
+| `sync_core.py` | 공통 코어 — 시트 웹훅 읽기/쓰기, QAPI 조회·가격/재고 수정, 시트 N열과 같은 마진식, 목표가 산출, 페이지 갈이·매입가 급등 안전장치, 텔레그램 |
+| `sync_musinsa.py` | 무신사(GitHub Actions, 하루 2회) — 매입처 조회는 `r.jina.ai` 프록시(미국 IP 403 우회) |
+| `.github/workflows/sync_musinsa.yml` | KST 07:30·19:30 + `workflow_dispatch`(`dry_run`, `limit`) |
+| `desktop_oy_sync/` | 올리브영(윈도우 데스크탑, 매일 08:30) — 한국 IP 직접 조회 + 프록시 폴백. `sync_core.py` 사본 포함 |
+| `docs/google_apps_script_sync_webhook.gs` | **전용** Apps Script 웹훅(기존 주문 알림 웹훅과 별개 프로젝트) |
+
+## 처리 규칙 (`마진 리스팅`)
+
+- 대상: `U열`(큐텐 판매상태) `판매중` + 매입처 URL(`H`·`Q`·`Y`)이 해당 몰.
+- 마진식은 시트 `N열` 과 동일: `N = ((M + E) * (1 - C - D) * (B / 100)) - J - K`.
+- `N < MIN_MARGIN_KRW`(기본 4,000원) 이면 `100엔` 단위 올림 후 `-2엔`(…98엔) 목표가로 **인상만** 한다.
+  (`SetGoodsPriceQty` + `Qty=unchanged` — 상품명·이미지·옵션은 보내지 않는다)
+- 매입처가 품절이면 `Qty=0` 으로 내리고, 시트 `AA열` 에 `자동:품절 … (이전재고 N)` 을 남긴다. 재입고되면 그 수량으로 되돌린다.
+- 시트 반영: 무신사는 `R`(매입가)·`M`(판매가), 올리브영은 `I`(정가)·`R`(정가×0.9)·`M`. `J` 는 수식이 비어 있을 때만 표준 수식으로 복구.
+- Qoo10 반영이 실패한 행은 시트에도 쓰지 않는다(둘이 어긋나지 않게). `--dry-run` 은 아무것도 쓰지 않는다.
+
+## 안전장치 (자동 수정 금지 → 경고)
+
+1. 시트 상품명(`G`, 없으면 `F`) vs 큐텐 `ItemTitle` 유사도 < `NAME_SIM_MIN`(0.35) → 페이지 갈이 의심.
+2. 매입가가 직전(`R`)의 `BUY_JUMP_RATIO`(2배) 이상이거나 `BUY_DROP_RATIO`(절반) 이하 → 오파싱 의심.
+3. 매입처 조회 실패·가격 파싱 실패(0원) → 보류.
+4. 목표가가 현재가 이하 → 인하하지 않음(`ALLOW_PRICE_DOWN=1` 로만 허용).
+
+## 환경변수
+
+- `SHEET_SYNC_WEBHOOK_URL`(필수, 자동연동 전용 웹훅) — 없으면 `SHEET_WEBHOOK_URL` 로 폴백 시도
+- `QOO10_SAK` 또는 `QOO10_API_KEY`+`QOO10_USER_ID`+`QOO10_PASSWORD`
+- `MIN_MARGIN_KRW`(4,000) · `PRICE_STEP_JPY`(100) · `PRICE_END_OFFSET`(2) · `ALLOW_PRICE_DOWN`(0)
+- `NAME_SIM_MIN`(0.35) · `BUY_JUMP_RATIO`(2.0) · `BUY_DROP_RATIO`(0.5)
+- `FETCH_DELAY`(2.5) · `FETCH_JITTER`(1.0) · `FETCH_TIMEOUT`(20) · `FETCH_RETRY`(2)
+- `MAX_ITEMS`(0=전체) · `MAX_QAPI_CALLS`(1,200) · `REQUEST_PAUSE_MS`(250) · `DRY_RUN`(0)
+- `TELEGRAM_BOT_TOKEN`+`TELEGRAM_CHAT_ID`(없으면 콘솔만)
+
+## 실행
+
+```
+python sync_musinsa.py --dry-run --limit 20      # 연습
+python sync_musinsa.py                            # 실제 반영
+python desktop_oy_sync/sync_oliveyoung.py --dry-run
+gh workflow run sync_musinsa.yml -f dry_run=true
+```
+
+## 테스트
+
+- `tests/test_sync_core.py` — 마진식·목표가(…98엔·최소마진 보장)·유사도·안전장치·텔레그램
+- `tests/test_sync_integration.py` — 가짜 QAPI·가짜 시트 서버로 전체 파이프라인 (가격·재고만 나가는지, 드라이런에 쓰기 0건인지)
+- `tests/test_sync_musinsa.py` / `tests/test_sync_desktop.py` — 무신사 JSON 판정, 올리브영 HTML 해석, `sync_core.py` 사본 일치
