@@ -29,7 +29,7 @@ if not defined PY (
 
 if defined SILENT (
   if not exist "logs" mkdir "logs"
-  %PY% sync_oliveyoung.py --no-telegram >> "logs\oy_sync.log" 2>&1
+  %PY% sync_oliveyoung.py >> "logs\oy_sync.log" 2>&1
   exit /b %errorlevel%
 )
 
