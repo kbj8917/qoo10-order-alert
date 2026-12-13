@@ -874,7 +874,8 @@ def summarize(title, results, skipped, applied, cfg, qapi_calls):
         "restock": _count(results, "restock"),
         "price_up": _count(results, "price_up"),
         "sheet_sync": _count(results, "sheet_sync"),
-        "warn": _count(results, "warn") + len(skipped),
+        "warn": _count(results, "warn"),
+        "no_item_code": len(skipped),
         "soldout_already": _count(results, "soldout_none"),
         "qapi_calls": qapi_calls,
         "dry_run": cfg.dry_run,
@@ -901,6 +902,8 @@ def format_telegram(summary, warn_limit=8):
         extra.append(f"시트동기화 {summary['sheet_sync']}건")
     if summary.get("soldout_already"):
         extra.append(f"품절유지 {summary['soldout_already']}건")
+    if summary.get("no_item_code"):
+        extra.append(f"큐텐 상품번호 없음 {summary['no_item_code']}건")
     if extra:
         lines.append(" · ".join(extra))
     ap = summary.get("applied") or {}

@@ -247,13 +247,14 @@ class TelegramTest(unittest.TestCase):
 
     def test_soldout_hold_line(self):
         t = core.format_telegram({"title": "올리브영 자동연동", "checked": 10, "soldout": 0,
-                                  "soldout_hold": 3, "price_up": 1, "warn": 0,
+                                  "soldout_hold": 3, "price_up": 1, "warn": 0, "no_item_code": 2,
                                   "results": [{"action": "soldout_hold", "code": "z1",
                                                "reason": "올영 품절 — 큐텐 재고·판매상태 유지(수동 판단 필요)"},
                                               {"action": "soldout_hold", "code": "z2", "reason": "올영 품절"},
                                               {"action": "soldout_hold", "code": "z3", "reason": "올영 404"}],
                                   "dry_run": False, "applied": {"qoo10": 1, "sheet": 4}})
         self.assertIn("올영 품절·404 감지 3건", t)
+        self.assertIn("큐텐 상품번호 없음 2건", t)
         self.assertIn("오프라인 사입 또는 수동 중지 판단 필요", t)
         self.assertIn("z1", t)
 

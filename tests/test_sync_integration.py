@@ -218,7 +218,8 @@ class IntegrationTest(unittest.TestCase):
         rows = [sheet_row(T="확인필요", R=10000)]
         summary = self._run(rows, {}, {"ok": True, "price": 10000, "soldout": False})
         self.assertEqual(summary["checked"], 1)
-        self.assertEqual(summary["warn"], 1)
+        self.assertEqual(summary["warn"], 0)
+        self.assertEqual(summary["no_item_code"], 1)
         self.assertEqual(self.state.sheet_posts, [])
 
     def test_healthy_row_no_write(self):
