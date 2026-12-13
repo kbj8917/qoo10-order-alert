@@ -177,6 +177,56 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(p["action"], "restock")
         self.assertEqual(p["qoo10"]["qty"], 9)
 
+
+    def test_oliveyoung_soldout_only_notifies(self):
+        """사용자 지시(2026-12-13): 올영 품절은 큐텐 재고를 내리지 않고 알림·시트 참고만."""
+        cfg = self.cfg()
+        cfg.soldout_mode = "notify"
+        p = core.plan_row(row(I=None, J=9500, R=9500, M=3598), qitem(qty=5),
+                          {"ok": True, "price": 13000, "soldout": True, "kind": "olive_young",
+                           "reason": "SOLDOUT"}, cfg)
+        self.assertEqual(p["action"], "soldout_hold")
+        self.assertNotIn("qoo10", p)                       # 큐텐 재고·상태 변경 없음
+        self.assertTrue(p["sheet"]["AA"].startswith("참고:올영품절"), p["sheet"])
+        self.assertIn("수동 판단", p["reason"])
+
+    def test_oliveyoung_404_only_notifies(self):
+        cfg = self.cfg()
+        cfg.soldout_mode = "notify"
+        p = core.plan_row(row(), qitem(qty=5),
+                          {"ok": False, "gone": True, "soldout": False,
+                           "reason": "판매종료·삭제된 상품", "kind": "olive_young"}, cfg)
+        self.assertEqual(p["action"], "soldout_hold")
+        self.assertNotIn("qoo10", p)
+        self.assertIn("404", p["sheet"]["AA"])
+
+    def test_oliveyoung_price_up_still_raises(self):
+        cfg = self.cfg()
+        cfg.soldout_mode = "notify"
+        p = core.plan_row(row(I=13000, J=11700, R=11700, M=1998), qitem(price=1998),
+                          {"ok": True, "price": 13000, "soldout": False, "kind": "olive_young"},
+                          cfg)
+        self.assertEqual(p["action"], "price_up")
+        self.assertEqual(p["qoo10"]["price"], p["sheet"]["M"])
+
+    def test_musinsa_still_zeros_stock(self):
+        cfg = self.cfg()
+        cfg.soldout_mode = "stock0"
+        p = core.plan_row(row(), qitem(qty=4),
+                          {"ok": True, "price": 21700, "soldout": True, "kind": "musinsa"},
+                          cfg)
+        self.assertEqual(p["action"], "soldout")
+        self.assertEqual(p["qoo10"]["qty"], 0)
+
+    def test_oliveyoung_existing_note_not_rewritten(self):
+        cfg = self.cfg()
+        cfg.soldout_mode = "notify"
+        p = core.plan_row(row(AA="참고:올영품절 2026-12-12", I=13000, J=11700, R=11700),
+                          qitem(qty=5),
+                          {"ok": True, "price": 13000, "soldout": True, "kind": "olive_young"}, cfg)
+        self.assertEqual(p["action"], "soldout_hold")
+        self.assertNotIn("AA", p["sheet"])
+
     def test_no_item_code_is_skipped_by_run(self):
         # run_sync 단계에서 걸러진다 (plan_row 이전)
         self.assertTrue(True)
@@ -194,6 +244,18 @@ class TelegramTest(unittest.TestCase):
         for frag in ("점검 681건", "품절처리 3건", "가격인상 12건", "경고(보류) 7건", "z1"):
             self.assertIn(frag, t)
         self.assertNotIn("<script", t)
+
+    def test_soldout_hold_line(self):
+        t = core.format_telegram({"title": "올리브영 자동연동", "checked": 10, "soldout": 0,
+                                  "soldout_hold": 3, "price_up": 1, "warn": 0,
+                                  "results": [{"action": "soldout_hold", "code": "z1",
+                                               "reason": "올영 품절 — 큐텐 재고·판매상태 유지(수동 판단 필요)"},
+                                              {"action": "soldout_hold", "code": "z2", "reason": "올영 품절"},
+                                              {"action": "soldout_hold", "code": "z3", "reason": "올영 404"}],
+                                  "dry_run": False, "applied": {"qoo10": 1, "sheet": 4}})
+        self.assertIn("올영 품절·404 감지 3건", t)
+        self.assertIn("오프라인 사입 또는 수동 중지 판단 필요", t)
+        self.assertIn("z1", t)
 
     def test_dry_run_label(self):
         t = core.format_telegram({"title": "t", "checked": 1, "soldout": 0, "price_up": 0,

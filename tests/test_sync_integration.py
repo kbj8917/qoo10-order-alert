@@ -126,10 +126,11 @@ class IntegrationTest(unittest.TestCase):
         self.q.shutdown()
         self.s.shutdown()
 
-    def _run(self, rows, items, market, dry_run=False, min_margin=None):
+    def _run(self, rows, items, market, dry_run=False, min_margin=None, soldout_mode="stock0"):
         self.state.rows = rows
         self.state.items = items
         cfg = core.SyncConfig(dry_run=dry_run)
+        cfg.soldout_mode = soldout_mode
         if min_margin is not None:
             cfg.min_margin = min_margin
         qoo = core.Qoo10(sak="TEST", base_url=self.qurl, pause_ms=0)
@@ -227,6 +228,30 @@ class IntegrationTest(unittest.TestCase):
                                           "kind": "musinsa"})
         self.assertEqual(summary["price_up"], 0)
         self.assertEqual(self.state.sheet_posts, [])
+
+    def test_oliveyoung_soldout_never_touches_qoo10(self):
+        """올영 품절: 큐텐 재고·가격 모두 그대로, 시트 참고 메모만."""
+        rows = [sheet_row(R=11700, J=11700, M=3598, I=13000)]
+        items = {"1066578311": {"ItemTitle": "テスト商品", "ItemPrice": "3598", "ItemQty": "7"}}
+        summary = self._run(rows, items, {"ok": True, "price": 13000, "soldout": True,
+                                          "kind": "olive_young"}, soldout_mode="notify")
+        self.assertEqual(summary["soldout"], 0)
+        self.assertEqual(summary["soldout_hold"], 1)
+        self.assertFalse([c for c in self.state.qapi_calls
+                          if c["method"] == "ItemsOrder.SetGoodsPriceQty"])
+        upd = self.state.sheet_posts[0]["updates"][0]
+        self.assertIn("참고:올영품절", upd["set"]["AA"])
+
+    def test_oliveyoung_price_up_still_writes_qoo10(self):
+        rows = [sheet_row(R=11700, J=11700, M=1998, I=13000)]
+        items = {"1066578311": {"ItemTitle": "テスト商品", "ItemPrice": "1998", "ItemQty": "7"}}
+        summary = self._run(rows, items, {"ok": True, "price": 13000, "soldout": False,
+                                          "kind": "olive_young"}, soldout_mode="notify")
+        self.assertEqual(summary["price_up"], 1)
+        w = [c for c in self.state.qapi_calls if c["method"] == "ItemsOrder.SetGoodsPriceQty"]
+        self.assertEqual(len(w), 1)
+        self.assertIn("Price", w[0]["params"])
+        self.assertNotIn("Qty", w[0]["params"])
 
     def test_sheet_drift_fixed(self):
         # 큐텐 실제가가 시트 M 과 다르면 시트 M 을 실제가로 맞춘다 (가격 변경 없음)

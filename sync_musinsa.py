@@ -88,6 +88,47 @@ def classify(goods):
     return True, False, ""
 
 
+BLOCK_MARKERS = ("you have been blocked", "access denied", "just a moment",
+                 "too many requests", "rate limit", "attention required",
+                 "target url returned error 403", "403: forbidden", "cloudflare")
+BREAKER = {"streak": 0, "tripped": False, "blocked": 0}
+BLOCK_STREAK_LIMIT = 8
+
+
+def looks_blocked(text):
+    low = (text or "").lower()
+    return any(m in low for m in BLOCK_MARKERS)
+
+
+def _fetch_with_break_backoff(api, cfg, reason=""):
+    """프록시가 'blocked' 를 주면 15·40초 쉬고 다시 한 번씩 시도한다."""
+    waits = (15.0, 40.0)
+    body = ""
+    for attempt in range(len(waits) + 1):
+        try:
+            body, code = core.http_get(JINA + api, timeout=int(cfg.fetch_timeout),
+                                       headers={"Accept": "text/plain",
+                                                "X-Return-Format": "text"},
+                                       retries=cfg.fetch_retry)
+        except Exception as e:
+            if attempt >= len(waits):
+                raise
+            core.log(f"    프록시 오류({type(e).__name__}) → {int(waits[attempt])}초 후 재시도")
+            time.sleep(waits[attempt])
+            continue
+        if code < 400 and not looks_blocked(body):
+            return body
+        if looks_blocked(body):
+            BREAKER["blocked"] += 1
+            if attempt >= len(waits):
+                return body
+            core.log(f"    프록시 차단 → {int(waits[attempt])}초 후 재시도")
+            time.sleep(waits[attempt])
+            continue
+        return body
+    return body
+
+
 def fetch_musinsa(row, cfg, direct=False):
     """행 → {"ok","price","soldout","reason","kind","title"}"""
     urls = core.row_urls(row)
@@ -105,15 +146,12 @@ def fetch_musinsa(row, cfg, direct=False):
             reason = f"직접 조회 실패({type(e).__name__})"
     if not body:
         try:
-            body, code = core.http_get(JINA + api, timeout=int(cfg.fetch_timeout),
-                                       headers={"Accept": "text/plain",
-                                                "X-Return-Format": "text"},
-                                       retries=cfg.fetch_retry)
+            body = _fetch_with_break_backoff(api, cfg)
         except Exception as e:
             return {"ok": False, "kind": "musinsa",
                     "reason": (reason + " / " if reason else "") + f"프록시 조회 실패({type(e).__name__})"}
-        if code >= 400:
-            return {"ok": False, "kind": "musinsa", "reason": f"프록시 HTTP {code}"}
+    if looks_blocked(body):
+        return {"ok": False, "kind": "musinsa", "reason": "매입처 차단(403/Cloudflare)"}
     data = parse_goods_json(body)
     if not data:
         head = re.sub(r"\s+", " ", body[:120])
@@ -161,19 +199,38 @@ def main():
     state = {"n": 0}
 
     def fetch_one(row):
+        if BREAKER["tripped"]:
+            return {"ok": False, "kind": "musinsa",
+                    "reason": f"프록시 연속 차단({BLOCK_STREAK_LIMIT}회) — 이번 실행 조회 중단"}
         if state["n"]:
             core._sleep_between_fetches(cfg)
         state["n"] += 1
-        return fetch_musinsa(row, cfg, direct=args.direct)
+        res = fetch_musinsa(row, cfg, direct=args.direct)
+        if res.get("ok"):
+            BREAKER["streak"] = 0
+        elif "차단" in str(res.get("reason") or "") or "blocked" in str(res.get("reason") or ""):
+            BREAKER["streak"] += 1
+            if BREAKER["streak"] >= BLOCK_STREAK_LIMIT:
+                BREAKER["tripped"] = True
+                core.warn(f"무신사 프록시가 연속 {BLOCK_STREAK_LIMIT}회 차단 — 남은 행은 조회하지 않습니다")
+        return res
 
     summary = core.run_sync(TITLE, "musinsa", STATUSES, fetch_one, qoo, sheet, cfg)
     note = (f"<i>무신사 조회 {state['n']}건 · Qoo10 호출 {qoo.calls}회 · "
             "환율(B열)·수수료(C·D열)는 시트 값 기준</i>")
+    if BREAKER["tripped"]:
+        note += "\n⚠️ <b>무신사 프록시 연속 차단으로 조회를 중단</b> — 남은 건은 다음 실행에서 처리"
+    elif BREAKER["blocked"]:
+        note += f"\n프록시 재시도 {BREAKER['blocked']}회(차단 응답)"
     return core.finalize(summary, args, extra_note=note)
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except (core.Qoo10Error, core.SheetError) as e:
+        print(f"\n[!] 설정을 확인해 주세요: {e}", flush=True)
+        print("    GitHub Secrets 를 보세요.", flush=True)
+        sys.exit(2)
     except KeyboardInterrupt:
         sys.exit(130)

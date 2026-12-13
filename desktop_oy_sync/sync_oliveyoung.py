@@ -118,7 +118,7 @@ def parse_oy_html(html):
             return {"ok": False, "reason": f"차단/대기 페이지({m})"}
     for m in NOTFOUND_MARKERS:
         if m in html:
-            return {"ok": False, "reason": "판매종료·삭제된 상품"}
+            return {"ok": False, "gone": True, "reason": "판매종료·삭제된 상품"}
 
     title = ""
     mt = _RE_TITLE.search(html) or _RE_TITLE2.search(html)
@@ -167,7 +167,7 @@ def parse_oy_text(text):
             return {"ok": False, "reason": f"차단/대기 페이지({m})"}
     for m in NOTFOUND_MARKERS:
         if m in text:
-            return {"ok": False, "reason": "판매종료·삭제된 상품"}
+            return {"ok": False, "gone": True, "reason": "판매종료·삭제된 상품"}
     price = None
     for label in ("최적가", "할인가", "판매가"):
         m = re.search(label + r"\s*([\d,]+)\s*원", text)
@@ -220,6 +220,7 @@ def fetch_oliveyoung(row, cfg):
         "kind": "olive_young",
         "price": parsed.get("price"),
         "soldout": bool(parsed.get("soldout")),
+        "gone": bool(parsed.get("gone")),
         "reason": parsed.get("reason") or reason,
         "title": parsed.get("title") or "",
         "goods_no": no,
@@ -241,7 +242,9 @@ def main():
         os.environ["MIN_MARGIN_KRW"] = str(args.min_margin)
     if args.delay is not None:
         os.environ["FETCH_DELAY"] = str(args.delay)
-    cfg = core.SyncConfig(dry_run=True if args.dry_run else None)
+    # 올리브영은 온라인 품절/404 여도 매장 재고·재입고가 있어 큐텐 재고를 내리지 않는다.
+    # (사용자 지시 2026-12-13) → 품절은 알림·시트 참고만, 가격 인상만 자동 반영.
+    cfg = core.SyncConfig(dry_run=True if args.dry_run else None, soldout_mode="notify")
 
     if args.parse:
         with open(args.parse, encoding="utf-8", errors="replace") as f:
@@ -271,5 +274,9 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except (core.Qoo10Error, core.SheetError) as e:
+        print(f"\n[!] 설정을 확인해 주세요: {e}", flush=True)
+        print("    README_설치방법.md 3단계 를 보세요.", flush=True)
+        sys.exit(2)
     except KeyboardInterrupt:
         sys.exit(130)

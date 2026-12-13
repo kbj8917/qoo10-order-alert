@@ -109,7 +109,12 @@ python3 -m unittest discover -s tests -t .     # 표준 라이브러리 unittest
 - 마진식은 시트 `N열` 과 동일: `N = ((M + E) * (1 - C - D) * (B / 100)) - J - K`.
 - `N < MIN_MARGIN_KRW`(기본 4,000원) 이면 `100엔` 단위 올림 후 `-2엔`(…98엔) 목표가로 **인상만** 한다.
   (`SetGoodsPriceQty` + `Qty=unchanged` — 상품명·이미지·옵션은 보내지 않는다)
-- 매입처가 품절이면 `Qty=0` 으로 내리고, 시트 `AA열` 에 `자동:품절 … (이전재고 N)` 을 남긴다. 재입고되면 그 수량으로 되돌린다.
+- **품절 처리는 몰마다 다르다 (사용자 지시 2026-12-13)**
+  - 무신사(`SOLDOUT_MODE=stock0`, 기본): 품절이면 `Qty=0` 으로 내리고 시트 `AA열` 에 `자동:품절 … (이전재고 N)`. 재입고되면 그 수량으로 되돌린다.
+  - 올리브영(`SOLDOUT_MODE=notify`, 데스크탑 스크립트 고정): **큐텐 재고·판매상태를 건드리지 않는다.**
+    온라인 품절이어도 매장 재고·재입고가 있어 수동 판단이 필요하기 때문. 텔레그램에
+    `⚠️ 올영 품절·404 감지 N건 — 오프라인 사입 또는 수동 중지 판단 필요` 로 알리고 시트 `AA열` 에 `참고:올영품절 …` 만 남긴다.
+    올리브영은 **가격 인상(최소 4,000원)만 자동 반영**한다.
 - 시트 반영: 무신사는 `R`(매입가)·`M`(판매가), 올리브영은 `I`(정가)·`R`(정가×0.9)·`M`. `J` 는 수식이 비어 있을 때만 표준 수식으로 복구.
 - Qoo10 반영이 실패한 행은 시트에도 쓰지 않는다(둘이 어긋나지 않게). `--dry-run` 은 아무것도 쓰지 않는다.
 
@@ -125,6 +130,7 @@ python3 -m unittest discover -s tests -t .     # 표준 라이브러리 unittest
 - `SHEET_SYNC_WEBHOOK_URL`(필수, 자동연동 전용 웹훅) — 없으면 `SHEET_WEBHOOK_URL` 로 폴백 시도
 - `QOO10_SAK` 또는 `QOO10_API_KEY`+`QOO10_USER_ID`+`QOO10_PASSWORD`
 - `MIN_MARGIN_KRW`(4,000) · `PRICE_STEP_JPY`(100) · `PRICE_END_OFFSET`(2) · `ALLOW_PRICE_DOWN`(0)
+- `SOLDOUT_MODE`(`stock0`=무신사 방식 재고 0 / `notify`=올리브영 방식 알림만) — 데스크탑 스크립트는 `notify` 고정
 - `NAME_SIM_MIN`(0.35) · `BUY_JUMP_RATIO`(2.0) · `BUY_DROP_RATIO`(0.5)
 - `FETCH_DELAY`(2.5) · `FETCH_JITTER`(1.0) · `FETCH_TIMEOUT`(20) · `FETCH_RETRY`(2)
 - `MAX_ITEMS`(0=전체) · `MAX_QAPI_CALLS`(1,200) · `REQUEST_PAUSE_MS`(250) · `DRY_RUN`(0)

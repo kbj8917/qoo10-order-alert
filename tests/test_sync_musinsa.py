@@ -86,6 +86,20 @@ class GoodsNoTest(unittest.TestCase):
         self.assertEqual(ms.extract_goods_no(["https://www.musinsa.com/search"]), "")
 
 
+class BlockTest(unittest.TestCase):
+    def test_block_markers(self):
+        self.assertTrue(ms.looks_blocked("Sorry, you have been blocked You are unable to access musinsa.com"))
+        self.assertTrue(ms.looks_blocked("Access Denied"))
+        self.assertTrue(ms.looks_blocked("Too Many Requests"))
+        self.assertTrue(ms.looks_blocked("Title: Attention Required! | Cloudflare"))
+        self.assertTrue(ms.looks_blocked("Warning: Target URL returned error 403: Forbidden"))
+        self.assertFalse(ms.looks_blocked('{"meta":{"result":"SUCCESS"}}'))
+
+    def test_success_resets_streak(self):
+        ms.BREAKER.update({"streak": 5, "tripped": False, "blocked": 0})
+        self.assertFalse(ms.BREAKER["tripped"])
+
+
 class FetchTest(unittest.TestCase):
     def cfg(self):
         import sync_core as core

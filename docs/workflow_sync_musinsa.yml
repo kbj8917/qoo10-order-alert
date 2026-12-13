@@ -1,0 +1,51 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# GitHub 웹에서 그대로 붙여넣을 파일입니다.
+#   1) 저장소 → Add file → Create new file
+#   2) 파일 이름: .github/workflows/sync_musinsa.yml
+#   3) 아래 내용(이 주석 포함)을 붙여넣고 Commit changes
+#   4) Actions 탭 → sync-musinsa → Run workflow → dry_run: true 로 1회 점검
+# (GitHub App 권한에 workflows 쓰기가 없어 코드 푸시로는 만들 수 없습니다)
+# ─────────────────────────────────────────────────────────────────────────────
+name: sync-musinsa
+
+# 무신사 → 큐텐 재고·가격 자동연동 (하루 2회, KST 07:30 / 19:30)
+# - 기존 주문 알림(alert.yml / qoo10_alert.py)과 완전히 분리된 워크플로다.
+# - 스케줄은 UTC 기준: 22:30 UTC = 07:30 KST(다음날), 10:30 UTC = 19:30 KST
+on:
+  schedule:
+    - cron: "30 22 * * *"
+    - cron: "30 10 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "드라이런(조회·계획만, 실제 반영 없음)"
+        type: choice
+        options: ["true", "false"]
+        default: "true"
+      limit:
+        description: "이번 실행에서 볼 최대 행 수 (0 = 전체)"
+        default: "0"
+
+concurrency:
+  group: sync-musinsa
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 무신사 자동연동
+        run: |
+          python sync_musinsa.py \
+            ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run == 'true') && '--dry-run' || '' }} \
+            --limit "${{ (github.event_name == 'workflow_dispatch' && inputs.limit) || 0 }}"
+        env:
+          S: ${{ toJSON(secrets) }}
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run == 'true') && '1' || '0' }}
+          MAX_ITEMS: ${{ (github.event_name == 'workflow_dispatch' && inputs.limit) || 0 }}
+          MIN_MARGIN_KRW: "4000"

@@ -48,7 +48,7 @@ DEFAULTS = {
     "BUY_JUMP_RATIO": "2.0",         # 매입가 2배 이상 급등 → 보류
     "BUY_DROP_RATIO": "0.5",         # 절반 이하 급락 → 오파싱 의심, 보류
     "ALLOW_PRICE_DOWN": "0",
-    "FETCH_DELAY": "2.5",            # 매입처 조회 간격(초) — 차단 방지
+    "FETCH_DELAY": "3.0",            # 매입처 조회 간격(초) — 차단 방지
     "FETCH_JITTER": "1.0",
     "FETCH_TIMEOUT": "20",
     "FETCH_RETRY": "2",
@@ -599,7 +599,7 @@ def esc(v):
 # ---------------------------------------------------------------- 동기화 본체
 
 class SyncConfig:
-    def __init__(self, dry_run=None):
+    def __init__(self, dry_run=None, soldout_mode=None):
         self.min_margin = env_num("MIN_MARGIN_KRW")
         self.step = int(env_num("PRICE_STEP_JPY", int))
         self.end_offset = int(env_num("PRICE_END_OFFSET", int))
@@ -614,6 +614,9 @@ class SyncConfig:
         self.max_items = int(env_num("MAX_ITEMS", int))
         self.max_qapi = int(env_num("MAX_QAPI_CALLS", int))
         self.dry_run = env_flag("DRY_RUN") if dry_run is None else bool(dry_run)
+        # stock0: 매입처 품절 → 큐텐 재고 0 (무신사)
+        # notify: 매입처 품절/404 → 큐텐은 그대로 두고 알림·시트 참고만 (올리브영)
+        self.soldout_mode = (soldout_mode or env("SOLDOUT_MODE") or "stock0").strip()
         self.pause_ms = int(env_num("REQUEST_PAUSE_MS", int))
 
     def as_dict(self):
@@ -641,7 +644,8 @@ def plan_row(row, qitem, market, cfg):
                 "reason": f"페이지 갈이 의심(유사도 {sim:.2f}) — 시트 '{sheet_name[:28]}' / 큐텐 '{q_title[:28]}'",
                 "sim": sim}
 
-    if not market.get("ok"):
+    gone = bool(market.get("gone"))          # 404·판매종료(올리브영)
+    if not market.get("ok") and not (gone and cfg.soldout_mode == "notify"):
         return {"action": "warn", "code": code,
                 "reason": f"매입처 조회 실패 — {market.get('reason') or '원인 미상'}"}
 
@@ -660,8 +664,20 @@ def plan_row(row, qitem, market, cfg):
             want = {"R": p}
         return {k: v for k, v in want.items() if to_int(row.get(k)) != v}
 
-    # ---- 품절 (가격과 무관하게 처리한다)
-    if market.get("soldout"):
+    # ---- 품절/판매종료 (가격과 무관하게 처리한다)
+    sold_out = bool(market.get("soldout"))
+    if sold_out or (gone and cfg.soldout_mode == "notify"):
+        if cfg.soldout_mode == "notify":
+            # 올리브영: 온라인 품절이어도 매장 재고·재입고가 있어 큐텐을 내리지 않는다
+            note = (f"참고:올영{'404' if gone and not sold_out else '품절'} "
+                    f"{time.strftime('%Y-%m-%d')}")
+            sheet_set = _sheet_buy_set(price) if price_sane else {}
+            if not str(row.get("AA") or "").startswith("참고:"):
+                sheet_set["AA"] = note
+            return {"action": "soldout_hold", "code": code, "item_code": item_code,
+                    "sheet": sheet_set,
+                    "reason": ("올영 품절" if sold_out else "올영 404/판매종료")
+                              + " — 큐텐 재고·판매상태 유지(수동 판단 필요)"}
         sheet_set = _sheet_buy_set(price) if price_sane else {}
         if qitem["qty"] is not None and qitem["qty"] > 0:
             sheet_set["AA"] = f"자동:품절 {time.strftime('%Y-%m-%d')} (이전재고 {qitem['qty']})"
@@ -671,6 +687,10 @@ def plan_row(row, qitem, market, cfg):
                     "prev_qty": qitem["qty"]}
         return {"action": "soldout_none", "code": code, "item_code": item_code,
                 "sheet": sheet_set, "reason": "매입처 품절(큐텐 재고 이미 0)"}
+
+    if gone:
+        return {"action": "warn", "code": code,
+                "reason": "매입처 상품 삭제/판매종료 — 수정 보류"}
 
     if not price_ok:
         return {"action": "warn", "code": code, "reason": "매입가 파싱 실패(0원/값 없음)"}
@@ -793,7 +813,7 @@ def run_sync(title, mall, statuses, fetch_one, qoo, sheet, cfg, now_label=""):
         plan["qty"] = qitem["qty"]
         results.append(plan)
 
-        if plan["action"] in ("soldout", "restock", "price_up"):
+        if plan["action"] in ("soldout", "soldout_hold", "restock", "price_up"):
             changes.append(plan)
 
     # ---- 실제 반영 (Qoo10 → 시트 순서)
@@ -850,6 +870,7 @@ def summarize(title, results, skipped, applied, cfg, qapi_calls):
         "title": title,
         "checked": checked,
         "soldout": _count(results, "soldout"),
+        "soldout_hold": _count(results, "soldout_hold"),
         "restock": _count(results, "restock"),
         "price_up": _count(results, "price_up"),
         "sheet_sync": _count(results, "sheet_sync"),
@@ -857,6 +878,7 @@ def summarize(title, results, skipped, applied, cfg, qapi_calls):
         "soldout_already": _count(results, "soldout_none"),
         "qapi_calls": qapi_calls,
         "dry_run": cfg.dry_run,
+        "soldout_mode": cfg.soldout_mode,
         "applied": applied,
         "min_margin": cfg.min_margin,
     }
@@ -871,6 +893,8 @@ def format_telegram(summary, warn_limit=8):
         f"가격인상 {summary['price_up']}건 · 경고(보류) {summary['warn']}건",
     ]
     extra = []
+    if summary.get("soldout_hold"):
+        extra.append(f"올영 품절·404 {summary['soldout_hold']}건")
     if summary.get("restock"):
         extra.append(f"재고복구 {summary['restock']}건")
     if summary.get("sheet_sync"):
@@ -893,9 +917,16 @@ def format_telegram(summary, warn_limit=8):
                          f"({r.get('margin_before', 0):,.0f}→{r.get('margin_after', 0):,.0f}원)")
     sds = [r for r in summary.get("results", []) if r.get("action") == "soldout"][:5]
     if sds:
-        lines.append("<b>품절처리</b>")
+        lines.append("<b>품절처리(재고 0)</b>")
         for r in sds:
             lines.append(f"· {esc(r['code'])} 재고 {r.get('prev_qty')}→0")
+    holds = [r for r in summary.get("results", []) if r.get("action") == "soldout_hold"]
+    if holds:
+        lines.append(f"⚠️ <b>올영 품절·404 감지 {len(holds)}건</b> — 오프라인 사입 또는 수동 중지 판단 필요")
+        for r in holds[:8]:
+            lines.append(f"· {esc(r['code'])} {esc(str(r.get('reason'))[:48])}")
+        if len(holds) > 8:
+            lines.append(f"· …외 {len(holds) - 8}건")
     warns = [r for r in summary.get("results", []) if r.get("action") == "warn"]
     if warns:
         lines.append(f"<b>경고(보류)</b> {len(warns)}건")
