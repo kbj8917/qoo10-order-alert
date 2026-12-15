@@ -10,6 +10,9 @@
   python qoo10_alert.py --chat-id  # 텔레그램 chat_id 확인
 """
 import argparse
+import base64
+import hashlib
+import hmac
 import html
 import json
 import os
@@ -1442,16 +1445,61 @@ def _write_state_file(path, state):
 def _cached_sak(path):
     """저장된 판매자키와 발급 시각. (없으면 ('', ''))"""
     data = _read_state_file(path)
-    sak = data.get("_sak")
+    sak = _sak_unseal(data.get("_sak"))
     ts = data.get("_sak_ts")
-    if isinstance(sak, str) and sak:
+    if sak:
         return sak, (ts if isinstance(ts, str) else "")
     return "", (ts if isinstance(ts, str) else "")
 
 
+def _sak_key():
+    """상태 파일에 담을 판매자키를 감출 키 — 저장소 Secrets에서만 나온다.
+
+    저장소가 공개라 seen_orders.json(Actions 캐시)을 아무나 내려받을 수 있으므로
+    쿠키와 같은 판매자키는 평문으로 두지 않는다.
+    """
+    seed = env("SAK_CACHE_KEY") or env("QOO10_PASSWORD") or env("QOO10_API_KEY")
+    if not seed:
+        return None
+    return hashlib.sha256(("qoo10-sak-cache:" + seed).encode("utf-8")).digest()
+
+
+def _keystream(key, nonce, size):
+    out, i = b"", 0
+    while len(out) < size:
+        out += hmac.new(key, nonce + i.to_bytes(4, "big"), hashlib.sha256).digest()
+        i += 1
+    return out[:size]
+
+
+def _sak_seal(sak):
+    key = _sak_key()
+    if not key:
+        return sak  # Secrets 없이 도는 로컬 실행 — 상태 파일은 .gitignore
+    nonce = os.urandom(16)
+    apt = bytes(a ^ b for a, b in zip(sak.encode("utf-8"), _keystream(key, nonce, len(sak))))
+    return "enc:" + base64.b64encode(nonce + apt).decode("ascii")
+
+
+def _sak_unseal(value):
+    if not isinstance(value, str) or not value:
+        return ""
+    if not value.startswith("enc:"):
+        return value
+    key = _sak_key()
+    if not key:
+        return ""
+    try:
+        raw = base64.b64decode(value[4:])
+        nonce, ct = raw[:16], raw[16:]
+        return bytes(a ^ b for a, b in zip(ct, _keystream(key, nonce, len(ct)))).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return ""
+
+
 def _store_sak(path, sak):
     data = _read_state_file(path)
-    data["_sak"] = sak
+    data["_sak"] = _sak_seal(sak)
     data["_sak_ts"] = datetime.now(JST).strftime("%Y-%m-%d %H:%M")
     _write_state_file(path, data)
 

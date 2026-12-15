@@ -91,7 +91,8 @@ class SellerKeyCacheTest(unittest.TestCase):
             sak = qa.get_seller_key(self.state)
         self.assertEqual(sak, "NEW_SAK")
         self.assertEqual(m_qapi.call_args.args[0], "CertificationAPI.CreateCertificationKey")
-        self.assertEqual(self._read()["_sak"], "NEW_SAK")
+        with mock.patch.dict(os.environ, {"QOO10_PASSWORD": "p"}):
+            self.assertEqual(qa._cached_sak(self.state)[0], "NEW_SAK")
         self.assertTrue(self._read()["_sak_ts"])
 
 
@@ -131,7 +132,9 @@ class SellerKeyInvalidationTest(unittest.TestCase):
         self.assertEqual(calls["fetch"], 2)  # 캐시 키 1회 실패 → 새 키로 1회
         with open(self.state, encoding="utf-8") as f:
             saved = json.load(f)
-        self.assertEqual(saved["_sak"], "NEW_SAK")
+        with mock.patch.dict(os.environ, {"QOO10_PASSWORD": "p"}):
+            self.assertEqual(qa._cached_sak(self.state)[0], "NEW_SAK")
+        self.assertNotIn("NEW_SAK", json.dumps(saved))  # 평문으로 남기지 않는다(공개 저장소 캐시)
         self.assertIn("100", saved["seen"])
 
     def test_reissued_sak_failing_again_raises_once(self):
@@ -155,6 +158,27 @@ class SellerKeyInvalidationTest(unittest.TestCase):
 
 
 class StatePreservesSakTest(unittest.TestCase):
+    def test_sak_is_sealed_in_state_file_and_round_trips(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "seen_orders.json")
+            with mock.patch.dict(os.environ, {"QOO10_PASSWORD": "secret-pw"}):
+                qa._store_sak(path, "PLAIN_SAK_VALUE")
+                with open(path, encoding="utf-8") as f:
+                    raw = f.read()
+                self.assertNotIn("PLAIN_SAK_VALUE", raw)
+                self.assertTrue(json.loads(raw)["_sak"].startswith("enc:"))
+                self.assertEqual(qa._cached_sak(path)[0], "PLAIN_SAK_VALUE")
+                # Secrets가 바뀌거나 키가 없으면 복호화 포기 → 빈 값(재발급 경로)
+                with mock.patch.dict(os.environ, {"QOO10_PASSWORD": "other-pw"}):
+                    self.assertEqual(qa._cached_sak(path)[0], "")
+
+    def test_plain_sak_from_old_file_is_still_accepted(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "seen_orders.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"_sak": "LEGACY_SAK"}, f)
+            self.assertEqual(qa._cached_sak(path)[0], "LEGACY_SAK")
+
     def test_save_state_keeps_private_keys(self):
         with tempfile.TemporaryDirectory() as td:
             path = os.path.join(td, "seen_orders.json")

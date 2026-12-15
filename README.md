@@ -81,6 +81,7 @@ python3 -m unittest discover -s tests -t .     # 표준 라이브러리 unittest
 - 캐시가 아예 없으면(최초/캐시 만료) 최근 15분 주문만 신규로 알린다.
 - `_sak`/`_sak_ts`: `CreateCertificationKey`로 발급한 판매자키와 발급 시각. 실행마다 새로 발급하지 않고 이 값을 재사용하며, 이 키로 조회가 거부되면 캐시를 지우고 새로 발급해 **1회만** 다시 시도한다(이때 `_sak`·`_sak_ts`는 `save_state`가 지우지 않고 보존). `seen`이 없는 파일은 상태 기록이 없는 것으로 보고 첫 실행으로 처리한다.
 - Qoo10 `code=-2`(システムエラー)는 HTTP 5xx와 같이 일시 오류로 보고 2초·4초 대기 후 최대 2회 재시도한다.
+- 이 저장소는 공개라 Actions 캐시(`seen_orders.json`)를 누구나 내려받을 수 있으므로 판매자키는 평문이 아닌 `enc:` 암호문으로 넣는다. 암호 키는 Secrets의 `SAK_CACHE_KEY`(없으면 `QOO10_PASSWORD`)에서 유도하며, 키가 없거나 바뀌면 복호화를 포기하고 새로 발급한다(Secrets 없는 로컬 실행은 평문).
 
 ## 환경변수
 `QOO10_SAK` 또는 `QOO10_API_KEY`+`QOO10_USER_ID`+`QOO10_PASSWORD`, `TELEGRAM_BOT_TOKEN`+`TELEGRAM_CHAT_ID`,
