@@ -271,6 +271,16 @@ class MultiAccountRunTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 qa.check_all_accounts()
 
+    def test_single_account_failure_still_raises(self):
+        """계정이 하나뿐이면 예전처럼 실패를 그대로 올린다(Actions 실행 실패·로그 확인)."""
+        with mock.patch.dict(os.environ, BASE_ENV, clear=True):
+            accounts = qa.load_accounts()
+            with mock.patch("qoo10_alert.get_seller_key", return_value="SAK"), \
+                 mock.patch("qoo10_alert.check_once", side_effect=RuntimeError("code=401")), \
+                 mock.patch("qoo10_alert.notify"):
+                with self.assertRaises(RuntimeError):
+                    qa.check_all_accounts(accounts)
+
 
 if __name__ == "__main__":
     unittest.main()

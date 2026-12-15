@@ -2057,6 +2057,9 @@ def check_all_accounts(accounts=None):
             continue
     if failures:
         _notify_failures(failures)
+    if failures and not multi:
+        # 계정이 하나뿐이면 지금까지처럼 실패를 그대로 올린다(Actions 실행 실패·로그·경고 확인).
+        raise failures[0][1]
     return failures
 
 
