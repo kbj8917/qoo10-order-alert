@@ -10,6 +10,23 @@ python qoo10_alert.py --test     # API 연결 테스트 (더미 알림 전송)
 python qoo10_alert.py --probe    # 배송/클레임 API 점검 (건수만 출력, 개인정보 없음)
 ```
 
+## 다중 계정 (2·3번째 큐텐 계정)
+
+큐텐 계정이 여러 개(예: 빙고 + 비바글로우)면 **한 번의 실행에서 모든 계정의 신규 주문을 조회·알림**한다.
+설정은 `.env`(또는 Secrets)에 번호만 붙여 넣으면 되고, 1번 계정은 예전 이름 그대로라 **기존 단일 계정 설정은 손대지 않아도 그대로 동작**한다.
+
+| 계정 | 라벨(선택) | API Key | 아이디 | 비밀번호 | 판매자키(대체) |
+|---|---|---|---|---|---|
+| 1번 | `QOO10_LABEL` | `QOO10_API_KEY` | `QOO10_USER_ID` | `QOO10_PASSWORD` | `QOO10_SAK` |
+| 2번 | `QOO10_2_LABEL` | `QOO10_2_API_KEY` | `QOO10_2_USER_ID` | `QOO10_2_PASSWORD` | `QOO10_2_SAK` |
+| 3번 | `QOO10_3_LABEL` | `QOO10_3_API_KEY` | `QOO10_3_USER_ID` | `QOO10_3_PASSWORD` | `QOO10_3_SAK` |
+
+- 자격 증명(SAK 또는 API키+아이디+비밀번호)이 없는 번호는 건너뛴다. 빈 번호가 중간에 있어도 뒤 번호는 읽는다.
+- 알림에는 `[비바글로우] 🛒 Qoo10 신규 주문!` 처럼 계정 라벨이 붙는다(라벨이 없으면 아이디). 계정이 하나뿐이고 `QOO10_LABEL` 이 없으면 예전처럼 표기 없음.
+- GitHub Actions 는 `S: ${{ toJSON(secrets) }}` 로 모든 Secrets를 넘기므로, 저장소 Secrets 에 `QOO10_2_*` 를 추가하면 **워크플로 수정 없이** 다음 실행부터 적용된다.
+- **한 계정이 실패해도 다른 계정은 계속한다**: 계정별로 인증·조회를 따로 하고, 실패한 계정만 끝에 `⚠️ 큐텐 계정 조회 실패 (다른 계정 알림은 정상)` 한 줄로 모아 알린다.
+- 2번째 계정을 처음 켜면 그 계정의 지난 주문은 알리지 않고(최근 15분만) 기록만 한다 — 계정 추가로 밀린 주문이 쏟아지지 않는다.
+
 ## 집 PC(윈도우)에서 돌리기 — `desktop_order_bot/`
 
 한국 IP에서 돌리면 매입처(올리브영·무신사 등) 실시간 가격이 403 없이 열려 마진이 더 정확해진다.
@@ -84,11 +101,19 @@ python3 -m unittest discover -s tests -t .     # 표준 라이브러리 unittest
 - `tests/test_coupon.py`: 메가와리 쿠폰 사용/미사용/다른 할인 판별, 다수량 20% 판정, 셀러/Qoo10 보전 표기, 큐텐·샵 쿠폰 병기, 대문자 필드명, 카드 내 위치(금액 줄 다음), 캡션 1024자.
 - `tests/test_margin.py::MegaCompensationTest`: 보전분 = 할인액 50%, 수수료 미부과, QSM 실측 정산(3,050엔·2,963엔)과 원 단위 대조.
 - `tests/test_seller_code.py`: 판매자상품코드(`sellerItemCode`) 읽기·대문자 필드명·공백 제거, 시트 `seller_code` 폴백, 빈 값일 때 `🔖 상품번호`만 표기(빈칸·구분점 없음), 둘 다 없으면 줄 생략, 상품/옵션 아래·수량 위 배치, 신규·결제완료·취소/클레임 카드, 요약 `[z0505]` 표기, HTML 이스케이프, 캡션 1024자 유지.
+- `tests/test_multi_accounts.py`: 다중 계정 파싱(`QOO10_2_*`·`QOO10_3_*`, 빈 번호 건너뛰기, 1번 `QOO10_SAK` 누출 금지), 계정별 `seen`·`_sak` 분리(단일 계정 파일 형식·기존 기록 이어받기 포함), 알림 라벨 표기, 한 계정 실패해도 다른 계정 계속·실패 요약만 전송.
 
 ## 상태 파일 `seen_orders.json`
 ```json
 {"seen": ["주문번호", ...], "statuses": {"주문번호": "1"}, "dates": {"주문번호": "주문일시"}, "claims": {"주문번호": "3"}, "_sak": "발급받은 판매자키", "_sak_ts": "2026-12-15 10:20"}
 ```
+- **계정이 1개면 위 형식 그대로**다(기존 파일·캐시 호환).
+- **계정이 2개 이상이면** `seen`·`statuses`·`dates`·`claims`·`_sak` 를 계정별로 나눠 `accounts` 아래에 둔다 — 주문번호·판매자키가 계정 사이에서 섞이지 않는다.
+  ```json
+  {"accounts": {"quf8917": {"seen": [...], "_sak": "enc:..."},
+                "quf89171": {"seen": [...], "_sak": "enc:..."}}}
+  ```
+  단일 계정으로 쓰던 최상위 기록은 지우지 않고, 1번 계정이 아직 저장 전이면 그 기록을 그대로 이어받는다(중복 알림 없음).
 - `seen`만 있는 구버전 캐시는 현재 조회 상태로 조용히 초기화한다(중복 알림 없음).
 - 캐시가 아예 없으면(최초/캐시 만료) 최근 15분 주문만 신규로 알린다.
 - `_sak`/`_sak_ts`: `CreateCertificationKey`로 발급한 판매자키와 발급 시각. 실행마다 새로 발급하지 않고 이 값을 재사용하며, 이 키로 조회가 거부되면 캐시를 지우고 새로 발급해 **1회만** 다시 시도한다(이때 `_sak`·`_sak_ts`는 `save_state`가 지우지 않고 보존). `seen`이 없는 파일은 상태 기록이 없는 것으로 보고 첫 실행으로 처리한다.
@@ -98,6 +123,7 @@ python3 -m unittest discover -s tests -t .     # 표준 라이브러리 unittest
 ## 환경변수
 `QOO10_SAK` 또는 `QOO10_API_KEY`+`QOO10_USER_ID`+`QOO10_PASSWORD`, `TELEGRAM_BOT_TOKEN`+`TELEGRAM_CHAT_ID`,
 `SHEET_WEBHOOK_URL`(마진/매입처 시트), `DISCORD_WEBHOOK_URL`(선택), `LOOKBACK_DAYS`(기본 3), `QOO10_STATUSES`(기본 `1,2,3,4,5`), `STATE_FILE`(기본 `seen_orders.json`),
+추가 계정 `QOO10_LABEL`·`QOO10_2_LABEL`·`QOO10_2_API_KEY`·`QOO10_2_USER_ID`·`QOO10_2_PASSWORD`·`QOO10_2_SAK`(3번째는 `QOO10_3_*`),
 `QOO10_FEE_RATE`(큐텐 수수료율, 기본 `0.10`), `QOO10_INTL_SHIP_KRW`(국제배송비 원, 기본 `0` = 추정 사용),
 `NAVER_CLIENT_ID`+`NAVER_CLIENT_SECRET`(네이버 쇼핑 최저가, 선택), `PRICE_LOOKUP`(기본 `1`, `0`이면 URL·네이버 조회 안 함),
 `NAVER_SCRAPE_FALLBACK`(기본 `1`, `0`이면 키 없는 네이버 폴백 안 함), `LIVE_PRICE_TIMEOUT`(URL 조회 타임아웃 초, 기본 `4`).

@@ -6,6 +6,8 @@ import os
 import re
 import unittest
 
+import qoo10_alert as qa
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 ENV_EXAMPLE = os.path.join(ROOT, "desktop_order_bot", ".env.example")
@@ -35,6 +37,14 @@ CODE_KEYS = {
     "INTERVAL_MINUTES",
 }
 
+# 다중 계정 키는 `account_env_names(i)`가 만드는 이름(QOO10_2_API_KEY …)이라
+# 위 정규식 검사에는 안 잡힌다. 코드가 지원하는 계정 범위에서 이름을 모아 확인한다.
+MULTI_ACCOUNT_KEYS = {
+    name
+    for index in range(1, qa.MAX_ACCOUNTS + 1)
+    for name in qa.account_env_names(index).values()
+} - CODE_KEYS
+
 
 def _example_keys():
     keys = []
@@ -57,11 +67,11 @@ class EnvExampleTest(unittest.TestCase):
 
     def test_all_code_keys_documented(self):
         documented = set(_example_keys())
-        missing = CODE_KEYS - documented
+        missing = (CODE_KEYS | MULTI_ACCOUNT_KEYS) - documented
         self.assertEqual(missing, set(), f".env.example 에 없는 키: {sorted(missing)}")
 
     def test_no_unknown_keys(self):
-        extra = set(_example_keys()) - CODE_KEYS
+        extra = set(_example_keys()) - (CODE_KEYS | MULTI_ACCOUNT_KEYS)
         self.assertEqual(extra, set(), f"코드가 읽지 않는 키: {sorted(extra)}")
 
     def test_no_secret_values(self):

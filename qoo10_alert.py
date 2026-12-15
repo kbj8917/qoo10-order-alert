@@ -43,6 +43,7 @@ DEFAULT_INTL_SHIP_KRW = 0.0   # 국제배송비 기본값(시트에 없으면 0 
 DEFAULT_JPY_KRW = 9.0         # 환율 조회 실패 시 폴백
 FIRST_RUN_MINUTES = 15        # 캐시가 없을 때 신규로 인정하는 최근 주문 구간
 MAX_LISTING_URLS = 2          # 매입처 URL 은 1~2개까지 비교한다
+MAX_ACCOUNTS = 3              # 큐텐 계정 수 상한 (QOO10_* + QOO10_2_* · QOO10_3_*)
 LIVE_PRICE_TIMEOUT = 4.0      # 매입처 실시간 가격 조회 타임아웃(초)
 TRANSIENT_BACKOFF = (2.0, 4.0)  # Qoo10 일시 오류(code=-2, HTTP 5xx, 네트워크) 재시도 대기(초)
 NAVER_SHOP_API = "https://openapi.naver.com/v1/search/shop.json"
@@ -70,6 +71,97 @@ def load_dotenv(path=None):
                 continue
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+# ---------------------------------------------------------------- 큐텐 계정(다중)
+def account_env_names(index):
+    """계정 index 가 쓰는 환경변수 이름.
+
+    1번은 예전 이름 그대로(`QOO10_API_KEY`·`QOO10_USER_ID`·`QOO10_PASSWORD`·`QOO10_SAK`,
+    선택 `QOO10_LABEL`)이고, 2번부터는 `QOO10_2_API_KEY` 처럼 번호가 붙는다.
+    """
+    suffix = "" if index == 1 else f"_{index}"
+    return {
+        "label": f"QOO10{suffix}_LABEL",
+        "api_key": f"QOO10{suffix}_API_KEY",
+        "user_id": f"QOO10{suffix}_USER_ID",
+        "password": f"QOO10{suffix}_PASSWORD",
+        "sak": f"QOO10{suffix}_SAK",
+    }
+
+
+def _account_key(user_id, label, index, used=None):
+    """seen_orders.json 안에서 계정을 구분하는 키 (user_id 우선, 없으면 라벨)."""
+    base = str(user_id or label or f"account{index}").strip()
+    key = re.sub(r"[^0-9A-Za-z_.@-]+", "-", base).strip("-") or f"account{index}"
+    if used is not None:
+        candidate, n = key, 2
+        while candidate in used:
+            candidate, n = f"{key}-{n}", n + 1
+        key = candidate
+    return key
+
+
+def load_accounts():
+    """환경변수에서 큐텐 계정 목록을 읽는다(1번 계정이 없으면 빈 목록).
+
+    계정 1  : QOO10_LABEL(선택) · QOO10_API_KEY · QOO10_USER_ID · QOO10_PASSWORD (또는 QOO10_SAK)
+    계정 2~ : QOO10_2_LABEL(선택) · QOO10_2_API_KEY · QOO10_2_USER_ID · QOO10_2_PASSWORD (또는 QOO10_2_SAK)
+    자격 증명(SAK 또는 API키+아이디+비밀번호)이 없는 번호는 건너뛴다 — 기존 단일 계정 설정은 그대로 1개로 잡힌다.
+    """
+    accounts, used = [], set()
+    for index in range(1, MAX_ACCOUNTS + 1):
+        names = account_env_names(index)
+        api_key = env(names["api_key"])
+        user_id = env(names["user_id"])
+        password = env(names["password"])
+        sak = env(names["sak"])
+        label = env(names["label"])
+        if not (sak or (api_key and user_id and password)):
+            continue
+        key = _account_key(user_id, label, index, used)
+        used.add(key)
+        accounts.append({
+            "index": index,
+            "names": names,
+            "key": key,
+            "label": label or user_id or f"계정{index}",
+            "label_explicit": bool(label),
+            "tag": label or f"계정{index}",
+            "user_id": user_id,
+            "api_key": api_key,
+            "password": password,
+            "sak": sak,
+        })
+    return accounts
+
+
+def default_account():
+    """계정 인자를 주지 않은 호출(기존 check_once('SAK') 등)이 쓰는 1번 계정 정보."""
+    names = account_env_names(1)
+    user_id = env(names["user_id"])
+    label = env(names["label"])
+    return {
+        "index": 1,
+        "names": names,
+        "key": _account_key(user_id, label, 1),
+        "label": label or user_id or "계정1",
+        "label_explicit": bool(label),
+        "tag": label or "계정1",
+        "user_id": user_id,
+        "api_key": env(names["api_key"]),
+        "password": env(names["password"]),
+        "sak": env(names["sak"]),
+    }
+
+
+def account_message_label(account, multi=False):
+    """알림에 붙일 계정 표기. 여러 계정을 돌리거나 라벨을 직접 정했을 때만 붙인다."""
+    if account is None:
+        return ""
+    if multi or account.get("label_explicit"):
+        return str(account.get("label") or "")
+    return ""
 
 
 # ---------------------------------------------------------------- 텍스트 유틸
@@ -140,29 +232,53 @@ def qapi(method, key, **params):
     raise last_err or RuntimeError(f"Qoo10 API 오류 [{method}] code=-2 msg=システムエラー")
 
 
-def get_seller_key(path=None):
-    """판매자키. 우선순위: 환경변수 QOO10_SAK → 상태 파일에 저장된 키 → 새로 발급."""
-    sak = env("QOO10_SAK")
+def _account_creds(account=None):
+    """(API Key, USER_ID, PASSWORD) — 계정 정보가 없으면 기존 환경변수에서."""
+    if account:
+        return account.get("api_key", ""), account.get("user_id", ""), account.get("password", "")
+    return env("QOO10_API_KEY"), env("QOO10_USER_ID"), env("QOO10_PASSWORD")
+
+
+def _account_sak_from_env(account=None):
+    if account:
+        return str(account.get("sak") or "")
+    return env("QOO10_SAK")
+
+
+def _missing_creds_message(account=None):
+    if not account or account.get("index") == 1:
+        return "설정 오류: QOO10_SAK 또는 (QOO10_API_KEY + QOO10_USER_ID + QOO10_PASSWORD)가 필요합니다."
+    n = account["names"]
+    return (f"설정 오류: {n['sak']} 또는 ({n['api_key']} + {n['user_id']} + {n['password']})"
+            "가 필요합니다.")
+
+
+def get_seller_key(path=None, account=None, multi=False):
+    """판매자키. 우선순위: 환경변수(QOO10_SAK / QOO10_2_SAK) → 상태 파일의 계정별 캐시 → 새로 발급."""
+    sak = _account_sak_from_env(account)
     if sak:
         return sak
     path = path or _state_path()
-    cached, ts = _cached_sak(path)
+    cached, ts = _cached_sak(path, account, multi)
     if cached:
         diag(f"[키] 저장된 판매자키 재사용 (발급 {ts or '시각 미상'})")
         return cached
-    return reissue_seller_key(path)
+    return reissue_seller_key(path, account, multi)
 
 
-def reissue_seller_key(path=None):
-    """CreateCertificationKey로 새 판매자키를 발급받아 상태 파일에 저장한다."""
-    api_key, uid, pwd = env("QOO10_API_KEY"), env("QOO10_USER_ID"), env("QOO10_PASSWORD")
+def reissue_seller_key(path=None, account=None, multi=False):
+    """CreateCertificationKey로 새 판매자키를 발급받아 상태 파일(계정 칸)에 저장한다."""
+    api_key, uid, pwd = _account_creds(account)
     if not (api_key and uid and pwd):
-        sys.exit("설정 오류: QOO10_SAK 또는 (QOO10_API_KEY + QOO10_USER_ID + QOO10_PASSWORD)가 필요합니다.")
+        if account and account.get("index") != 1:
+            # 한 계정의 설정 오류로 다른 계정 알림까지 멈추지 않게 예외로 던진다.
+            raise RuntimeError(_missing_creds_message(account))
+        sys.exit(_missing_creds_message(account))
     data = qapi("CertificationAPI.CreateCertificationKey", api_key, user_id=uid, pwd=pwd)
     sak = data.get("ResultObject")
     if not sak or not isinstance(sak, str):
         raise RuntimeError(f"판매자 인증키 발급 실패: {data}")
-    _store_sak(path or _state_path(), sak)
+    _store_sak(path or _state_path(), sak, account, multi)
     diag("[키] 판매자키 새로 발급")
     return sak
 
@@ -1198,12 +1314,18 @@ def _compose_order(o, header, listing, rate, title_limit, opt_limit, with_origin
     return "\n".join(lines)
 
 
+def _tag_label(text, account_label=""):
+    """여러 계정을 돌릴 때 어느 계정 주문인지 맨 앞에 붙인다 — `[비바글로우] …`."""
+    return f"[{account_label}] {text}" if account_label else text
+
+
 def format_order(o, bundle_count=0, listing=None, rate=None, limit=CAPTION_LIMIT,
-                 header=None, status_line="", pricing=None):
+                 header=None, status_line="", pricing=None, account_label=""):
     """주문 1건 카드. limit(사진 캡션 1024자)을 넘으면 제목/옵션을 줄여 사진 탈락을 막는다."""
     if header is None:
         header = (f"📮[합배송 {bundle_count}건] 🛒 Qoo10 신규 주문!"
                   if bundle_count >= 2 else "🛒 Qoo10 신규 주문!")
+    header = _tag_label(header, account_label)
     if not limit:
         return _compose_order(o, header, listing, rate, None, None, True, status_line, pricing)
     plan = [(160, 100, True), (120, 80, True), (90, 60, True),
@@ -1226,7 +1348,7 @@ def format_order(o, bundle_count=0, listing=None, rate=None, limit=CAPTION_LIMIT
     return html_to_plain(text)[:limit]
 
 
-def format_summary(new_orders, total_orders_count, bundle_lines=None, warn_nos=None):
+def format_summary(new_orders, total_orders_count, bundle_lines=None, warn_nos=None, account_label=""):
     """신규 주문들을 상품·옵션별로 묶어 발주 수량을 한눈에 보기 쉽게 정리."""
     groups = {}
     order_seq = []
@@ -1255,8 +1377,8 @@ def format_summary(new_orders, total_orders_count, bundle_lines=None, warn_nos=N
     total_qty = sum(g["qty"] for g in groups.values())
     warn_list = warn_nos or []
     lines = [
-        f"📦 Qoo10 신규 {len(new_orders)}건 / 발주 총 {total_qty}개 "
-        f"(미처리 {total_orders_count}건 · 주의 {len(warn_list)}건)",
+        _tag_label(f"📦 Qoo10 신규 {len(new_orders)}건 / 발주 총 {total_qty}개 "
+                   f"(미처리 {total_orders_count}건 · 주의 {len(warn_list)}건)", account_label),
         "",
     ]
     for key in order_seq:
@@ -1453,23 +1575,64 @@ def _write_state_file(path, state):
     os.replace(tmp, path)
 
 
-def _cached_sak(path):
+def _state_for_account(path, account=None, multi=False):
+    """계정 하나의 상태 조각을 읽는다.
+
+    단일 계정 실행은 지금까지처럼 파일 전체가 그 계정 상태다(기존 파일 호환).
+    다중 계정 실행은 `accounts[계정키]` 아래에 계정별로 나눠 두고, 단일 계정으로 쓰다가
+    다중으로 바꾸면 1번 계정은 기존 최상위 기록을 그대로 이어받는다(중복 알림 없음).
+    """
+    raw = _read_state_file(path)
+    if not (multi and account):
+        return raw
+    slices = raw.get("accounts")
+    if isinstance(slices, dict):
+        part = slices.get(account["key"])
+        if isinstance(part, dict):
+            return part
+    if account.get("index") == 1 and "seen" in raw:
+        return raw
+    return {}
+
+
+def _save_account_state(path, state, account=None, multi=False):
+    """계정 상태 조각을 파일에 반영한다(다중 계정이면 계정 칸만 갈아끼운다).
+
+    단일 계정으로 쓰던 최상위 기록은 지우지 않고 그대로 둔다 — 1번 계정이 아직 한 번도
+    저장하지 않았을 때 그 기록을 이어받게 하기 위해서다(지우면 과거 주문을 잊는다).
+    """
+    if not (multi and account):
+        _write_state_file(path, state)
+        return
+    raw = _read_state_file(path)
+    slices = raw.get("accounts")
+    slices = dict(slices) if isinstance(slices, dict) else {}
+    slices[account["key"]] = {k: v for k, v in state.items() if k != "accounts"}
+    raw["accounts"] = slices
+    _write_state_file(path, raw)
+
+
+def _cached_sak(path, account=None, multi=False):
     """저장된 판매자키와 발급 시각. (없으면 ('', ''))"""
-    data = _read_state_file(path)
-    sak = _sak_unseal(data.get("_sak"))
+    data = _state_for_account(path, account, multi)
+    sak = _sak_unseal(data.get("_sak"), account)
     ts = data.get("_sak_ts")
     if sak:
         return sak, (ts if isinstance(ts, str) else "")
     return "", (ts if isinstance(ts, str) else "")
 
 
-def _sak_key():
+def _sak_key(account=None):
     """상태 파일에 담을 판매자키를 감출 키 — 저장소 Secrets에서만 나온다.
 
     저장소가 공개라 seen_orders.json(Actions 캐시)을 아무나 내려받을 수 있으므로
-    쿠키와 같은 판매자키는 평문으로 두지 않는다.
+    쿠키와 같은 판매자키는 평문으로 두지 않는다. 계정별로 비밀번호가 달라 키도 계정별이다.
     """
-    seed = env("SAK_CACHE_KEY") or env("QOO10_PASSWORD") or env("QOO10_API_KEY")
+    seed = (env("SAK_CACHE_KEY")
+            or str((account or {}).get("password") or "")
+            or str((account or {}).get("api_key") or "")
+            or env("QOO10_PASSWORD")
+            or env("QOO10_API_KEY"))
     if not seed:
         return None
     return hashlib.sha256(("qoo10-sak-cache:" + seed).encode("utf-8")).digest()
@@ -1483,8 +1646,8 @@ def _keystream(key, nonce, size):
     return out[:size]
 
 
-def _sak_seal(sak):
-    key = _sak_key()
+def _sak_seal(sak, account=None):
+    key = _sak_key(account)
     if not key:
         return sak  # Secrets 없이 도는 로컬 실행 — 상태 파일은 .gitignore
     nonce = os.urandom(16)
@@ -1492,12 +1655,12 @@ def _sak_seal(sak):
     return "enc:" + base64.b64encode(nonce + apt).decode("ascii")
 
 
-def _sak_unseal(value):
+def _sak_unseal(value, account=None):
     if not isinstance(value, str) or not value:
         return ""
     if not value.startswith("enc:"):
         return value
-    key = _sak_key()
+    key = _sak_key(account)
     if not key:
         return ""
     try:
@@ -1508,23 +1671,23 @@ def _sak_unseal(value):
         return ""
 
 
-def _store_sak(path, sak):
-    data = _read_state_file(path)
-    data["_sak"] = _sak_seal(sak)
+def _store_sak(path, sak, account=None, multi=False):
+    data = dict(_state_for_account(path, account, multi))
+    data["_sak"] = _sak_seal(sak, account)
     data["_sak_ts"] = datetime.now(JST).strftime("%Y-%m-%d %H:%M")
-    _write_state_file(path, data)
+    _save_account_state(path, data, account, multi)
 
 
-def _clear_sak(path):
-    data = _read_state_file(path)
+def _clear_sak(path, account=None, multi=False):
+    data = dict(_state_for_account(path, account, multi))
     removed = data.pop("_sak", None)
     ts_removed = data.pop("_sak_ts", None)
     if removed is None and ts_removed is None:
         return
-    _write_state_file(path, data)
+    _save_account_state(path, data, account, multi)
 
 
-def save_state(path, state):
+def save_state(path, state, account=None, multi=False):
     # 최근 2000건만 보관
     state["seen"] = state["seen"][-2000:]
     keys = set(state["seen"])
@@ -1532,11 +1695,11 @@ def save_state(path, state):
         d = state.get(name)
         if isinstance(d, dict):
             state[name] = {k: v for k, v in d.items() if k in keys}
-    # 판매자키 캐시(_sak 등 실행 간 유지할 내부 값)는 기존 파일에서 이어받는다
-    for k, v in _read_state_file(path).items():
+    # 판매자키 캐시(_sak 등 실행 간 유지할 내부 값)는 기존 파일(계정 칸)에서 이어받는다
+    for k, v in _state_for_account(path, account, multi).items():
         if k.startswith("_"):
             state.setdefault(k, v)
-    _write_state_file(path, state)
+    _save_account_state(path, state, account, multi)
 
 
 def log(msg):
@@ -1632,14 +1795,15 @@ def pricing_for(codes, listings, rate, cache=None):
     return out
 
 
-def _notify_new_orders(sak, new_orders, all_orders):
+def _notify_new_orders(sak, new_orders, all_orders, account_label=""):
     # 합배송·지연 탐지는 실제 미처리(1·2) 주문만 대상으로 한다 (3~5 발송/배송완료 제외).
     pending = {no: o for no, o in all_orders.items() if str(o.get("_status") or "") in ("1", "2")}
     sorted_new = sorted(new_orders, key=lambda x: _order_date(x))
     order_bundle, bundle_lines = find_combined_map(sorted_new, pending)
     warn_nos = find_delay_warnings(pending)
     try:
-        notify(format_summary(sorted_new, len(pending), bundle_lines=bundle_lines, warn_nos=warn_nos))
+        notify(format_summary(sorted_new, len(pending), bundle_lines=bundle_lines,
+                              warn_nos=warn_nos, account_label=account_label))
     except Exception as e:
         diag(f"[텔레그램] 신규주문 요약 전송 실패: {type(e).__name__}: {e}")
     codes = [str(field(o, "itemCode", "ItemCode") or "").strip() for o in sorted_new]
@@ -1656,7 +1820,8 @@ def _notify_new_orders(sak, new_orders, all_orders):
         enriched, pricing = priced.get(item_code, (listings.get(item_code), None))
         try:
             notify(format_order(o, bundle_count=order_bundle.get(no, 0),
-                                listing=enriched, rate=rate, pricing=pricing),
+                                listing=enriched, rate=rate, pricing=pricing,
+                                account_label=account_label),
                    photo_url=img_url)
             sent_nos.append(no)
         except Exception as e:
@@ -1664,7 +1829,7 @@ def _notify_new_orders(sak, new_orders, all_orders):
     return sent_nos
 
 
-def _handle_first_run(sak, path, orders, now):
+def _handle_first_run(sak, path, orders, now, account=None, multi=False, account_label=""):
     """캐시 없음: 최근 15분 주문만 실제 신규로 알리고 나머지는 기록만."""
     statuses = {no: str(o.get("_status") or "") for no, o in orders.items()}
     dates = {no: _order_date(o) for no, o in orders.items()}
@@ -1672,35 +1837,41 @@ def _handle_first_run(sak, path, orders, now):
                     key=lambda x: _order_date(x))
     state = {"seen": list(orders.keys()), "statuses": statuses, "dates": dates, "claims": {}}
     if recent:
-        _notify_new_orders(sak, recent, orders)
-    notify("✅ Qoo10 주문 알림이 시작되었습니다.\n"
-           f"현재 처리 대기 주문: {len(orders)}건\n"
-           "이제부터 새 주문이 들어오면 알려드릴게요.")
-    save_state(path, state)
+        _notify_new_orders(sak, recent, orders, account_label=account_label)
+    notify(_tag_label("✅ Qoo10 주문 알림이 시작되었습니다.\n"
+                      f"현재 처리 대기 주문: {len(orders)}건\n"
+                      "이제부터 새 주문이 들어오면 알려드릴게요.", account_label))
+    save_state(path, state, account, multi)
     log(f"[{now.strftime('%Y-%m-%d %H:%M')}] 첫 실행 - 기존 주문 {len(orders)}건 기록"
         f" / 최근 {FIRST_RUN_MINUTES}분 신규 {len(recent)}건")
 
 
-def check_once(sak, _retried=False):
+def check_once(sak, _retried=False, account=None, multi=False):
+    """계정 하나를 한 번 점검한다. account 를 주지 않으면 지금까지처럼 1번 계정(단일 형식)."""
+    if account is None and multi:
+        account = default_account()
     path = _state_path()
+    tag = f"[{account['tag']}] " if (multi and account) else ""
+    account_label = account_message_label(account, multi)
     PRICING_DIAG.clear()
-    state = load_state(path)
+    state = _state_for_account(path, account, multi)
     try:
         orders = fetch_orders(sak)
     except Exception as e:
         # 저장된 판매자키가 거부되면 캐시를 버리고 새 키로 1회만 다시 시도한다.
         # (fetch_orders는 알림을 보내기 전 단계라 중복 알림 위험이 없다)
-        if _retried or env("QOO10_SAK") or not _cached_sak(path)[0]:
+        if _retried or _account_sak_from_env(account) or not _cached_sak(path, account, multi)[0]:
             raise
-        diag(f"[키] 저장된 판매자키 거부({type(e).__name__}: {e}) → 새로 발급해 재시도")
-        _clear_sak(path)
-        return check_once(reissue_seller_key(path), _retried=True)
+        diag(f"{tag}[키] 저장된 판매자키 거부({type(e).__name__}: {e}) → 새로 발급해 재시도")
+        _clear_sak(path, account, multi)
+        return check_once(reissue_seller_key(path, account, multi), _retried=True,
+                          account=account, multi=multi)
     now = datetime.now(JST)
     now_str = now.strftime("%Y-%m-%d %H:%M")
 
     # seen이 없는 파일(키만 저장된 최초 실행)도 첫 실행으로 본다
     if state is None or "seen" not in state:
-        _handle_first_run(sak, path, orders, now)
+        _handle_first_run(sak, path, orders, now, account, multi, account_label)
         return
 
     # ---- 캐시 호환: seen만 있는 구버전 파일 → 현재 상태로 안전 초기화
@@ -1761,7 +1932,7 @@ def check_once(sak, _retried=False):
 
     sent_new_nos = []
     if new_orders:
-        sent_new_nos = _notify_new_orders(sak, new_orders, orders)
+        sent_new_nos = _notify_new_orders(sak, new_orders, orders, account_label=account_label)
 
     failed_transitions = set()
     if transitions:
@@ -1778,7 +1949,8 @@ def check_once(sak, _retried=False):
             try:
                 notify(format_order(o, listing=enriched, rate=rate, pricing=pricing,
                                     header="💳 결제완료 (발주 가능!)",
-                                    status_line="상태: 배송요청(신규) — 입금 확인 완료, 발주 가능"),
+                                    status_line="상태: 배송요청(신규) — 입금 확인 완료, 발주 가능",
+                                    account_label=account_label),
                        photo_url=img_url)
             except Exception as e:
                 failed_transitions.add(no)
@@ -1799,7 +1971,8 @@ def check_once(sak, _retried=False):
             enriched, pricing = priced.get(code, (listings.get(code), None))
             try:
                 notify(format_order(o, listing=enriched, rate=rate, pricing=pricing,
-                                    header="❌ 주문 취소/클레임", status_line=line))
+                                    header="❌ 주문 취소/클레임", status_line=line,
+                                    account_label=account_label))
             except Exception as e:
                 claims.pop(no, None)
                 diag(f"[텔레그램] 클레임 알림 실패 (주문번호 {no}): {type(e).__name__}: {e}")
@@ -1827,7 +2000,7 @@ def check_once(sak, _retried=False):
         if d is not None and d < limit_dt and no not in claims:
             statuses.pop(no, None)
             dates.pop(no, None)
-    save_state(path, state)
+    save_state(path, state, account, multi)
     if migrated:
         log(f"[{now_str}] seen_orders.json 구버전 캐시 → 상태 {len(statuses)}건 초기화")
     counts = {str(i): 0 for i in range(1, 6)}
@@ -1838,17 +2011,53 @@ def check_once(sak, _retried=False):
     claim_state = ""
     if gone:
         claim_state = " / 클레임API:" + ("ok" if claim_ok else "불가")
-    diag(f"[{now_str}] 조회 {len(orders)}건 "
+    diag(f"{tag}[{now_str}] 조회 {len(orders)}건 "
          f"(1:{counts['1']},2:{counts['2']},3:{counts['3']},4:{counts['4']},5:{counts['5']}) "
          f"/ 신규 {len(new_orders)} / 기록만 {len(shadow)} / 전환 {len(transitions)} "
          f"/ 클레임 {len(claim_alerts)}{claim_state}")
     # 판매자상품코드가 실제 응답에 실려 오는지 건수만 집계 (개인정보·코드값은 로그에 남기지 않음)
     code_yes = sum(1 for o in orders.values() if seller_item_code(o))
-    diag(f"[코드] 판매자상품코드 있음 {code_yes} / 없음 {len(orders) - code_yes}")
+    diag(f"{tag}[코드] 판매자상품코드 있음 {code_yes} / 없음 {len(orders) - code_yes}")
     for line in PRICING_DIAG.items():
-        diag(f"[매입가] {line[0]} {line[1]}건")
+        diag(f"{tag}[매입가] {line[0]} {line[1]}건")
     if PRICING_DIAG:
-        diag("[매입가] 위 집계는 이번 실행에서 알림을 보낸 상품 기준")
+        diag(f"{tag}[매입가] 위 집계는 이번 실행에서 알림을 보낸 상품 기준")
+
+
+def _notify_failures(failures):
+    """실패한 계정만 모아 한 번 알린다 — 정상 계정 알림은 이미 나갔다."""
+    lines = ["⚠️ 큐텐 계정 조회 실패 (다른 계정 알림은 정상)"]
+    for account, err in failures:
+        lines.append(f"• [{esc(account['tag'])}] {esc(type(err).__name__)}: {esc(truncate(str(err), 160))}")
+    try:
+        notify("\n".join(lines))
+    except Exception as e:
+        diag(f"[텔레그램] 계정 실패 요약 전송 실패: {type(e).__name__}: {e}")
+
+
+def check_all_accounts(accounts=None):
+    """설정된 큐텐 계정을 한 번의 실행에서 모두 확인한다.
+
+    한 계정의 인증·조회가 실패해도 나머지 계정 조회·알림은 계속하고, 끝에 실패 요약만 남긴다.
+    계정이 1개면 지금까지와 똑같이 동작한다(상태 파일 형식·알림 문구 포함).
+    """
+    accounts = accounts if accounts is not None else load_accounts()
+    if not accounts:
+        raise RuntimeError(_missing_creds_message())
+    multi = len(accounts) > 1
+    failures = []
+    for account in accounts:
+        tag = f"[{account['tag']}] " if multi else ""
+        try:
+            sak = get_seller_key(account=account, multi=multi)
+            check_once(sak, account=account, multi=multi)
+        except Exception as e:
+            failures.append((account, e))
+            diag(f"{tag}조회 실패: {type(e).__name__}: {e}")
+            continue
+    if failures:
+        _notify_failures(failures)
+    return failures
 
 
 def probe_claims(sak):
@@ -1924,33 +2133,53 @@ def main():
             print(f"chat_id = {i}  ({n})")
         return
 
-    sak = get_seller_key()
+    accounts = load_accounts()
+    if not accounts:
+        sys.exit(_missing_creds_message()
+                 + " (2번째 계정은 QOO10_2_SAK 또는 QOO10_2_API_KEY + QOO10_2_USER_ID + QOO10_2_PASSWORD)")
+    multi = len(accounts) > 1
     if a.probe:
-        probe_claims(sak)
+        for account in accounts:
+            print(f"--- {account['tag']} ---")
+            try:
+                probe_claims(get_seller_key(account=account, multi=multi))
+            except Exception as e:
+                print(f"ERROR {type(e).__name__}: {e}")
         return
     if a.test:
-        orders = fetch_orders(sak)
-        print(f"✅ API 연결 성공 - 조회된 주문 {len(orders)}건")
-        for o in list(orders.values())[:3]:
-            print(json.dumps(o, ensure_ascii=False, indent=2))
-        notify("🔔 Qoo10 주문 알림 테스트 메시지입니다.")
+        failed = 0
+        for account in accounts:
+            try:
+                orders = fetch_orders(get_seller_key(account=account, multi=multi))
+            except Exception as e:
+                failed += 1
+                print(f"[{account['tag']}] ❌ 조회 실패: {type(e).__name__}: {e}")
+                continue
+            print(f"[{account['tag']}] ✅ API 연결 성공 - 조회된 주문 {len(orders)}건")
+            for o in list(orders.values())[:3]:
+                print(json.dumps(o, ensure_ascii=False, indent=2))
+        notify(_tag_label("🔔 Qoo10 주문 알림 테스트 메시지입니다.",
+                          ", ".join(a["tag"] for a in accounts) if multi else ""))
+        if failed and failed == len(accounts):
+            raise SystemExit(1)
         return
 
     if not a.loop:
-        check_once(sak)
+        check_all_accounts(accounts)
         return
-    print(f"모니터링 시작 ({a.interval}분 간격, 종료: Ctrl+C)")
+    print(f"모니터링 시작 ({a.interval}분 간격, {len(accounts)}계정, 종료: Ctrl+C)")
     while True:
         try:
-            check_once(sak)
+            accounts = load_accounts()
+            check_all_accounts(accounts)
         except Exception as e:  # 네트워크 오류 등은 다음 주기에 재시도
             print(f"오류: {e}")
             if "인증" in str(e) or "-1" in str(e):
-                try:
-                    _clear_sak(_state_path())
-                    sak = get_seller_key()
-                except Exception:
-                    pass
+                for account in load_accounts():
+                    try:
+                        _clear_sak(_state_path(), account, True)
+                    except Exception:
+                        pass
         time.sleep(a.interval * 60)
 
 
