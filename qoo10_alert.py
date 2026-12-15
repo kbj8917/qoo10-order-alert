@@ -28,6 +28,9 @@ from datetime import datetime, timedelta, timezone
 
 API_BASE = "https://api.qoo10.jp/GMKT.INC.Front.QAPIService/ebayjapan.qapi"
 JST = timezone(timedelta(hours=9))
+# .env 와 상태 파일을 찾을 기준 폴더. 작업 스케줄러·바로가기가 다른 작업 폴더에서
+# 실행해도 이 스크립트가 있는 폴더의 설정·상태를 쓰게 한다(PC 실행).
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # ShippingStat: 1=배송대기(入金待ち/配送待ち) 2=배송요청(신규 결제완료) 3=발송확인 4=배송중 5=배송완료
 STATUS_NAMES = {"1": "배송대기", "2": "배송요청(신규)", "3": "발송확인", "4": "배송중", "5": "배송완료"}
@@ -50,8 +53,14 @@ def env(name, default=""):
     return os.environ.get(name, default).strip()
 
 
-def load_dotenv(path=".env"):
-    """같은 폴더의 .env 파일을 읽어 환경변수로 설정 (PC 실행용)."""
+def load_dotenv(path=None):
+    """같은 폴더의 .env 파일을 읽어 환경변수로 설정 (PC 실행용).
+
+    경로를 주지 않으면 이 스크립트가 있는 폴더의 .env 를 읽는다 — 실행 작업 폴더가
+    어디든 설정이 잡히도록. 이미 있는 환경변수가 우선한다(setdefault).
+    """
+    if path is None:
+        path = os.path.join(BASE_DIR, ".env")
     if not os.path.exists(path):
         return
     with open(path, encoding="utf-8") as f:
@@ -1415,7 +1424,9 @@ def fetch_item_image(sak, item_code, cache=None):
 
 # ---------------------------------------------------------------- 상태 저장
 def _state_path():
-    return env("STATE_FILE", "seen_orders.json")
+    """상태 파일 경로. STATE_FILE 이 상대 경로면 이 스크립트 폴더 기준으로 푼다."""
+    path = env("STATE_FILE", "seen_orders.json")
+    return path if os.path.isabs(path) else os.path.join(BASE_DIR, path)
 
 
 def load_state(path):
@@ -1881,7 +1892,17 @@ def load_actions_secrets():
             os.environ.setdefault(k, v)
 
 
+def _force_utf8_output():
+    """윈도우 콘솔·로그파일(기본 cp949)에서 이모지·일본어 때문에 죽지 않게 UTF-8로 바꾼다."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
 def main():
+    _force_utf8_output()
     load_dotenv()
     load_actions_secrets()
     ap = argparse.ArgumentParser(description="Qoo10 Japan 신규 주문 알림")

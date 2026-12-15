@@ -10,6 +10,18 @@ python qoo10_alert.py --test     # API 연결 테스트 (더미 알림 전송)
 python qoo10_alert.py --probe    # 배송/클레임 API 점검 (건수만 출력, 개인정보 없음)
 ```
 
+## 집 PC(윈도우)에서 돌리기 — `desktop_order_bot/`
+
+한국 IP에서 돌리면 매입처(올리브영·무신사 등) 실시간 가격이 403 없이 열려 마진이 더 정확해진다.
+윈도우 설치 패키지는 `desktop_order_bot/` 에 있고, 압축본은 `downloads/qoo10_desktop_bot.zip`
+(`bash desktop_order_bot/build_zip.sh` 로 다시 만든다). 구성: `.env.example`·`run_once.bat`·
+`run_test.bat`·`run_chat_id.bat`·`setup_windows.bat`(5분 예약 등록)·`remove_schedule.bat`·
+`run_hidden.vbs`·`설치방법.txt`. 스크립트는 `.env` 와 `seen_orders.json` 을 **스크립트가 있는 폴더**
+기준으로 읽고 쓴다(작업 폴더가 달라도 동작).
+
+> 집 PC와 GitHub Actions 를 **동시에** 켜면 같은 주문 알림이 두 번 온다(상태 파일을 공유하지 않음).
+> 한쪽만 켠다 — PC로 옮기면 Actions 의 `alert.yml` 워크플로를 Disable 한다.
+
 > 이전에는 alert.yml이 `python qoo10_alert.txt`를 실행했다. 지금은 `python qoo10_alert.py`를 실행하고, 중복 구현이던 `qoo10_alert.txt`는 제거했다.
 
 ## 알림 종류
