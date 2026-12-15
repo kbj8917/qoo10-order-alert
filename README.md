@@ -75,10 +75,12 @@ python3 -m unittest discover -s tests -t .     # 표준 라이브러리 unittest
 
 ## 상태 파일 `seen_orders.json`
 ```json
-{"seen": ["주문번호", ...], "statuses": {"주문번호": "1"}, "dates": {"주문번호": "주문일시"}, "claims": {"주문번호": "3"}}
+{"seen": ["주문번호", ...], "statuses": {"주문번호": "1"}, "dates": {"주문번호": "주문일시"}, "claims": {"주문번호": "3"}, "_sak": "발급받은 판매자키", "_sak_ts": "2026-12-15 10:20"}
 ```
 - `seen`만 있는 구버전 캐시는 현재 조회 상태로 조용히 초기화한다(중복 알림 없음).
 - 캐시가 아예 없으면(최초/캐시 만료) 최근 15분 주문만 신규로 알린다.
+- `_sak`/`_sak_ts`: `CreateCertificationKey`로 발급한 판매자키와 발급 시각. 실행마다 새로 발급하지 않고 이 값을 재사용하며, 이 키로 조회가 거부되면 캐시를 지우고 새로 발급해 **1회만** 다시 시도한다(이때 `_sak`·`_sak_ts`는 `save_state`가 지우지 않고 보존). `seen`이 없는 파일은 상태 기록이 없는 것으로 보고 첫 실행으로 처리한다.
+- Qoo10 `code=-2`(システムエラー)는 HTTP 5xx와 같이 일시 오류로 보고 2초·4초 대기 후 최대 2회 재시도한다.
 
 ## 환경변수
 `QOO10_SAK` 또는 `QOO10_API_KEY`+`QOO10_USER_ID`+`QOO10_PASSWORD`, `TELEGRAM_BOT_TOKEN`+`TELEGRAM_CHAT_ID`,

@@ -38,6 +38,7 @@ DEFAULT_JPY_KRW = 9.0         # 환율 조회 실패 시 폴백
 FIRST_RUN_MINUTES = 15        # 캐시가 없을 때 신규로 인정하는 최근 주문 구간
 MAX_LISTING_URLS = 2          # 매입처 URL 은 1~2개까지 비교한다
 LIVE_PRICE_TIMEOUT = 4.0      # 매입처 실시간 가격 조회 타임아웃(초)
+TRANSIENT_BACKOFF = (2.0, 4.0)  # Qoo10 일시 오류(code=-2, HTTP 5xx, 네트워크) 재시도 대기(초)
 NAVER_SHOP_API = "https://openapi.naver.com/v1/search/shop.json"
 NAVER_SHOP_JSON = "https://search.shopping.naver.com/api/search/all"
 
@@ -99,32 +100,49 @@ def qapi(method, key, **params):
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
                 body = r.read().decode("utf-8-sig")
-            break
         except urllib.error.HTTPError as e:
             last_err = e
             if e.code not in (500, 502, 503, 504) or attempt >= 2:
                 raise
+            time.sleep(TRANSIENT_BACKOFF[attempt])
+            continue
         except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as e:
             last_err = e
             if attempt >= 2:
                 raise
-        time.sleep(1.5 * (attempt + 1))
-    else:
-        raise last_err
-    try:
-        data = json.loads(body)
-    except json.JSONDecodeError:
-        raise RuntimeError(f"Qoo10 응답을 해석할 수 없습니다: {body[:300]}")
-    code = str(data.get("ResultCode", data.get("resultCode", "0")))
-    if code not in ("0", "-10001"):  # -10001: 조회 결과 없음
-        raise RuntimeError(f"Qoo10 API 오류 [{method}] code={code} msg={data.get('ResultMsg')}")
-    return data
+            time.sleep(TRANSIENT_BACKOFF[attempt])
+            continue
+        try:
+            data = json.loads(body)
+        except json.JSONDecodeError:
+            raise RuntimeError(f"Qoo10 응답을 해석할 수 없습니다: {body[:300]}")
+        code = str(data.get("ResultCode", data.get("resultCode", "0")))
+        if code == "-2" and attempt < 2:
+            # システムエラー(큐텐 일시 서버 오류) — HTTP 5xx와 같게 2초·4초 쉬고 다시 부른다
+            last_err = RuntimeError(f"Qoo10 API 오류 [{method}] code={code} msg={data.get('ResultMsg')}")
+            time.sleep(TRANSIENT_BACKOFF[attempt])
+            continue
+        if code not in ("0", "-10001"):  # -10001: 조회 결과 없음
+            raise RuntimeError(f"Qoo10 API 오류 [{method}] code={code} msg={data.get('ResultMsg')}")
+        return data
+    raise last_err or RuntimeError(f"Qoo10 API 오류 [{method}] code=-2 msg=システムエラー")
 
 
-def get_seller_key():
+def get_seller_key(path=None):
+    """판매자키. 우선순위: 환경변수 QOO10_SAK → 상태 파일에 저장된 키 → 새로 발급."""
     sak = env("QOO10_SAK")
     if sak:
         return sak
+    path = path or _state_path()
+    cached, ts = _cached_sak(path)
+    if cached:
+        diag(f"[키] 저장된 판매자키 재사용 (발급 {ts or '시각 미상'})")
+        return cached
+    return reissue_seller_key(path)
+
+
+def reissue_seller_key(path=None):
+    """CreateCertificationKey로 새 판매자키를 발급받아 상태 파일에 저장한다."""
     api_key, uid, pwd = env("QOO10_API_KEY"), env("QOO10_USER_ID"), env("QOO10_PASSWORD")
     if not (api_key and uid and pwd):
         sys.exit("설정 오류: QOO10_SAK 또는 (QOO10_API_KEY + QOO10_USER_ID + QOO10_PASSWORD)가 필요합니다.")
@@ -132,6 +150,8 @@ def get_seller_key():
     sak = data.get("ResultObject")
     if not sak or not isinstance(sak, str):
         raise RuntimeError(f"판매자 인증키 발급 실패: {data}")
+    _store_sak(path or _state_path(), sak)
+    diag("[키] 판매자키 새로 발급")
     return sak
 
 
@@ -1391,11 +1411,58 @@ def fetch_item_image(sak, item_code, cache=None):
 
 
 # ---------------------------------------------------------------- 상태 저장
+def _state_path():
+    return env("STATE_FILE", "seen_orders.json")
+
+
 def load_state(path):
     if not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def _read_state_file(path):
+    """상태 파일을 dict로 (없거나 깨졌으면 빈 dict)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_state_file(path, state):
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def _cached_sak(path):
+    """저장된 판매자키와 발급 시각. (없으면 ('', ''))"""
+    data = _read_state_file(path)
+    sak = data.get("_sak")
+    ts = data.get("_sak_ts")
+    if isinstance(sak, str) and sak:
+        return sak, (ts if isinstance(ts, str) else "")
+    return "", (ts if isinstance(ts, str) else "")
+
+
+def _store_sak(path, sak):
+    data = _read_state_file(path)
+    data["_sak"] = sak
+    data["_sak_ts"] = datetime.now(JST).strftime("%Y-%m-%d %H:%M")
+    _write_state_file(path, data)
+
+
+def _clear_sak(path):
+    data = _read_state_file(path)
+    removed = data.pop("_sak", None)
+    ts_removed = data.pop("_sak_ts", None)
+    if removed is None and ts_removed is None:
+        return
+    _write_state_file(path, data)
 
 
 def save_state(path, state):
@@ -1406,8 +1473,11 @@ def save_state(path, state):
         d = state.get(name)
         if isinstance(d, dict):
             state[name] = {k: v for k, v in d.items() if k in keys}
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(state, f, ensure_ascii=False)
+    # 판매자키 캐시(_sak 등 실행 간 유지할 내부 값)는 기존 파일에서 이어받는다
+    for k, v in _read_state_file(path).items():
+        if k.startswith("_"):
+            state.setdefault(k, v)
+    _write_state_file(path, state)
 
 
 def log(msg):
@@ -1552,15 +1622,25 @@ def _handle_first_run(sak, path, orders, now):
         f" / 최근 {FIRST_RUN_MINUTES}분 신규 {len(recent)}건")
 
 
-def check_once(sak):
-    path = env("STATE_FILE", "seen_orders.json")
+def check_once(sak, _retried=False):
+    path = _state_path()
     PRICING_DIAG.clear()
     state = load_state(path)
-    orders = fetch_orders(sak)
+    try:
+        orders = fetch_orders(sak)
+    except Exception as e:
+        # 저장된 판매자키가 거부되면 캐시를 버리고 새 키로 1회만 다시 시도한다.
+        # (fetch_orders는 알림을 보내기 전 단계라 중복 알림 위험이 없다)
+        if _retried or env("QOO10_SAK") or not _cached_sak(path)[0]:
+            raise
+        diag(f"[키] 저장된 판매자키 거부({type(e).__name__}: {e}) → 새로 발급해 재시도")
+        _clear_sak(path)
+        return check_once(reissue_seller_key(path), _retried=True)
     now = datetime.now(JST)
     now_str = now.strftime("%Y-%m-%d %H:%M")
 
-    if state is None:
+    # seen이 없는 파일(키만 저장된 최초 실행)도 첫 실행으로 본다
+    if state is None or "seen" not in state:
         _handle_first_run(sak, path, orders, now)
         return
 
@@ -1798,6 +1878,7 @@ def main():
             print(f"오류: {e}")
             if "인증" in str(e) or "-1" in str(e):
                 try:
+                    _clear_sak(_state_path())
                     sak = get_seller_key()
                 except Exception:
                     pass
