@@ -53,9 +53,9 @@
     g.newHalf = false; g.a.auto = g.h.auto = false; return g;
   };
   /* 상대 팀: 도전마다 정해 두되 내 팀과 겹치지 않게 */
-  const foe = (c, me) => { const a = FC.TID.filter(t => t !== me); return a[FC.hash(c.id + me) % a.length]; };
+  const foe = (c, me) => { const a = (L.isM(me) ? FC.MID : FC.TID).filter(t => t !== me); return a[FC.hash(c.id + me) % a.length]; };
   const setup = (id, o = {}) => {
-    const c = chOf(id), me = o.t || U.rec.t || 'HT', op = o.op || foe(c, me), sd = sideOf(c), S = L.create({ mode: 'fr' }); S.cfg = { spd: 2, stop: 0, snd: 1 }; S.day = D.of(2027, 7, 16);
+    const c = chOf(id), me = o.t || U.rec.t || 'HT', op = o.op || foe(c, me), sd = sideOf(c), S = L.create({ mode: 'fr', mlb: [me, op].filter(L.isM) }); S.cfg = { spd: 2, stop: 0, snd: 1 }; S.day = D.of(2027, 7, 16);
     if (c.ace) { const T = S.T[op], a = T.rot.map(x => S.pl[x]).filter(Boolean).sort(by(p => p.ov, 1))[0]; if (a) T.nsp = a.id; }
     const m = { d: S.day, h: sd === 'h' ? me : op, a: sd === 'h' ? op : me, k: 9, s: 0, i: 0, tm: 25, wd: 0, nm: o.quick ? '바로 타석에 서기' : '명장면 도전' }, g = c.inn === 1 ? L.mkGame(S, m, true) : reach(S, m, c, me); stage(g, c, o);
     const s = { my: g[sd].r, op: g[sd].opp.r, n: 0, h: 0, xb: 0, hr: 0, k: 0, bb: 0, np: 0, last: '', q: null };
@@ -66,7 +66,9 @@
     U.close(); Snd.wake(); let q; await U.busy('장면을 준비하는 중', async () => { q = setup(id, o); }); U.S = q.S; U.fr = null;
     U.play(q.S, q.m, q.g, q.sd, { dir: 1, ch: { id, c: q.c, check: q.check, s: q.s, o, me: q.me, sit: SIT(q.c) }, quit: () => U.go(o && o.quick ? 'title' : 'chal') });
   };
-  A.now = () => run('b1', { quick: 1, t: 'HT', op: 'OB', star: '김도영' });
+  /* 바로 타석에 서기: [타자, 내 팀, 상대] */
+  const STARS = U.STARS = [['김도영', 'HT', 'OB'], ['안현민', 'KT', 'LG'], ['구자욱', 'SK', 'LT'], ['노시환', 'HH', 'SS'], ['이정후', 'SFG', 'LAD'], ['오타니', 'LAD', 'SDP'], ['저지', 'NYY', 'BOS'], ['소토', 'NYM', 'PHI']];
+  A.now = v => { const q = STARS.find(x => x[0] === v) || STARS.find(x => x[0] === U.rec.st) || STARS[0]; if (v) { U.rec.st = q[0]; U.saveRec(); } run('b1', { quick: 1, star: q[0], t: q[1], op: q[2] }); };
   A.chgo = id => run(id, {}); A.chre = () => { const c = U.G && U.G.ch; if (c) { const { id, o } = c; U.G = null; run(id, o); } };
   A.chnx = () => { const c = U.G && U.G.ch, i = c ? CH.findIndex(x => x.id === c.id) : -1; U.G = null; run(CH[(i + 1) % CH.length].id, {}); };
   A.chls = () => { U.G = null; U.S = null; U.go('chal'); }; A.chfr = () => { const c = U.G && U.G.ch, h = c ? c.me : 'HT'; U.G = null; U.S = null; U.go('nwf', { h, a: c ? (c.me === U.fr0 ? 'OB' : foe({ id: 'x' }, h)) : 'OB', rl: 'd' }); };
@@ -75,7 +77,7 @@
   const HOW = { b: '노란 원이 줄어 흰 원과 겹치는 순간 누르면 스윙합니다.', p: '구종과 코스를 고르고 던지기를 누른 뒤, 원이 겹칠 때 한 번 더 누르세요.' };
   U.chCard = G => {
     const { c, me, o } = G.ch, g = G.g, t = T_(me), p = c.b ? g.batter : g.pitcher, op = c.b ? g.pitcher : g.batter, my = g[G.side];
-    return `<div class="chs" style="--c:${t.c};--i:${t.ink}"><div class="chs-p">${Face.html(p, 'f', { w: 480, h: 720, t: me, away: my === g.a })}</div><div class="chs-t"><p class="chs-k">${o.quick ? '바로 타석에 서기' : c.n}</p><h2>${INN(c)}<br>${OUT(c.out)}${ON(c.bs) ? ' ' + ON(c.bs) : ''}</h2><p class="chs-r">${tn(g.a.id)} <b>${g.a.r} : ${g.h.r}</b> ${tn(g.h.id)}</p><p class="chs-w">${c.b ? `타석에 ${esc(p.n)}, 마운드에 ${esc(op.n)}.` : `마운드에 ${esc(p.n)}, 타석에 ${esc(op.n)}.`}</p><ul>${c.w.map((w, i) => `<li>${U.stars3(i + 1, 17)}<span>${w}</span></li>`).join('')}</ul><div class="chs-h"><svg width="66" height="66" viewBox="0 0 66 66" aria-hidden="true"><circle cx="33" cy="33" r="11" fill="none" stroke="#fff" stroke-width="3"/><circle cx="33" cy="33" r="11" fill="none" stroke="#F6C945" stroke-width="3" class="rg"/></svg><p>${HOW[c.b ? 'b' : 'p']}</p></div><button class="bt big" id="chst" data-a="chst" data-t="${c.b ? '타석에 서기' : '마운드에 오르기'}" disabled>준비하는 중</button><div class="ldp" id="ldp"><i id="ldb"></i></div></div></div>`;
+    return `<div class="chs" style="--c:${t.c};--i:${t.ink}"><div class="chs-p">${Face.html(p, 'f', { w: 480, h: 720, t: me, away: my === g.a })}</div><div class="chs-t"><p class="chs-k">${o.quick ? '바로 타석에 서기' : c.n}</p><h2>${INN(c)}<br>${OUT(c.out)}${ON(c.bs) ? ' ' + ON(c.bs) : ''}</h2><p class="chs-r">${tn(g.a.id)} <b>${g.a.r} : ${g.h.r}</b> ${tn(g.h.id)}</p><p class="chs-w">${c.b ? `타석에 ${esc(p.n)}, 마운드에 ${esc(op.n)}.` : `마운드에 ${esc(p.n)}, 타석에 ${esc(op.n)}.`}</p><ul>${c.w.map((w, i) => `<li>${U.stars3(i + 1, 17)}<span>${w}</span></li>`).join('')}</ul>${o.quick ? `<div class="chs-st" role="group" aria-label="타자 고르기">${STARS.map(x => `<button data-a="now" data-v="${x[0]}" aria-pressed="${x[0] === o.star}">${x[0]}</button>`).join('')}</div>` : ''}<div class="chs-h"><svg width="66" height="66" viewBox="0 0 66 66" aria-hidden="true"><circle cx="33" cy="33" r="11" fill="none" stroke="#fff" stroke-width="3"/><circle cx="33" cy="33" r="11" fill="none" stroke="#F6C945" stroke-width="3" class="rg"/></svg><p>${HOW[c.b ? 'b' : 'p']}</p></div><button class="bt big" id="chst" data-a="chst" data-t="${c.b ? '타석에 서기' : '마운드에 오르기'}" disabled>준비하는 중</button><div class="ldp" id="ldp"><i id="ldb"></i></div></div></div>`;
   };
   A.chst = () => { const G = U.G; if (G && G.go) { const f = G.go; G.go = null; f(); } };
 
@@ -94,8 +96,9 @@
   V.chal = () => {
     const R = U.rec, me = R.t || 'HT', q = U.dq(null), tot = CH.reduce((a, c) => a + ((R.ch[c.id] || {}).s || 0), 0); U.theme(me);
     const card = c => { const r = R.ch[c.id] || {}, op = foe(c, me), h = !c.b === !!c.top ? me : op, sd = sideOf(c); void h; return `<li><button class="chc" data-a="chgo" data-v="${c.id}"><span class="chc-s"><b>${INN(c)}</b>${U.dia3(c.bs, 54)}<i>${OUT(c.out)}</i></span><span class="chc-b"><b>${c.n}</b><span>${c.x}</span><small>${sd === 'h' ? '홈' : '원정'} · 상대 ${tn(op)} · ${DIF(c.d)}</small></span>${U.stars3(r.s || 0, 20)}</button></li>`; };
-    return `${U.top('명장면 도전', `별 ${tot}개 / ${CH.length * 3}개`)}<main class="nwx">${U.capRow(me, 'cht', '내 팀')}<div class="row wrap g8 chl"><b>난이도</b>${U.seg('chlv', String(q.cfg.lv), LV)}</div><section><h2 class="chh">치기</h2><ul class="chg">${CH.filter(c => c.b).map(card).join('')}</ul></section><section><h2 class="chh">던지기</h2><ul class="chg">${CH.filter(c => !c.b).map(card).join('')}</ul></section></main>`;
+    return `${U.top('명장면 도전', `별 ${tot}개 / ${CH.length * 3}개`)}<main class="nwx"><div class="row wrap g8 chl"><b>내 팀</b>${U.lgSeg('ch', me, 'chlg')}<span class="gr"></span><b>난이도</b>${U.seg('chlv', String(q.cfg.lv), LV)}</div>${U.capAll(me, 'cht', '내 팀')}<section><h2 class="chh">치기</h2><ul class="chg">${CH.filter(c => c.b).map(card).join('')}</ul></section><section><h2 class="chh">던지기</h2><ul class="chg">${CH.filter(c => !c.b).map(card).join('')}</ul></section></main>`;
   };
+  A.chlg = v => { const me = U.rec.t || 'HT'; if (L.isM(me) !== (v === 'M')) A.cht(U.lgOf(v, '')); };
   A.cht = v => { U.rec.t = v; U.saveRec(); U.render(); }; A.chlv = v => { const q = U.dq(null); q.cfg.lv = +v; U.setOpt('dq', q); U.render(); };
   void Face; void josa;
 })(typeof window !== 'undefined' ? window : globalThis);
