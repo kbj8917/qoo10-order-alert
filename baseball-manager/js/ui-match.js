@@ -86,7 +86,7 @@
   const say = (G, x, s = 2.6, mute) => { if (!x || !x[1] || !live(G)) return; const lv = x[2] || 0, vo = !mute && (G.sp < 2 || lv >= (G.sp > 2 ? 2 : 1)); if (vo && lv < 1 && Snd.dur(x) && !Snd.can(x)) return; if (vo) { Snd.say(x); s = Math.max(s, Snd.dur(x) + .4); } if (U.opt.cap === 0) return; const e = $('#mcp'); if (!e) return; e.className = `cp on k${Math.max(0, lv)}`; e.innerHTML = `<b>${x[0] ? '해설' : '캐스터'}</b><span>${esc(x[1].replace(/\s*¦\s*/g, ' ').trim())}</span>`; clearTimeout(G.ct); G.ct = setTimeout(() => { if (e.isConnected) e.className = 'cp'; }, s * 1000 / Math.min(2, G.sp)); };
   U.say = say;
   /* 큰 글자 */
-  const flash = (G, t, c, o = {}) => { const e = $('#mfl'); if (!e || G.skip) return; const T0 = typeof c === 'string' && c[0] !== '#' ? T_(c) : null; e.style.setProperty('--c', T0 ? T0.c : c || '#141815'); e.style.setProperty('--i', T0 ? T0.ink : '#fff'); e.innerHTML = `<div class="fl-w${o.big ? ' big' : ''}"><b>${t}</b>${o.sub ? `<span>${o.sub}</span>` : ''}</div>`; e.className = 'fl'; void e.offsetWidth; e.className = 'fl on'; clearTimeout(G.ft); G.ft = setTimeout(() => { if (e.isConnected) e.className = 'fl'; }, (o.s || 1.2) * 1000 / Math.min(2.5, G.sp)); };
+  const flash = (G, t, c, o = {}) => { const e = $('#mfl'); if (!e || G.skip) return; const T0 = typeof c === 'string' && c[0] !== '#' ? T_(c) : null; e.style.setProperty('--c', T0 ? T0.c : c || '#141815'); e.style.setProperty('--i', T0 ? T0.ink : '#fff'); e.innerHTML = `<div class="fl-w${o.big ? ' big' : ''}${o.low ? ' low' : ''}"><b>${t}</b>${o.sub ? `<span>${o.sub}</span>` : ''}</div>`; e.className = 'fl'; void e.offsetWidth; e.className = 'fl on'; clearTimeout(G.ft); G.ft = setTimeout(() => { if (e.isConnected) e.className = 'fl'; }, (o.s || 1.2) * 1000 / Math.min(2.5, G.sp)); };
   U.flash = flash;
   const full = (G, h, cls = '') => { const e = $('#mfs'); if (!e) return; if (!h) { e.className = 'fs'; return; } e.innerHTML = h; e.className = `fs on ${cls}`; };
   const lineT = (G, cur) => { const g = G.g, n = Math.max(g.len || 9, g.a.line.length), r = (s, i) => `<tr><th scope="row"><i style="background:${T_(s.id).c}"></i>${nm(s)}</th>${Array.from({ length: n }, (_, k) => { const x = s.line[k], open = cur && k === g.inn - 1 && (i === 0 ? g.top : !g.top); return `<td class="${open ? 'now' : ''}">${x == null || open ? '' : x}</td>`; }).join('')}<td class="b">${s.r}</td><td>${s.hits}</td><td>${s.err}</td></tr>`; return `<table class="fs-l"><thead><tr><th></th>${Array.from({ length: n }, (_, k) => `<th>${k + 1}</th>`).join('')}<th>R</th><th>H</th><th>E</th></tr></thead><tbody>${r(g.a, 0)}${r(g.h, 1)}</tbody></table>`; };
@@ -125,6 +125,7 @@
   /* 아래쪽 조작부가 가리는 만큼 장면을 위로 올린다 */
   const inset = G => { if (!is3(G) || G.hand) return; const e = $('#mct'), x = $('#mx'), H = G.f.st.H || 1; let b = 0; if (e && x && !x.classList.contains('ply')) { const r = e.getBoundingClientRect(); b = r.height ? Math.max(0, root.innerHeight - r.top) : 0; } G.f.st.sht = [0, -clamp((b - 66) / 2 / H, 0, .15)]; };
   /* 타구가 날아다니는 동안에는 점수판만 남긴다 */
+  const cel = G => { const e = $('#mx'); if (e) e.classList.add('cel'); lower(G); };
   const clean = (G, on) => { const x = $('#mx'); if (x) { x.classList.toggle('ply', !!on); inset(G); } };
   const ctl = (U.ctl = G => {
     const g = G.g, e = $('#mct'), x = $('#mx'); if (!e || !x) return; const m = my(G), w = G.wait, cmd = m && !m.auto, H = G.clu ? U.cluDock(G) : G.hero || G.du ? U.heroCtl(G) : null; if (g.over) { x.classList.remove('wt'); keep(e, ''); return; }
@@ -188,7 +189,7 @@
     else if (k === 'land') { const h = Tx.isHit(d.ev.k); if (h) { Snd.cheer(!us || (us === 'h') === home ? .9 : .4); flash(G, Tx.KN[d.ev.k], d.ev.top ? G.g.a.id : G.g.h.id, { s: 1.05 }); } }
     else if (k === 'catch') { if (!d.err) { v.out = Math.min(3, v.out + 1); bug(G); Snd.mitt(120); if (d.dive || d.wall) Snd.cheer(.7); else Snd.sigh(.35); } }
     else if (k === 'judge') { if (d.out) { v.out = Math.min(3, v.out + 1); bug(G); Snd.call({ out: 1 }); } else Snd.call({ safe: 1 }); }
-    else if (k === 'run') { v.r[v.top ? 0 : 1]++; bug(G); if (G.lv > 1.2) Snd.cheer(.6); } else if (k === 'boom') Snd.boom(); else if (k === 'bat') Snd.bat(1, d.v);
+    else if (k === 'run') { if (d && d.all) { v.r = d.all.slice(); v.bs = [null, null, null]; } else v.r[v.top ? 0 : 1]++; bug(G); if (G.lv > 1.2) Snd.cheer(.6); } else if (k === 'boom') Snd.boom(); else if (k === 'bat') Snd.bat(1, d.v);
     else if (k === 'field' || k === 'throw') { if (k === 'field') Snd.mitt(95); if (d && d.dive) Snd.cheer(.6); } else if (k === 'leap') Snd.cheer(.3);
     if (k === 'contact' || k === 'mitt' && q && q.s >= 3) Snd.rally(); const x = Cast.show(k, Object.assign({ ev: G.ev, n: v.out }, d, k === 'run' && d && d.id ? { rn: G.g.eN(d.id) } : null, { nm: G.cur && G.cur.b.n, L: lefty(G) }), q); if (x && !(x[2] < 0 && G.sp > 2)) say(G, x, 2.6, x[2] < 0 && Math.random() < .25);
   };
@@ -263,6 +264,7 @@
   }
   const show = (U.show = async (G, ev, hr, lt) => {
     const f = G.f, sp = lt ? 1 : G.sp; let k = ev.k; const  g = G.g, inf = id => who(G, id), T1 = ev.top ? g.a.id : g.h.id, T2 = ev.top ? g.h.id : g.a.id, us = G.side || G.hside, mine = us && (ev.top ? 'a' : 'h') === us, q = ev.seq[ev.seq.length - 1];
+    const pals = !ev.top && g.inn >= 9 && is3(G) && sp <= 2 && (ev.walkoff || lt) ? g.h.order.map(x => inf(x.id)) : null; if (pals) f.pals(pals.filter(p => p.id !== ev.b && !ev.bs0.includes(p.id)), true);
     Snd.rally(); if (k === 'K') { Snd[mine ? 'sigh' : 'cheer'](.6); say(G, Cast.out(ev, { n: ev.out1, r: !!(ev.bs0[1] || ev.bs0[2]), nm: G.cur && G.cur.b.n })); flash(G, '삼진', T2, { s: 1.1, sub: ev.z.look ? '루킹' : '헛스윙' }); if (is3(G)) await f.after('K', sp, G.lv > 1.5); else await T(G, .8); }
     else if (k === 'BB' || k === 'IBB' || k === 'HBP') { say(G, Cast.out(ev, { n: ev.out1, nm: G.cur && G.cur.b.n })); flash(G, k === 'BB' ? '볼넷' : k === 'IBB' ? '고의4구' : '몸에 맞는 공', T1, { s: 1 }); await f.walk(ev.moves, sp, inf); for (let i = 0; i < ev.runs.length; i++) onEv(G, 'run', { id: ev.runs[i] }); }
     else {
@@ -272,7 +274,7 @@
       else if (k === 'DP' || k === 'LDP') { flash(G, '병살', T2, { s: 1.2 }); await T(G, .5); } else if (k === 'E') { flash(G, '실책', '#141815', { s: 1.1 }); await T(G, .4); } else if (ev.oh) { flash(G, '홈에서 아웃', T2, { s: 1.1 }); await T(G, .5); }
     }
     clean(G); if (!live(G) || G.skip) return; const [a0, h0] = ev.sc0, [a1, h1] = ev.sc1, d0 = ev.top ? a0 - h0 : h0 - a0, d1 = ev.top ? a1 - h1 : h1 - a1;
-    if (ev.walkoff) { say(G, [0, Cast.pick('walk'), 2], 4); flash(G, '끝내기', T1, { big: 1, s: 2.2, sub: `${nm(g.a)} ${a1} : ${h1} ${nm(g.h)}` }); Snd.cheer(1.8); await T(G, 1.6); } else if (d0 < 0 && d1 > 0) { flash(G, '역전', T1, { big: 1, s: 1.7, sub: `${nm(g.a)} ${a1} : ${h1} ${nm(g.h)}` }); await T(G, 1.2); } else if (d0 < 0 && d1 === 0) { flash(G, '동점', T1, { s: 1.5, sub: `${a1} : ${h1}` }); await T(G, .9); }
+    if (ev.walkoff) { const mb = pals && f.B && f.mob; if (mb) { cel(G); G.v.r = ev.sc1.slice(); G.v.bs = [null, null, null]; bug(G); } say(G, [0, Cast.pick('walk'), 2], 4); flash(G, k === 'HR' ? '끝내기 홈런' : '끝내기', T1, { big: 1, low: mb, s: mb ? 2.8 : 2.2, sub: `${nm(g.a)} ${a1} : ${h1} ${nm(g.h)}` }); Snd.cheer(1.8); if (mb) await f.mob(ev, pals); else await T(G, 1.6); } else if (d0 < 0 && d1 > 0) { flash(G, '역전', T1, { big: 1, s: 1.7, sub: `${nm(g.a)} ${a1} : ${h1} ${nm(g.h)}` }); await T(G, 1.2); } else if (d0 < 0 && d1 === 0) { flash(G, '동점', T1, { s: 1.5, sub: `${a1} : ${h1}` }); await T(G, .9); }
   });
   async function half(G, h) {
     const g = G.g; Snd.rally(); if (!h) return; push(G, { h: Tx.misc(g, h) }); G.seq = []; G.E = null; G.q = null; if (h.end) { snap(G); return; } push(G, { h: `${g.inn}회${g.top ? '초' : '말'} ${nm(g.bat)} 공격` }); if (G.skip) { snap(G); return; }
@@ -286,11 +288,11 @@
   async function fin(G) {
     const { g, m, S } = G, d = g.h.r - g.a.r, w = d > 0 ? g.h : d < 0 ? g.a : null; push(G, { h: `경기 종료. ${nm(g.a)} ${g.a.r} : ${g.h.r} ${nm(g.h)}` }); const was = G.skip; G.skip = null; rush(G, 1); G.wait = null; lower(G);
     if (m.k === 9) { m.r = [g.a.r, g.h.r]; m.s = 1; m.w = g.res.win; m.l = g.res.lose; m.v = g.res.sv; let bs = -99; for (const s of [g.h, g.a]) { for (const id in s.bat) { const v = L.gsB(s.bat[id]) + (s === w ? 60 : 0); if (v > bs) { bs = v; m.mvp = id; } } for (const id in s.pit) { const v = L.gsP(s.pit[id]) * .95 + (s === w ? 60 : 0); if (v > bs) { bs = v; m.mvp = id; } } } } else if (m.k === 3) FC.Cr.recFarm(S, m, g, 1); else L.record(S, m, g);
-    G.end = 1; G.seq = []; G.E = null; snap(G); if (is3(G)) { G.f.busy = false; G.f.st.sp = 1; } scene(G); paint(G); if (U.recEnd) U.recEnd(G);
+    G.end = 1; G.seq = []; G.E = null; snap(G); if (is3(G)) { G.f.busy = !!G.f.mb; G.f.st.sp = 1; } scene(G); paint(G); if (U.recEnd) U.recEnd(G);
     say(G, [0, w ? Cast.pick('end', { w: nm(w), x: Math.max(g.a.r, g.h.r), y: Math.min(g.a.r, g.h.r) }) : Cast.pick('tie', { x: g.a.r, y: g.h.r }), 1], 5); if (w) setTimeout(() => { if (live(G)) say(G, Cast.wrap(w, w === g.h ? g.a : g.h), 4); }, Math.max(1200, Snd.left() * 1000 + 250));
-    if (w) { Snd.cheer(1.4); const t = T_(w.id); if (is3(G)) { G.f.party(t); if (w === g.fld) G.f.win(g.top); else G.f.idle(); } else if (G.f.party) G.f.party(t); if (!was) flash(G, `${nm(w)} 승리`, w.id, { big: 1, s: 2 }); } else { flash(G, '무승부', '#141815', { big: 1, s: 1.8 }); if (is3(G)) G.f.idle(); }
-    await T(G, was ? .4 : 2.1); if (!live(G)) return; const N = id => esc(g.eN(id)), mv = m.mvp ? S.pl[m.mvp] : null, ms = mv ? (g.h.pl[mv.id] && (g.h.bat[mv.id] || g.h.pit[mv.id]) ? g.h : g.a) : null, res = g.res || {};
+    if (w) { Snd.cheer(1.4); const t = T_(w.id); const mb = is3(G) && G.f.mb; if (is3(G)) { G.f.party(t); if (mb) G.f.mobOut(); else if (w === g.fld) { cel(G); G.f.win(g.top); } else G.f.idle(); } else if (G.f.party) G.f.party(t); if (!was) flash(G, `${nm(w)} 승리`, w.id, { big: 1, low: mb || (is3(G) && w === g.fld), s: 2.4 }); } else { flash(G, '무승부', '#141815', { big: 1, s: 1.8 }); if (is3(G)) G.f.idle(); }
+    await T(G, was ? .4 : w && w === g.fld && is3(G) ? 4 : 2.1); if (!live(G)) return; const N = id => esc(g.eN(id)), mv = m.mvp ? S.pl[m.mvp] : null, ms = mv ? (g.h.pl[mv.id] && (g.h.bat[mv.id] || g.h.pit[mv.id]) ? g.h : g.a) : null, res = g.res || {};
     full(G, `<div class="en"><div class="en-s">${[g.a, g.h].map((s, i) => `<div style="--c:${T_(s.id).c};--i:${T_(s.id).ink}"><span>${nm(s)}</span><b>${s.r}</b></div>`).join('')}</div>${lineT(G)}<div class="en-b">${mv ? `<div class="en-m">${Face.html(mv, 'b', { w: 84, h: 104, t: ms.id, away: ms === g.a })}<div><small>수훈 선수</small><b>${esc(mv.n)}</b><span>${ms.bat[mv.id] && ms.bat[mv.id].PA ? tdB(ms.bat[mv.id]) + (ms.bat[mv.id].RBI ? ` ${ms.bat[mv.id].RBI}타점` : '') : tdP(ms.pit[mv.id])}</span></div></div>` : ''}<dl>${res.win ? `<div><dt>승</dt><dd>${N(res.win)}</dd></div><div><dt>패</dt><dd>${N(res.lose)}</dd></div>${res.sv ? `<div><dt>세이브</dt><dd>${N(res.sv)}</dd></div>` : ''}` : '<div><dt>결과</dt><dd>무승부</dd></div>'}</dl><button class="bt p big" data-a="mfin">${G.o.nx || '경기 결과 보기'}</button></div></div>`, 'enx');
   }
-  Object.assign(U, { who, mScene: scene, mSnap: snap, mLower: lower, mFull: full, mT: T, wpv, lineT, isLive: live });
+  Object.assign(U, { who, mScene: scene, mSnap: snap, mLower: lower, mCel: cel, mFull: full, mT: T, wpv, lineT, isLive: live });
 })(typeof window !== 'undefined' ? window : globalThis);
