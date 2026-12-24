@@ -25,7 +25,7 @@
   class Duel extends FC.Field {
     constructor(cv, o) { super(cv, Object.assign({ cam: { y: -D0, z: 1.25, a: 0, n: 1.15 }, eye: true }, o)); this.sc = q => q[2] * .0638; this.wind = 0; this.swg = 0; this.marks = []; this.aim = null; }
     fit() {
-      super.fit(); const W = this.W, H = this.H; this.zw = clamp(Math.min(W * .178, H * .19), 46, 94); this.zh = this.zw * 1.2; this.f = this.zw / .25 * D0; this.cx = W / 2; this.zy = H * .635; this.cy = this.zy - (1.25 - .79) / .25 * this.zw; this.bg = null;
+      super.fit(); const W = this.W, H = this.H; this.zw = clamp(Math.min(W * .178, H * .19), 46, 94); this.zh = this.zw * 1.2; this.f = this.zw / .25 * D0; this.cx = W / 2; this.zy = Math.min(H * .635, H - 16 - this.zh * 1.65); /* 낮은 공까지 화면 안에 */ this.cy = this.zy - (1.25 - .79) / .25 * this.zw; this.bg = null;
     }
     X(x) { return this.cx + x * this.zw; }
     Y(y) { return this.zy - y * this.zh; }

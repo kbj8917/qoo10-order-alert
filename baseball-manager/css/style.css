@@ -4,8 +4,11 @@
 --club:#2F7D3B;--clubink:#fff;--club2:#1b1b1d;--al:#2F7D3B;--ad:#7ED391;--ac:light-dark(var(--al),var(--ad));
 --g1:light-dark(#8B4A3C,#C98A7B);--g2:light-dark(#6B706C,#A0ABA5);--g3:light-dark(#1F2A25,#E6EDE8);--g4:light-dark(#1C7136,#74D08B);--g5:light-dark(#0B5FA8,#6FB8FF);
 --ds:'Black Han Sans',Pretendard,sans-serif;--nm:Graduate,Georgia,serif}
+/* light-dark() 를 모르는 예전 브라우저는 밝은 색으로 보여 준다 */
+@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light;--bg:#F7F8F4;--sf:#FFFFFF;--sf2:#ECEFE8;--ink:#141A17;--mut:#56615B;--line:#D3D9D2;--grass:#2F7D3B;--good:#1C7136;--bad:#B3261E;--warn:#8A5A00;--star:#D79A0B;--ac:var(--al);--g1:#8B4A3C;--g2:#6B706C;--g3:#1F2A25;--g4:#1C7136;--g5:#0B5FA8}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+button,a,input,select,label{touch-action:manipulation}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,'Pretendard Variable',system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;word-break:keep-all;overflow-wrap:anywhere}
 h1,h2,h3,p,ol,ul,figure,dl,dd{margin:0;padding:0}ol,ul{list-style:none}
