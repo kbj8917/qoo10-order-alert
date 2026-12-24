@@ -108,8 +108,9 @@
   U.tod = m => { const h = D.wd(m.d), mo = D.m(m.d); return m.k === 3 || h === 0 || (h === 6 && mo < 6) ? 'day' : mo >= 5 && mo <= 8 ? 'dusk' : 'night'; };
   U.crowd = m => m.k === 1 || m.k === 2 ? 1 : m.k === 3 ? .12 : m.k === 9 ? .9 : .78;
   const VW = U.VW = { gate: { p: [0, -11, 4.6], t: [0, 70, 11.5], h: 20, w: 40, s: 60 }, high: { p: [-30, -34, 24], t: [6, 40, 4], h: 24, w: 44, s: 60 }, top: { p: [0, -40, 98], t: [0, 45, 0], h: 56, w: 74, s: 62 } };
+  U.blank = { ln: [[], []], inn: 0, r: ['', ''], hh: ['', ''], e: ['', ''], bb: ['', ''] }; /* 빈 전광판 */
   const SM = new Map(), sq = []; let sb = false;
-  const run = () => { if (sb || !sq.length) return; sb = true; setTimeout(() => { const q = sq.shift(); try { if (!SM.has(q.k)) { const st = FC.G3.stage(); if (!st.el) { const r = st.still(Object.assign({ board: { ln: [[], []], inn: 0, r: ['', ''], hh: ['', ''], e: ['', ''], bb: ['', ''] } }, q.o), q.v, q.w, q.h); if (r) { SM.set(q.k, r); if (SM.size > 7) SM.delete(SM.keys().next().value); } } } } catch (e) { U.no3 = 1; } sb = false; q.f(SM.get(q.k) || null); run(); }, 40); };
+  const run = () => { if (sb || !sq.length) return; sb = true; setTimeout(() => { const q = sq.shift(); try { if (!SM.has(q.k)) { const st = FC.G3.stage(); if (!st.el) { const r = st.still(Object.assign({ board: U.blank }, q.o), q.v, q.w, q.h); if (r) { SM.set(q.k, r); if (SM.size > 7) SM.delete(SM.keys().next().value); } } } } catch (e) { U.no3 = 1; } sb = false; q.f(SM.get(q.k) || null); run(); }, 40); };
   /* o: {park, home, away, time, crowd}, v: 보기 이름. 결과 {c, at} 또는 null */
   U.still = (o, v, w = 1200, h = 620) => new Promise(f => { const k = [o.park, o.home, o.away, o.time, o.crowd, v, w, h].join('|'); if (SM.has(k)) return f(SM.get(k)); if (!U.use3 || !U.use3() || U.no3) return f(null); sq.push({ k, o: Object.assign({}, o, { park: FC.PARKS[o.park] }), v: VW[v], w, h, f }); run(); });
   U.sceneOf = m => ({ park: T(m.h).park, home: m.h, away: m.a, time: U.tod(m), crowd: U.crowd(m) });

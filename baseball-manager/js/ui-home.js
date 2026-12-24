@@ -11,7 +11,7 @@
   };
   U.unread = S => S.mail.filter(m => !m.rd && !m.lo).length;
   U.PH = { camp: '스프링캠프', reg: '정규시즌', post: '포스트시즌', off: '비시즌' };
-  U.nextL = S => { if (S.mode === 'ply') return U.heroNextL(S); if (S.fired) return ['새 팀 찾기', '']; const m = L.my(S); if (m) return ['경기 준비', m.k === 2 ? '올스타전' : `${tn(m.h === L.team(S) ? m.a : m.h)}전`]; if (S.draft && !S.draft.done && S.me) return ['드래프트', '지명 진행']; return ['계속', S.ph === 'camp' ? '한 주 진행' : S.ph === 'off' ? '다음 일정까지' : '다음 날']; };
+  U.nextL = S => { if (S.mode === 'ply') return U.heroNextL(S); if (S.fired) return ['새 팀 찾기', '']; const m = L.my(S); if (m && U.v === 'pre') return ['경기 시작', `${tn(m.h === L.team(S) ? m.a : m.h)}전`]; if (m) return ['경기 준비', m.k === 2 ? '올스타전' : `${tn(m.h === L.team(S) ? m.a : m.h)}전`]; if (S.draft && !S.draft.done && S.me) return ['드래프트', '지명 진행']; return ['계속', S.ph === 'camp' ? '한 주 진행' : S.ph === 'off' ? '다음 일정까지' : '다음 날']; };
   /* 오늘 내가 볼 1군 경기. 선수 모드에서는 올스타전도 포함한다 */
   U.myG = S => { if (S.mode !== 'ply') return L.my(S); const t = FC.Cr.today(S); return t.r === 'farm' ? null : t.m || null; };
   U.shell = (S, body) => {
@@ -29,7 +29,7 @@
   /* ---------- 진행 ---------- */
   U.auto = S => { if (S && S.mode !== 'fr') FC.Sv.save(S).then(() => { const e = $('#svst'); if (e) e.textContent = '저장됨'; }); };
   A.next = async () => {
-    const S = U.S; if (!S) return; if (S.mode === 'ply') return U.heroNext(); if (S.fired) return U.jobs(); if (L.my(S)) return U.go('pre'); if (S.draft && !S.draft.done && S.me) return U.go('draft');
+    const S = U.S; if (!S) return; if (U.v === 'pre' && U.myG(S)) return A.kick(); if (S.mode === 'ply') return U.heroNext(); if (S.fired) return U.jobs(); if (L.my(S)) return U.go('pre'); if (S.draft && !S.draft.done && S.me) return U.go('draft');
     await U.adv(S.ph === 'camp' ? 'week' : S.ph === 'off' ? 'event' : 'day');
   };
   /* mode: day, week, game(다음 경기일), mine(내가 나갈 경기), month, event(다음 일정), open, end, year, srv(전역일) */

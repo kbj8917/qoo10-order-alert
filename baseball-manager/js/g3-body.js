@@ -191,7 +191,7 @@
     const h = new FC.Rng(FC.hash((p.id || p.n || 'x') + 'f')), pk = p.k === 'P', pos = (p.ps || [])[0], pow = p.a ? p.a.pow || 10 : 10, fr = !!(p.fr || p.frn || p.imp);
     const lk = { skin: fr ? h.w([[0, 3], [1, 2], [3, 2], [4, 2], [5, 1]]) : h.w([[0, 2], [1, 5], [2, 3]]), hair: h.w([['#15120F', 8], ['#221A14', 5], ['#3A2A1E', fr ? 4 : 1.2], ['#6B4A2C', fr ? 2 : .3]]), brow: h.i(0, 4), eye: h.i(0, 5), mouth: h.i(0, 3), hw: h.f(.955, 1.05), hh: h.f(.975, 1.035), beard: h.w([[0, fr ? 3 : 9], [1, 2], [2, fr ? 3 : .6]]), long: h.p(.16), black: h.p(.3), high: h.p(.32), slv: h.w([[0, 4], [1, 3], [2, 2], [3, 2]]), wrist: h.p(.5), bat: h.pick(['#D9B27A', '#C98F4E', '#2A2320', '#7B3B22', '#E3C79A']), glove: h.pick(['#8A5226', '#A5642C', '#2A2523', '#6E2C1D', '#C08A4B', '#24375C']), bg: h.pick([0, 0, 1, 2]) };
     lk.h = clamp((pk ? 1.02 : pos === 'SS' || pos === '2B' || pos === 'CF' ? .985 : 1) + h.g(0, .018), .95, 1.075); lk.g = clamp((pos === 'C' ? 1.07 : pos === '1B' || pos === 'DH' ? 1.07 : pk ? 1.0 : .985) + (pow - 11) * .008 + h.g(0, .025), .92, 1.2);
-    return Object.assign(lk, G3.LOOKS && G3.LOOKS[p.n], o);
+    return Object.assign(lk, G3.LOOKS && G3.LOOKS[p.n], p.lk, o); /* p.lk: 선수 모드에서 직접 고른 생김새 */
   };
 
   /* ---------- 그림 ---------- */

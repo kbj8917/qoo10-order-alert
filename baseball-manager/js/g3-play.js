@@ -46,11 +46,13 @@
   const evOf = (z, id = '') => { if (z.ev) return z.ev; const h = k => (FC.hash(id + k + z.dist + z.ang) % 1000) / 1000, D = z.dist || 20, hr = z.k === 'HR'; let v, a; if (hr) { a = 23 + h('a') * 13; v = 155 + (D - 110) * .78 + Math.abs(a - 28) * .5; } else if (z.bt === 'F') { a = 30 + h('a') * 17; v = 116 + (D - 65) * .82 + h('v') * 9; } else if (z.bt === 'L') { a = 9 + h('a') * 12; v = 128 + (D - 55) * .62 + h('v') * 14; } else if (z.bt === 'P') { a = 54 + h('a') * 22; v = 92 + D * .55 + h('v') * 12; } else { a = -14 + h('a') * 17; v = z.bnt ? 38 + h('v') * 18 : (D < 16 ? 74 : 112) + h('v') * 34 + (z.dist > 50 ? 16 : 0); } z.ev = { v: Math.round(clamp(v, 30, 190)), a: Math.round(a), d: Math.round(D) }; return z.ev; };
   FC.evOf = evOf;
 
+  /* 경기 시작 때 카메라가 출발하는 곳. 아홉 구장 모두 관중석에 가리지 않는 자리 */
+  const IN0 = G3.IN0 = { p: [-32, -34, 25], t: [5, 40, 4], h: 24, w: 44, s: 60 };
   class Show {
     /* o: {home, away, park, time 'day|dusk|night', crowd, on(종류, 자료)} */
     constructor(el, o) {
       this.o = o; this.on = o.on || (() => { }); const st = this.st = G3.stage(); this.is3 = true; this.dead = false; this.men = new Map(); this.F = {}; this.R = [null, null, null]; this.B = null; this.U = {}; this.bl = { m: 'none' }; this.hid = 0; this.live = new Set();
-      st.sp = 1; st.slow = st.hur = 1; st.setPark({ park: o.park, home: o.home, away: o.away, time: o.time, crowd: o.crowd }); st.park.base = [.08, .10]; st.mount(el); this.off = st.every(dt => this.tick(dt)); st.cut({ p: [-52, -46, 40], t: [2, 34, 0], h: 26, w: 30, s: 60 });
+      st.sp = 1; st.slow = st.hur = 1; st.setPark({ park: o.park, home: o.home, away: o.away, time: o.time, crowd: o.crowd }); st.park.base = [.08, .10]; st.mount(el); this.off = st.every(dt => this.tick(dt)); st.cut(IN0);
       this.prop = null; this.tex = G3.small() ? 512 : 768;
     }
     stop() { if (this.dead) return; this.dead = true; this.hid++; this.off(); this.men.forEach(m => m.a.dispose()); this.men.clear(); if (this.prop) this.st.sc.remove(this.prop); this.st.unmount(); }
@@ -59,7 +61,7 @@
     /* ---------- 선수 불러오기 ---------- */
     team(top, def) { return (top === def) ? this.o.home : this.o.away; }
     man(p, role, home) {
-      const team = role === 'ump' ? 'UM' : home ? this.o.home : this.o.away, k = `${p.id}:${role}:${home ? 1 : 0}`; let m = this.men.get(k); if (!m) { const a = new Actor({ id: p.id, n: p.n, no: p.no, team, home, role, bt: p.side || p.bt || 'R', th: p.th || 'R' }, { tex: role === 'ump' ? 512 : this.tex }); this.st.sc.add(a.root); a.root.visible = false; m = new Man(a, p.id); m.mound = role === 'pit'; this.men.set(k, m); if (this.men.size > 58) for (const [q, x] of this.men) { if (!x.on && x !== m) { x.a.dispose(); this.men.delete(q); break; } } } else if (role === 'bat' && p.side && m.a.s.bt !== p.side) { this.men.delete(k); m.a.dispose(); return this.man(p, role, home); }
+      const team = role === 'ump' ? 'UM' : home ? this.o.home : this.o.away, k = `${p.id}:${role}:${home ? 1 : 0}`; let m = this.men.get(k); if (!m) { const a = new Actor({ id: p.id, n: p.n, no: p.no, team, home, role, bt: p.side || p.bt || 'R', th: p.th || 'R', look: p.look }, { tex: role === 'ump' ? 512 : this.tex }); this.st.sc.add(a.root); a.root.visible = false; m = new Man(a, p.id); m.mound = role === 'pit'; this.men.set(k, m); if (this.men.size > 58) for (const [q, x] of this.men) { if (!x.on && x !== m) { x.a.dispose(); this.men.delete(q); break; } } } else if (role === 'bat' && p.side && m.a.s.bt !== p.side) { this.men.delete(k); m.a.dispose(); return this.man(p, role, home); }
       this.men.delete(k); this.men.set(k, m); return m;
     }
     use(m) { m.on = true; this.live.add(m); m.a.root.visible = true; return m; }
@@ -111,7 +113,7 @@
     vHit() { const b = this.bp, h = this.hc || {}, deep = clamp((b[1] - 26) / 60, 0, 1), hr = h.hr ? 1 : 0; return { p: [b[0] * .12 + (h.sx || 0), -33 + deep * 7, 15.5 - deep * 2 + (hr ? 1.5 : 0)], t: [b[0] * .94, Math.max(9, b[1] * .97), Math.max(.6, b[2] * (hr ? .60 : .50))], h: lerp(7.4, hr ? 6.4 : 4.7, deep) + b[2] * (hr ? .44 : .42), w: lerp(8.4, 6, deep), s: 34, kp: 2.2 }; }
 
     /* ---------- 경기 시작·이닝 교대 ---------- */
-    async intro(sec = 2.6) { const st = this.st; st.cut({ p: [-58, -40, 44], t: [0, 36, 2], h: 25, w: 27, s: 60 }); st.go({ p: [26, -44, 24], t: [0, 30, 1], h: 17, w: 19, s: 55 }, sec * 1.15); await st.wait(sec); }
+    async intro(sec = 2.6) { const st = this.st; st.cut(IN0); st.go({ p: [24, -37, 23], t: [0, 32, 1.5], h: 18, w: 31, s: 55 }, sec * 1.15); await st.wait(sec); }
     async sweep(sec = 1.8) { const st = this.st, k = Math.random() < .5 ? 1 : -1, v = [[{ p: [k * 66, 34, 20], t: [0, 42, 4], h: 12, w: 13, s: 55 }, { p: [k * 52, 8, 15], t: [0, 34, 3], h: 13, w: 14, s: 55 }], [{ p: [k * 7, 40, 5], t: [k * 34, -34, 13], h: 9, w: 9, s: 30 }, { p: [k * 14, 34, 7], t: [k * 6, -44, 13], h: 10, w: 10, s: 30 }], [{ p: [k * 10, -30, 9], t: [this.bx || 0, 128, 17], h: 14, w: 19, s: 55 }, { p: [k * 4, -26, 11], t: [this.bx || 0, 128, 18], h: 11, w: 17, s: 55 }]][Math.floor(Math.random() * 3)]; st.cut(v[0]); st.go(v[1], sec * 1.2, u => u); await st.wait(sec); }
     /* 타자 소개 */
     async card(sec = 1.3, who = 'bat') { const st = this.st, h = this.hid; this.ready(0); const v = who === 'pit' ? this.vPit() : this.vBat(FC.hash((this.B && this.B.id) + this.hid) % 2), a = Object.assign({}, v, { h: v.h * 1.12 }); st.cut(a); st.go(v, sec * 1.2, u => u); await st.wait(sec); return h === this.hid; }

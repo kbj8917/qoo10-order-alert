@@ -39,7 +39,7 @@
     el.addEventListener('click', e => { if (e.target.closest('button,a,[data-a]')) return; if (G.f && G.f.is3 && !G.wait && !G.hand) G.f.st.hur = 4; }); paint(G);
   };
   const flat = (G, el) => { if (G.f) { try { G.f.stop(); } catch (e) { /* 이미 멈춤 */ } } let c = $('#mc'); if (!c) { c = document.createElement('canvas'); c.id = 'mc'; el.prepend(c); } const g = G.g; G.f = new FC.Field(c, { home: g.h.id, away: g.a.id, park: g.park, night: G.tod !== 'day', crowd: G.crowd }); };
-  const who = (G, id) => { const p = G.g.h.pl[id] || G.g.a.pl[id] || {}; return { id, n: p.n, no: p.no, th: p.th, spd: p.a ? p.a.spd : 10 }; };
+  const who = (G, id) => { const p = G.g.h.pl[id] || G.g.a.pl[id] || {}; return { id, n: p.n, no: p.no, th: p.th, spd: p.a ? p.a.spd : 10, look: G3 && G3.look && p.id ? G3.look(p) : null }; };
   const scene = G => { const g = G.g, d = {}, s = g.fld; if (!G.f) return; for (const k in s.def) d[k] = who(G, s.def[k]); const b = g.batter, p = g.pitcher, sd = b.bt === 'S' ? (p.th === 'L' ? 'R' : 'L') : b.bt; G.f.set({ def: d, bat: Object.assign(who(G, b.id), { side: sd }), on: g.bs.map(u => u && who(G, u.id)), top: g.top }); };
   /* 경기 속도로 s 초 쉬기 */
   const T = (G, s) => G.skip || !live(G) ? Promise.resolve() : G.f && G.f.is3 ? G.f.st.wait(s) : zz(s * 1000 / G.sp);
