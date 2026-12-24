@@ -193,7 +193,7 @@
   async function intro(G) {
     const g = G.g, H = T_(G.m.h), pk = FC.PARKS[H.park]; const e = $('#mfs'); if (e) e.classList.add('rd'); Cast.start(); Snd.crowd(G.crowd, .1);
     const op = [0, Cast.pick('open', { city: pk.s, a: nm(g.a), h: nm(g.h) })], od = Math.min(5, Snd.dur(op) + .2); say(G, op, 4); if (is3(G)) { G.f.st.sp = 1; await G.f.intro(Math.max(3.1, od)); } else await T(G, Math.max(1.6, od)); if (!live(G)) return; full(G); G.ev = null;
-    if (!G.skip) { say(G, [0, Cast.pick('sp', { a: nm(g.a), h: nm(g.h), pa: g.a.pl[g.a.P].n, ph: g.h.pl[g.h.P].n })], 3); lower(G, 'pit', '선발'); if (is3(G)) await G.f.card(Math.max(1.9, Math.min(4, Snd.left())), 'pit'); lower(G); if (live(G) && !G.skip) { const o = Math.random() < .5 ? [1, Cast.pick('aPre')] : Cast.half(g); say(G, o, 2.6); await T(G, G.sp < 2 ? Math.min(2.6, Snd.left()) : .2); } }
+    if (!G.skip) { say(G, [0, Cast.pick('sp', { a: nm(g.a), h: nm(g.h), pa: g.a.pl[g.a.P].n, ph: g.h.pl[g.h.P].n })], 3); lower(G, 'pit', '선발'); if (is3(G)) await G.f.card(Math.max(1.9, Math.min(4, Snd.left())), 'pit'); else await T(G, Math.max(1.4, Math.min(4, Snd.left()))); lower(G); if (live(G) && !G.skip) { const o = Math.random() < .5 ? [1, Cast.pick('aPre')] : Cast.half(g); say(G, o, 2.6); await T(G, G.sp < 2 ? Math.min(3, Snd.left()) : .2); } }
   }
   /* 응원단: 공격하는 팀 타자의 이름을 외친다. 승부처일수록 커진다 */
   const rally = G => { const g = G.g, lv = G.lv; Snd.crowd(G.crowd, clamp((lv - .7) / 2.4, 0, 1)); if (G.skip || G.sp > 2 || G.crowd < .3) return Snd.rally(); Snd.rally({ n: g.batter.n, home: g.bat === g.h, hot: lv > 2.3 ? 2 : lv > 1.4 || g.bs[1] || g.bs[2] ? 1 : 0 }); };
@@ -218,7 +218,7 @@
     G.af = !G.skip && see ? Cast.after(g, ev, seq, E, { np: st.np, lim: st.lim, so: g[side === 'a' ? 'h' : 'a'].pit[p.id].SO }) : null;
     /* 장면 */
     if (see) {
-      if (!hand || hand.skip) { G.v.np = np0; const star = G.n === 0 || lv > 1.7 || fresh || Math.random() < (G.kn ? .55 : .16); lower(G, 'bat'); say(G, up, 2.2); if (!hand && is3(G) && star && G.sp < 4 && seq.length) { await f.card(1.35, 'bat'); if (!live(G)) return; if (G.kn) { say(G, G.kn, 2.4); G.kn = null; } } await pitches(G, seq, G.vw === 2 ? 2 : 1, z); if (!live(G)) return; lower(G); }
+      if (!hand || hand.skip) { G.v.np = np0; const star = G.n === 0 || lv > 1.7 || fresh || Math.random() < (G.kn ? .55 : .16); lower(G, 'bat'); say(G, up, 2.2); if (!hand && star && G.sp < 4 && seq.length) { const kn = G.kn && G.sp < 2 && Snd.dur(up); if (is3(G)) await f.card(kn ? clamp(Snd.left(), 1.35, 3) : 1.35, 'bat'); else if (kn) await T(G, Math.min(3, Snd.left())); if (!live(G)) return; if (G.kn) { say(G, G.kn, 2.4); G.kn = null; if (kn) await T(G, clamp(Snd.left() - 1.6, 0, 1.6)); if (!live(G)) return; } } await pitches(G, seq, G.vw === 2 ? 2 : 1, z); if (!live(G)) return; lower(G); }
       if (!G.skip) { await show(G, ev, hr); if (!live(G)) return; }
     } else if (!G.skip) { if (is3(G)) { f.busy = false; f.idle(); } G.seq = seq.slice(-6); paintC(G); say(G, [0, ln[0]], 2.4); await T(G, .95); if (!live(G)) return; }
     G.n++;
@@ -228,7 +228,7 @@
     push(G, { c: ctx, r: Tx.KN[ev.k] === '내야 땅볼' ? (z.bt === 'G' ? '땅볼' : z.bt === 'L' ? '직선타' : '뜬공') : Tx.KN[ev.k], z: Tx.isHit(ev.k) ? 'h' : /BB|HBP/.test(ev.k) ? 'w' : '', t: ln.join(' '), s: ev.runs.length }); if (!G.skip) { const r = $('#msr'); if (r) r.textContent = ln.join(' '); }
     if (G.hero) U.heroAfter(G); const af = !G.skip && G.af, h = g.checkHalf(); G.af = null; const sc = see && !G.skip && Cast.score(ev); if (sc) { if (Snd.left() > .8 && G.sp < 2) await T(G, Math.min(1.4, Snd.left() - .5)); say(G, sc, 3); if (af && G.sp < 2) await T(G, Math.min(3.2, Snd.left())); if (!live(G)) return; } if (af) say(G, af, 2.8);
     if (!h) { if (!G.skip) { G.seq = see ? G.seq : []; snap(G); if (is3(G)) f.busy = false; if (see) { scene(G); await T(G, Math.max(af ? .9 : .35, G.sp > 1 ? 0 : Math.min(3.2, Snd.left()))); } else { scene(G); } if (live(G)) paint(G); } else if (G.skip.n % 14 === 0) { snap(G); paint(G); await zz(0); } }
-    else { if (af && !G.skip && G.sp < 2) await T(G, Math.min(2.6, Snd.left())); if (live(G)) await half(G, h); }
+    else { if (!G.skip && G.sp < 2) await T(G, Math.min(2.8, Snd.left())); if (live(G)) await half(G, h); }
   }
   async function pitches(G, seq, mode, z) {
     const f = G.f; let i = 0; if (!seq.length) return; const bn = z.bnt || z.k === 'SH' || z.k === 'FCB';

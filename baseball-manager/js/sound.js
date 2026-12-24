@@ -117,11 +117,13 @@
     let t = Math.max(st + .08, X.currentTime + .02); duck(1); C.forEach((c, i) => { if (!c) return; const s = play(c, { at: t, g: 1, bus: 'voice' }); if (s) { me.src.push(s); t = s.end + P[i][2]; } }); me.end = t; setTimeout(() => { if (cur === me) { cur = null; duck(0); } }, Math.max(0, t - X.currentTime) * 1000 + 60);
   };
   /* 경기에 쓸 묶음을 미리 받는다. L: 부를 이름들 */
-  N.prep = async L => { if (LOCAL || !N.on || !root.fetch) return; await load('fx'); if (!N.vo) return; await load('g'); await load('c'); const F = new Map(); for (const n of L || []) for (const q of name(n) || []) F.set(q[0], (F.get(q[0]) || 0) + 1); for (const [f] of [...F].sort((a, b) => b[1] - a[1]).slice(0, 5)) await load(f); await load('a'); };
+  N.prep = async L => { if (LOCAL && N.on) return lprep(['fx', 'g', 'c', 'a', ...new Set((L || []).flatMap(n => (name(n) || []).map(q => q[0])))].slice(0, 9)); if (LOCAL || !N.on || !root.fetch) return; await load('fx'); if (!N.vo) return; await load('g'); await load('c'); const F = new Map(); for (const n of L || []) for (const q of name(n) || []) F.set(q[0], (F.get(q[0]) || 0) + 1); for (const [f] of [...F].sort((a, b) => b[1] - a[1]).slice(0, 5)) await load(f); await load('a'); };
 
   /* ---------- 파일로 바로 연 경우: 브라우저가 묶음을 읽지 못하게 막으므로 audio 요소로 자리를 찾아 튼다 ---------- */
   const els = {}; let ln = 0, lb = null;
-  function lplay(f, k, g) { const e = D[f] && D[f].get(k); if (!N.on || !e) return null; const [r, n] = fmt(f), id = f + (f === 'fx' ? ln++ % 5 : 0), a = els[id] || (els[id] = new Audio(`snd/${f}.mp3`)); a.volume = clamp(g * (f === 'fx' ? .6 : .9), 0, 1); try { a.currentTime = e[0] * n / r + .04; } catch (x) { } a.play().catch(() => { }); clearTimeout(a.w); a.w = setTimeout(() => a.pause(), e[1] * n / r * 1000 + 30); return a; }
+  function lplay(f, k, g) { const e = D[f] && D[f].get(k); if (!N.on || !e) return null; const [r, n] = fmt(f), id = f + (f === 'fx' ? ln++ % 5 : 0), a = els[id] || (els[id] = new Audio(`snd/${f}.mp3`)); a.volume = clamp(g * (f === 'fx' ? .6 : .9), 0, 1); try { a.currentTime = e[0] * n / r + .04; } catch (x) { } clearTimeout(a.w); const my = a.n = (a.n || 0) + 1; a.play().then(() => { if (a.n === my) a.w = setTimeout(() => a.pause(), e[1] * n / r * 1000 + 30); }, () => { }); return a; }
+  /* 첫 마디가 늦지 않게 미리 열어 둔다 */
+  const lprep = L => { for (const f of L) { const id = f + 0; if (!els[id]) { const a = els[id] = new Audio(`snd/${f}.mp3`); a.preload = 'auto'; a.load(); } } };
   function lbed() { const e = D.fx && D.fx.get('low'); if (!N.on || !e) return; const [r, n] = RF, s = e[0] * n / r + .06, d = e[1] * n / r - .1; if (!lb) { lb = new Audio('snd/fx.mp3'); lb.t = setInterval(() => { if (lb && (lb.currentTime > s + d || lb.currentTime < s - .2)) lb.currentTime = s; }, 60); try { lb.currentTime = s; } catch (x) { } } lb.volume = clamp((.12 + .2 * N.bed[0]) * N.cr, 0, 1); lb.play().catch(() => { }); }
   function lstop() { if (lb) { clearInterval(lb.t); lb.pause(); lb = null; } for (const k in els) els[k].pause(); }
 })(typeof window !== 'undefined' ? window : globalThis);
