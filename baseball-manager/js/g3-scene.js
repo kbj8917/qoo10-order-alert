@@ -78,6 +78,14 @@
       const E = this.park.E; this.hemi.color.set(E.hs); this.hemi.groundColor.set(E.hg); this.hemi.intensity = E.hi; this.sun.color.set(E.sun); this.sun.intensity = E.si; this.r.toneMappingExposure = E.ex; this.sc.fog.color.set(E.fog); this.r.setClearColor(E.fog); G3.U.rim.value = E.rim; this.sd = new V3(...E.sd).normalize(); return this.park;
     }
 
+    /* 정지 그림 한 장(메뉴 화면의 배경). 경기에 무대를 쓰고 있으면 그리지 않는다.
+       돌려주는 값: {c 그림, at(x, y, z) → [가로 0~1, 세로 0~1]} */
+    still(o, v, w, h) {
+      if (this.el || this.lost) return null; const old = [this.W, this.H]; this.setPark(o); if (o.board) this.park.score(o.board); this.W = w; this.H = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.real = 0; this.ball.show(false); this.fx.clear(); this.fx.tick(0); this.cut(v); this.park.tick(.016); this.camera(0); this.cam.updateMatrixWorld(); this.r.render(this.sc, this.cam);
+      const [c, g] = cvs(w, h); g.drawImage(this.cv, 0, 0); const m = new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse), q = new V3(); [this.W, this.H] = old;
+      return { c, at: (x, y, z = 0) => { q.set(x, z, -y).applyMatrix4(m); return [q.x * .5 + .5, -q.y * .5 + .5]; } };
+    }
+
     /* ---------- 시간 ---------- */
     start() { if (this.on) return; this.on = true; this.last = 0; const f = t => { if (!this.on) return; this.raf = requestAnimationFrame(f); const ms = this.last ? t - this.last : 16; this.last = t; this.step(Math.min(.05, ms / 1000)); this.meter(ms); }; this.raf = requestAnimationFrame(f); }
     stop() { this.on = false; cancelAnimationFrame(this.raf); }

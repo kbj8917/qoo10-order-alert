@@ -7,17 +7,6 @@
   /* 스카우트가 본 능력치: 신인·외국인 후보는 오차가 있다 */
   U.seenA = (S, p, k) => { const T = S.me ? S.T[S.me] : null, e = (T ? (6 - T.lv.sct) * .42 : 1.3) * (FC.Dp && S.me ? (p.sch && p.dy > S.y ? FC.Dp.drErr(S) : FC.Dp.err(S, p)) : 1), r = new FC.Rng(FC.hash(p.id + k)); return clamp(p.a[k] + r.g(0, 1) * e, 1, 20); };
 
-  /* ---------- 훈련 ---------- */
-  V.train = S => {
-    const T = S.T[S.me], IT = ['아주 약하게', '약하게', '보통', '강하게', '아주 강하게'], all = L.roster(S, S.me).filter(p => live(p) && !(p.dy > S.y)), tab = U.p.tab || 'up';
-    const rows = tab === 'up' ? all.slice().sort(by(p => p.ov - p.o0, 1)) : tab === 'yg' ? all.filter(p => S.y - p.by <= 24) : all;
-    const fo = p => `<select class="s" aria-label="${esc(p.n)} 개인 훈련" data-c="ind" id="i_${p.id}">${Object.entries(L.FOC[p.k]).map(([k, v]) => `<option value="${k}" ${(T.ind[p.id] || 'bal') === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>`;
-    return U.shell(S, `${pg('훈련')}<div class="cols"><section class="pn c7"><h2>팀 훈련 방향</h2><div class="stk g8">${Object.entries(L.TRN).map(([k, x]) => `<button class="row sl" style="display:flex;padding:9px 12px;${T.trn.f === k ? 'background:color-mix(in srgb,var(--ac) 14%,transparent);box-shadow:inset 0 0 0 2px var(--ac)' : ''}" data-a="trf" data-v="${k}" aria-pressed="${T.trn.f === k}"><b style="width:118px">${x[0]}</b><span class="mut sm gr">${x[1]}</span></button>`).join('')}</div></section><section class="pn c5"><h2>훈련 강도</h2>${U.seg('it', String(T.trn.i), IT.map((x, i) => [String(i), ['최저', '낮음', '보통', '높음', '최고'][i]]), 'tri')}<p class="sm" style="margin-top:12px">지금은 <b>${IT[T.trn.i]}</b> 훈련합니다. 강도를 높이면 성장이 빨라지지만 피로가 덜 풀리고 부상 위험이 커집니다.</p><dl class="kv" style="margin-top:14px"><dt>성장 속도</dt><dd>${['-45%', '-20%', '기준', '+14%', '+25%'][T.trn.i]}</dd><dt>피로 회복</dt><dd>${['+12%', '+6%', '기준', '-7%', '-16%'][T.trn.i]}</dd><dt>타격 코치진</dt><dd>${T.lv.bat}단계</dd><dt>투수 코치진</dt><dd>${T.lv.pit}단계</dd><dt>2군 육성</dt><dd>${T.lv.dev}단계</dd></dl><p style="margin-top:12px"><button class="bt s" data-a="go" data-v="club">코치진에 투자하기</button></p></section>
-<section class="pn"><div class="row wrap sp"><h2>개인 훈련과 성장</h2>${U.seg('tab', tab, [['up', '전체'], ['yg', '24세 이하']])}</div>${U.tbl('tr' + tab, [['선수', p => `${U.pl(p)} ${T.act.includes(p.id) ? '' : '<span class="tag">2군</span>'}`, p => p.n, 'l nm'], ['위치', p => U.posn(p), p => p.ps[0], 'l'], ['나이', p => S.y - p.by, p => S.y - p.by], ['능력', p => U.ov(p.ov), p => p.ov, 'c'], ['올해', p => { const d = p.ov - p.o0; return d ? `<b class="${d > 0 ? 'good' : 'bad'}">${FC.sign(d)}</b>` : '<span class="mut">0</span>'; }, p => p.ov - p.o0], ['잠재력', p => Art.stars(Rt.stars(M.seenPot(S, p))), p => M.seenPot(S, p), 'c'], ['피로', U.fat, p => p.fat, 'c'], ['개인 훈련', fo, null, 'l']], rows, { def: [4, -1] })}</section></div>`);
-  };
-  A.trf = v => { U.S.T[U.S.me].trn.f = v; U.render(); }; A.tri = v => { U.S.T[U.S.me].trn.i = +v; U.render(); };
-  U.chg.ind = (v, e) => { U.S.T[U.S.me].ind[e.id.slice(2)] = v; };
-
   /* ---------- 영입 ---------- */
   V.market = S => {
     const tab = U.p.tab || (S.fa ? 'fa' : 'tr'), T = S.T[S.me], f = { tr: trTab, fa: faTab, for: foTab, free: frTab, ct: ctTab, tx: txTab }[tab];
