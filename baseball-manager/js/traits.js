@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const FC = root.FC, { Rt, clamp } = FC, Tr = FC.Tr = {};
-  const SP = root.FC_SPLITS || {};
+  const SP = root.FC_SPLITS || {}, SM = root.FC_SPLITS_M || {};
 
   /* 이름, 약점일 때 이름, 설명, 약점일 때 설명, 종류, 배우는 데 드는 정도 */
   const D = Tr.D = {
@@ -52,7 +52,7 @@
   const mem = new Map();
   /* {hot:{R,L}, z:[상황 차이], d:[스윙·투구 습관], s:[상황별 성적]} */
   Tr.raw = id => {
-    if (mem.has(id)) return mem.get(id); let o = null; const t = SP[id];
+    if (mem.has(id)) return mem.get(id); let o = null; const t = SP[id] || SM[id];
     if (t) {
       const f = t.split('|'), nu = x => x ? x.split(',').map(v => v === '' ? null : +v) : [], hz = s => s ? s.split('').map(c => (c.charCodeAt(0) - 107) / 10) : null;
       o = { hot: { R: hz(f[0]), L: hz(f[1]) }, z: nu(f[2]).map(v => v == null ? null : v / 10), d: nu(f[3]).map(v => v == null ? null : v / 1000), s: f[4] ? f[4].split(';').map(x => x ? x.split(',').map(Number) : null) : [] };
@@ -61,10 +61,12 @@
   };
   Tr.SPL = { B: ['왼손 투수', '오른손 투수', '득점권', '7회 이후 접전', '대타'], P: ['왼손 타자', '오른손 타자', '득점권', '세 번째 대결부터', '7회 이후 접전'] };
   Tr.HAB = { B: ['존 안 스윙', '존 밖 스윙', '헛스윙', '초구 스윙', '두 스트라이크 뒤 삼진'], P: ['존 안에 넣은 공', '존 밖 공에 스윙 유도', '헛스윙 유도', '초구 스트라이크', '두 스트라이크 뒤 삼진'] };
-  /* 리그 안 백분위: 같은 종류 선수들 사이에서 */
-  let PC = null;
-  Tr.pct = (k, i, v) => {
-    if (!PC) { PC = { B: [[], [], [], [], []], P: [[], [], [], [], []] }; for (const p of root.FC_PLAYERS || []) { const r = Tr.raw(p.id); if (!r) continue; const kd = /^(SP|RP|CP)/.test(p.ps) ? 'P' : 'B'; r.d.forEach((x, j) => { if (x != null) PC[kd][j].push(x); }); } for (const kd in PC) PC[kd].forEach(a => a.sort((a, b) => a - b)); }
+  Tr.SPLM = { B: ['왼손 투수', '오른손 투수', '득점권', '승부처'], P: ['왼손 타자', '오른손 타자', '득점권', '승부처'] };
+  Tr.spl = p => (p.mlb ? Tr.SPLM : Tr.SPL)[p.k]; Tr.yrs = p => p.mlb ? ['2026', '2024~2025'] : ['2023~2026', '2023~2026'];
+  /* 리그 안 백분위: 같은 리그, 같은 종류 선수들 사이에서 */
+  const PCS = {};
+  Tr.pct = (k, i, v, m) => {
+    let PC = PCS[m ? 1 : 0]; if (!PC) { PC = PCS[m ? 1 : 0] = { B: [[], [], [], [], []], P: [[], [], [], [], []] }; for (const p of (m ? root.FC_MLB : root.FC_PLAYERS) || []) { const r = Tr.raw(p.id); if (!r) continue; const kd = /^(SP|RP|CP)/.test(p.ps) ? 'P' : 'B'; r.d.forEach((x, j) => { if (x != null) PC[kd][j].push(x); }); } for (const kd in PC) PC[kd].forEach(a => a.sort((a, b) => a - b)); }
     const a = PC[k][i]; if (!a.length || v == null) return null; let n = 0; while (n < a.length && a[n] < v) n++; return n / a.length;
   };
 
@@ -79,7 +81,7 @@
         const [risp, late, vl, f1, bad, np, pin, fb] = r.z; by('clu', risp, 1.1, -1.3); by('lat', late, 1.2, -1.6); by('lhp', vl, 1.15, -1.3);
         if (f1 >= 1.1 && r.d[3] > .24) add('fst', f1 >= 2.1 ? 2 : 1, f1); by('bad', bad, 1.4); by('grd', np, 1.35); if (r.s[4] && r.s[4][0] >= 25) by('pin', pin, 1.1);
         by('fbh', fb, 1.5, null); by('brh', fb == null ? null : -fb, 1.5, null);
-        const w = r.d[2]; if (w != null) { const q = Tr.pct('B', 2, w); if (q <= .085) add('cnt', q <= .025 ? 2 : 1, 1.5 + (.085 - q) * 12); else if (q >= .92) add('cnt', -1, 1.35); }
+        const w = r.d[2]; if (w != null) { const q = Tr.pct('B', 2, w, p.mlb); if (q <= .085) add('cnt', q <= .025 ? 2 : 1, 1.5 + (.085 - q) * 12); else if (q >= .92) add('cnt', -1, 1.35); }
       } else { guess('clu', 1.25, -1.4); guess('lat', 1.4, -1.6); guess('lhp', 1.35, -1.45); guess('fst', 1.45); guess('grd', 1.5 - (a.eye - 10) * .12); if (a.con >= 15) add('cnt', 1, 1.4); else if (a.con <= 6.5) add('cnt', -1, 1.2); }
       const s = p.bt === 'S' ? 'L' : p.bt, h = FC.AB && FC.AB.hot ? FC.AB.hot(p, s) : null;
       if (h) { /* 강한 코스를 줄과 칸으로 묶어 본다 */
@@ -92,9 +94,9 @@
       const sp = p.ps[0] === 'SP';
       if (r) {
         const n = r.z.map(v => v == null ? null : -v); by('cri', n[0], 1.1, -1.3); by('lhb', n[1], 1.1, -1.3); if (sp) { by('trd', n[2], .9, -1.1); by('one', n[3], 1.2, -1.2); } else by('fir', n[4], 1.15, -1.3);
-        const [zn, , wh, fs, pt] = r.d; if (pt != null) { const q = Tr.pct('P', 4, pt); if (q >= .89) add('put', q >= .965 ? 2 : 1, 1.3 + (q - .89) * 9); } if (fs != null) { const q = Tr.pct('P', 3, fs); if (q >= .88) add('atk', q >= .97 ? 2 : 1, 1.1 + (q - .88) * 6); } if (zn != null && Tr.pct('P', 0, zn) <= .09) add('wil', -1, 1.25);
+        const [zn, , wh, fs, pt] = r.d; if (pt != null) { const q = Tr.pct('P', 4, pt, p.mlb); if (q >= .89) add('put', q >= .965 ? 2 : 1, 1.3 + (q - .89) * 9); } if (fs != null) { const q = Tr.pct('P', 3, fs, p.mlb); if (q >= .88) add('atk', q >= .97 ? 2 : 1, 1.1 + (q - .88) * 6); } if (zn != null && Tr.pct('P', 0, zn, p.mlb) <= .09) add('wil', -1, 1.25);
       } else { guess('cri', 1.3, -1.4); guess('lhb', 1.3, -1.4); if (sp) { guess('trd', 1.4, -1.5); guess('one', 1.5, -1.5); } else guess('fir', 1.35, -1.5); if (Rt.kidx(a) >= 14.5) add('put', 1, 1.3); if (a.ctl >= 15) add('atk', 1, 1.1); if (a.ctl <= 6.2) add('wil', -1, 1.2); }
-      const gb = p.a.gb != null ? p.a.gb : p.gb; if (gb >= .5) add('gbr', gb >= .57 ? 2 : 1, 1.1 + (gb - .5) * 8); if (a.mov <= 7) add('lng', -1, 1.1 + (7 - a.mov) * .2); if (a.vel >= (sp ? 149.5 : 150.5)) add('vel', a.vel >= (sp ? 153 : 154) ? 2 : 1, 1.2 + (a.vel - 149.5) * .22);
+      const gb = p.a.gb != null ? p.a.gb : p.gb; if (gb >= .5) add('gbr', gb >= .57 ? 2 : 1, 1.1 + (gb - .5) * 8); if (a.mov <= 7) add('lng', -1, 1.1 + (7 - a.mov) * .2); const vf = p.mlb ? 5 : 0; if (a.vel >= (sp ? 149.5 : 150.5) + vf) add('vel', a.vel >= (sp ? 153 : 154) + vf ? 2 : 1, 1.2 + (a.vel - 149.5 - vf) * .22);
       if (sp && a.sta >= 15.5) add('sta', a.sta >= 18 ? 2 : 1, 1 + (a.sta - 15.5) * .4); if (!sp && a.rec >= 15.2) add('rec', 1, 1); if (a.hld >= 14) add('hld', 1, .9); if (a.men >= 15 && (!sp || a.men >= 16.5)) add('hrt', a.men >= 18 ? 2 : 1, 1 + (a.men - 15) * .25);
     }
     const o = {}, g = c.filter(x => x[1] > 0).sort((x, y) => y[1] - x[1] || y[2] - x[2]).slice(0, 5), b = c.filter(x => x[1] < 0).sort((x, y) => y[2] - x[2]).slice(0, 2);

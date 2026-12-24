@@ -157,7 +157,13 @@ W_ = {}
 for k, (g, n, e) in WORDS.items(): b = BB_ if k == 'cSL' else g.bounds; W_[k] = dict(b=[round(b[0] * 10), round(-b[3] * 10), round(b[2] * 10), round(-b[1] * 10)], d=path(g), **({'n': path(n)} if n else {}), **{a: path(z) for a, z in e.items()})
 def alpha(f, cs): return {c: [round(f.glyph(c)[1] * 10), path(f.glyph(c)[0])] for c in cs}
 A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; dg = digits(); AL = {'c': {c: [round(a * 10) + 70, path(g)] for c, (g, a) in dg.items()}, 'b': alpha(grad, A + '0123456789'), 's': alpha(lob, A + A.lower())}
-js = "/* 유니폼 글자 도형. tools/build_word.py 로 만든 파일이다(직접 고치지 않는다). 필기체와 아치 글자의 바탕: Oleo Script, Lobster, Yesteryear, Graduate, Alfa Slab One (SIL OFL 1.1) */\n(function(){const G=window.FC.G4=window.FC.G4||{};G.WD=" + json.dumps(W_, separators=(',', ':')) + ";\nG.AL=" + json.dumps(AL, separators=(',', ':')) + ";})();\n"
+# 메이저리그 구단용: 이음 필기체(d), 굵은 필기체(o), 서부 활자(x), 고딕(g), 둥근 굵은 글자(f)
+need = lambda *w: ''.join(sorted(set(''.join(w)) - {' '}))
+AL['d'] = alpha(Font('Damion.ttf', 3.1), need('Dodgers', 'Royals', 'Braves', 'Mets', 'Phillies', 'Cardinals', 'Athletics', 'Nationals', 'Atlanta', 'Kansas City', 'Chicago', 'Tampa Bay'))
+AL['o'] = alpha(oleo, need('Orioles', 'Marlins', 'Rays')); AL['x'] = alpha(Font('Sancreek.ttf', .8), need('REDSOXBOSTONPNYALF')); AL['g'] = alpha(Font('NewRocker.ttf', 1.0), 'DSox'); AL['f'] = alpha(Font('Fugaz.ttf', .5, -9), need('Blue Jays'))
+AL['b'].update({'-': [460, path(box(6, 36, 40, 58))], '.': [300, path(box(4, 0, 26, 22))]})
+wish = Point(0, 0).buffer(50, 48).difference(scale(Point(4, 0).buffer(27, 48), 1.05, 1.12)); wish = U(wish.difference(P((18, -24), (80, -24), (80, 24), (18, 24))), P((18, 40), (58, 22), (44, 8), (30, 20)), P((18, -40), (58, -22), (44, -8), (30, -20))); AL['x']['C'] = [1000, path(translate(wish, 50, 50))]
+js = "/* 유니폼 글자 도형. tools/build_word.py 로 만든 파일이다(직접 고치지 않는다). 필기체와 아치 글자의 바탕: Oleo Script, Lobster, Yesteryear, Graduate, Alfa Slab One, Damion, Sancreek, New Rocker, Fugaz One (SIL OFL 1.1) */\n(function(){const G=window.FC.G4=window.FC.G4||{};G.WD=" + json.dumps(W_, separators=(',', ':')) + ";\nG.AL=" + json.dumps(AL, separators=(',', ':')) + ";})();\n"
 open(OUT, 'w').write(js); print(len(js), 'bytes', {k: v['b'] for k, v in W_.items()})
 if len(sys.argv) > 3:
     from PIL import Image, ImageDraw

@@ -57,13 +57,13 @@
   G3.loadPark = () => assets().p;
 
   /* ---------- 경계선: 외야 담장 → 파울 지역 → 포수 뒤 ---------- */
-  const fence = G3.fence = (p, a) => { const t = Math.min(1, Math.abs(a) / 45); return p.c - (p.c - p.l) * Math.pow(t, 1.35); };
+  const fence = G3.fence = FC.fence;
   const FO = s => s < 24 ? lerp(16.2, 17.2, s / 24) : lerp(17.2, 7.2, clamp((s - 24) / 72, 0, 1)), RB = 16.2;
-  const wallH = (p, a) => p.rw && a > 20 ? p.rw : p.w || 3;
+  const wallH = FC.wallH, lineL = (p, k) => k > 0 && p.r ? p.r : p.l;
   const loopOf = p => {
-    const P = [], L = p.l; for (let a = -45; a <= 45.01; a += 2.5) { const r = fence(p, a), q = a * Math.PI / 180; P.push({ x: Math.sin(q) * r, y: Math.cos(q) * r, z: 'o', a }); }
+    const P = [], Lr = lineL(p, 1), Ll = p.l; for (let a = -45; a <= 45.01; a += 2.5) { const r = fence(p, a), q = a * Math.PI / 180; P.push({ x: Math.sin(q) * r, y: Math.cos(q) * r, z: 'o', a }); }
     const side = (s, k) => ({ x: k * (RT * s + RT * FO(s)), y: RT * s - RT * FO(s), z: 'f', k, s });
-    P.push(side(L - 1, 1)); for (let s = L - 6; s > 2; s -= 4) P.push(side(s, 1)); for (let a = 135; a <= 225.01; a += 6) { const q = a * Math.PI / 180; P.push({ x: Math.sin(q) * RB, y: Math.cos(q) * RB, z: 'b' }); } const rt = []; for (let s = L - 6; s > 2; s -= 4) rt.push(side(s, -1)); P.push(...rt.reverse()); P.push(side(L - 1, -1));
+    P.push(side(Lr - 1, 1)); for (let s = Lr - 6; s > 2; s -= 4) P.push(side(s, 1)); for (let a = 135; a <= 225.01; a += 6) { const q = a * Math.PI / 180; P.push({ x: Math.sin(q) * RB, y: Math.cos(q) * RB, z: 'b' }); } const rt = []; for (let s = Ll - 6; s > 2; s -= 4) rt.push(side(s, -1)); P.push(...rt.reverse()); P.push(side(Ll - 1, -1));
     const n = P.length; for (let i = 0; i < n; i++) { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy); P[i].nx = -dy / l; P[i].ny = dx / l; }
     for (let k = 0; k < 3; k++) { const c = P.map(q => [q.nx, q.ny]); for (let i = 0; i < n; i++) { const a = c[(i + n - 1) % n], b = c[(i + 1) % n]; let x = c[i][0] * 2 + a[0] + b[0], y = c[i][1] * 2 + a[1] + b[1]; const l = Math.hypot(x, y); P[i].nx = x / l; P[i].ny = y / l; } }
     if (P[18].ny < 0) P.forEach(q => { q.nx *= -1; q.ny *= -1; }); let s = 0; P.forEach((q, i) => { if (i) s += Math.hypot(q.x - P[i - 1].x, q.y - P[i - 1].y); q.d = s; }); P.len = s + Math.hypot(P[0].x - P[n - 1].x, P[0].y - P[n - 1].y); return P;
@@ -72,8 +72,8 @@
 
   /* ---------- 그라운드 ---------- */
   const GLSL = `
-uniform vec4 uF; uniform vec3 uG1; uniform vec3 uD1; uniform vec3 uT1; uniform sampler2D uNz; uniform sampler2D tG; uniform sampler2D tGn; uniform sampler2D tD; uniform sampler2D tDn; uniform float uPat; varying vec3 vW;
-float fen(float a){ float t = min(1., abs(a) / .785398); return uF.y - (uF.y - uF.x) * pow(t, 1.35); }
+uniform vec4 uF; uniform vec2 uFe; uniform vec3 uG1; uniform vec3 uD1; uniform vec3 uT1; uniform sampler2D uNz; uniform sampler2D tG; uniform sampler2D tGn; uniform sampler2D tD; uniform sampler2D tDn; uniform float uPat; varying vec3 vW;
+float fen(float a){ float t = min(1., abs(a) / .785398); return uF.y - (uF.y - (a > 0. ? uF.z : uF.x)) * pow(t, a > 0. ? uFe.y : uFe.x); }
 float foS(float s){ return s < 24. ? mix(16.2, 17.2, clamp(s / 24., 0., 1.)) : mix(17.2, 7.2, clamp((s - 24.) / 72., 0., 1.)); }
 float ln(float d, float w){ float f = max(fwidth(d), 1e-4), h = w * .5, e = max(h, f * .7); return (1. - smoothstep(e - f * .6, e + f * .6, abs(d))) * min(1., h / e * 1.35); }
 float ed(float d, float s){ float f = max(fwidth(d), s); return 1. - smoothstep(-f, f, d); }
@@ -91,7 +91,7 @@ vec3 field(out vec2 nm){
   float skin = max(max(-(u + 1.75), -(v + 1.75)), length(m) - 28.96 - wob * .4), grs = bx(vec2(u - 13.715, v - 13.715), vec2(12.2)); float cut = min(min(length(vec2(u - 27.43, v)), length(vec2(u, v - 27.43))), length(vec2(u - 27.43, v - 27.43))) - 3.96; grs = max(grs, -cut) - wob * .12;
   float dirt = ed(skin, .05) * (1. - ed(grs, .04)); dirt = max(dirt, ed(r - 3.96 - wob * .25, .05)); dirt = max(dirt, ed(length(m) - 2.75 - wob * .12, .04));
   /* 워닝트랙 */
-  float edge = abs(a) < .785398 ? fen(a) : 999.; float tr = edge - r; if (abs(a) >= .785398) { float s = p.x > 0. ? u : v, o = p.x > 0. ? -v : -u; tr = s > 0. ? foS(s) - o : 16.2 - r; tr = min(tr, uF.x - s + .1) + 1.4; } float trk = 1. - smoothstep(4.55, 4.75, tr + wob * .5);
+  float edge = abs(a) < .785398 ? fen(a) : 999.; float tr = edge - r; if (abs(a) >= .785398) { float s = p.x > 0. ? u : v, o = p.x > 0. ? -v : -u; tr = s > 0. ? foS(s) - o : 16.2 - r; tr = min(tr, (p.x > 0. ? uF.z : uF.x) - s + .1) + 1.4; } float trk = 1. - smoothstep(4.55, 4.75, tr + wob * .5);
   vec3 c = mix(g, dt, dirt); vec3 tk = d1 / vec3(.2705, .1059, .0482) * mix(d0 / vec3(.2705, .1059, .0482), vec3(1.), .4) * uT1; c = mix(c, tk * (.85 + n2.r * .25), trk * (1. - dirt)); float soil = max(dirt, trk); c = mix(c, uAs * (.85 + n2.r * .3), smoothstep(-.4, -.9, tr));
   nm = mix((texture2D(tGn, p).rg * 2. - 1.) * .85, (texture2D(tDn, p * .625).rg * 2. - 1.) * .9, soil) * (1. - smoothstep(6., 40., cd));
   /* 잔디 둘레의 그늘진 턱 */
@@ -111,7 +111,7 @@ vec3 field(out vec2 nm){
 }`;
   const groundMat = (p, k, E) => {
     const A = assets(), turf = p.dome, m = new T.MeshLambertMaterial({ color: '#ffffff' }), V = (...c) => ({ value: new T.Vector3(...c) });
-    const U = { uF: { value: new T.Vector4(p.l, p.c, 0, 0) }, uG1: turf ? V(.86, .86, 1.25) : V(1.08, .88, 1.22), uD1: V(.84, .82, .84), uT1: turf ? V(.20, .085, .040) : V(.235, .108, .056), uNz: { value: noise() }, tG: A.gc, tGn: A.gn, tD: A.dc, tDn: A.dn, uPat: { value: k.pat || 0 }, uOD: { value: new T.Color(E.home || '#444') }, uAs: { value: new T.Color(E.k === 'day' ? '#7E8285' : '#3A3F45') } };
+    const U = { uF: { value: new T.Vector4(p.l, p.c, lineL(p, 1), 0) }, uFe: { value: new T.Vector2(p.el || 1.35, p.er || 1.35) }, uG1: turf ? V(.86, .86, 1.25) : V(1.08, .88, 1.22), uD1: V(.84, .82, .84), uT1: turf ? V(.20, .085, .040) : V(.235, .108, .056), uNz: { value: noise() }, tG: A.gc, tGn: A.gn, tD: A.dc, tDn: A.dn, uPat: { value: k.pat || 0 }, uOD: { value: new T.Color(E.home || '#444') }, uAs: { value: new T.Color(E.k === 'day' ? '#7E8285' : '#3A3F45') } };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uOD; uniform vec3 uAs;\n' + GLSL).replace('#include <map_fragment>', 'vec2 fNm; diffuseColor.rgb *= field(fNm);').replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(fNm.x, 0., -fNm.y, 0.)).xyz);'); };
     m.customProgramCacheKey = () => 'g4field'; m.userData.U = U; return m;
   };
@@ -189,7 +189,7 @@ void main(){ vec3 d = normalize(vP), sn = normalize(uSun); float h = clamp(d.y, 
       const c = new MB(), hc = rgb(dk(this.home.c, .12)).map(v => v * S), pad = rgb(dk(this.home.c, lum(this.home.c) > .5 ? .35 : .12)).map(v => v * S), top = rgb('#F1CF2E');
       c.grid([of.map(q => V(q, wallH(p, q.a) - .02, -.05)), of.map(q => V(q, wallH(p, q.a) + .16, -.05)), of.map(q => V(q, wallH(p, q.a) + .16, .35))], UV0, top, true);
       /* 파울 지역 담장: 더그아웃 자리는 비워 둔다 */
-      const F = this.F = [...L.slice(of.length - 1), Object.assign({}, L[0], { d: L.len })], fh = this.fh = q => q.z === 'b' ? 1.25 : q.z === 'o' ? p.w : lerp(1.15, p.w || 3, clamp((q.s - (p.l - 26)) / 24, 0, 1)), isD = q => q.z === 'f' && q.s > DG[0] && q.s < DG[1];
+      const F = this.F = [...L.slice(of.length - 1), Object.assign({}, L[0], { d: L.len })], fh = this.fh = q => q.z === 'b' ? 1.25 : q.z === 'o' ? p.w : lerp(1.15, Math.min(4, wallH(p, q.k * 45)), clamp((q.s - (lineL(p, q.k) - 26)) / 24, 0, 1)), isD = q => q.z === 'f' && q.s > DG[0] && q.s < DG[1];
       const seg = []; let cur = []; F.forEach(q => { if (isD(q)) { if (cur.length > 1) seg.push(cur); cur = []; } else cur.push(q); }); if (cur.length > 1) seg.push(cur); const at = (s, k) => { const o = FO(s); return { x: k * (RT * s + RT * o), y: RT * s - RT * o, nx: k * RT, ny: -RT, z: 'f', s, k, d: 0 }; };
       for (const g of seg) { const a = g[0], e = g[g.length - 1]; if (a.z === 'f' && a.s < 40 && a.s <= DG[0] + 1) { const q = at(DG[0], a.k); q.nx = a.nx; q.ny = a.ny; g.unshift(q); } else if (a.z === 'f' && a.s > DG[1] - 1 && a.s < 60) { const q = at(DG[1], a.k); q.nx = a.nx; q.ny = a.ny; g.unshift(q); } if (e.z === 'f' && e.s <= DG[0] + 1 && e.s < 40) { const q = at(DG[0], e.k); q.nx = e.nx; q.ny = e.ny; g.push(q); } else if (e.z === 'f' && e.s > DG[1] - 1 && e.s < 60) { const q = at(DG[1], e.k); q.nx = e.nx; q.ny = e.ny; g.push(q); } }
       for (const g of seg) { c.grid([g.map(q => V(q, 0)), g.map(q => V(q, .16)), g.map(q => V(q, fh(q) - .05)), g.map(q => V(q, fh(q), .03))], UV0, i => i < 1 ? pad.map(v => v * .45) : i < 2 ? pad : hc, true); c.grid([g.map(q => V(q, fh(q), .03)), g.map(q => V(q, fh(q) + .01, .34)), g.map(q => V(q, 0, .36))], UV0, [.40 * S, .41 * S, .43 * S], true); }
@@ -280,7 +280,7 @@ void main(){ vec3 d = normalize(vP), sn = normalize(uSun); float h = clamp(d.y, 
 
     props() {
       const { p, E } = this, b = new MB(), wt = [.80, .80, .78], bs = (x, y) => { const c = Math.cos(Math.PI / 4), P = (r, z) => [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, e]) => [x + (a * c - e * c) * r, y + (a * c + e * c) * r, z]); b.grid([P(.212, 0), P(.212, .055), P(.185, .085)], UV0, i => i ? wt : wt.map(v => v * .7), true); b.grid([P(.185, .085).slice(0, 2), [P(.185, .085)[3], P(.185, .085)[2]]], UV0, wt, true); }; for (const [x, y] of [[19.4, 19.4], [-19.4, 19.4], [0, 38.8]]) bs(x, y); b.box(0, 18.44, .245, .61, .15, .022, wt); this.add(b.geo(), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), { rs: 1 });
-      const c = new MB(), Y = rgb('#F1CF2E').map(v => v * 1.15); for (const s of [-1, 1]) { const x = s * RT * p.l, y = RT * p.l; c.box(x, y, 0, .22, .22, 17, Y, Math.PI / 4); for (let i = 0; i < 9; i++) c.box(x - s * .55, y + .55, wallH(p, s * 45) + 1 + i * 1.2, 1.35, .05, .05, Y, s * Math.PI / 4 * -1 + Math.PI); } this.add(c.geo(), new T.MeshLambertMaterial({ vertexColors: true, emissive: '#F1CF2E', emissiveIntensity: E.k === 'day' ? .05 : .22 }));
+      const c = new MB(), Y = rgb('#F1CF2E').map(v => v * 1.15); for (const s of [-1, 1]) { const l = lineL(p, s), x = s * RT * l, y = RT * l; c.box(x, y, 0, .22, .22, Math.max(17, wallH(p, s * 45) + 9), Y, Math.PI / 4); for (let i = 0; i < 9; i++) c.box(x - s * .55, y + .55, wallH(p, s * 45) + 1 + i * 1.2, 1.35, .05, .05, Y, s * Math.PI / 4 * -1 + Math.PI); } this.add(c.geo(), new T.MeshLambertMaterial({ vertexColors: true, emissive: '#F1CF2E', emissiveIntensity: E.k === 'day' ? .05 : .22 }));
     }
 
     /* 관중 */

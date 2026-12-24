@@ -42,6 +42,9 @@
 
   /* ---------- 수학 ---------- */
   FC.clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  /* 홈에서 각도 a(왼쪽 -45 ~ 오른쪽 45)로 본 담장까지의 거리와 담장 높이. 좌우가 다른 구장은 r, el, er, lw 가 있다 */
+  FC.fence = (p, a) => { const t = Math.min(1, Math.abs(a) / 45), R = a > 0; return p.c - (p.c - (R && p.r ? p.r : p.l)) * Math.pow(t, (R ? p.er : p.el) || 1.35); };
+  FC.wallH = (p, a) => a > 20 && p.rw ? p.rw : a < (p.la || -20) && p.lw ? p.lw : p.w || 3;
   FC.lerp = (a, b, t) => a + (b - a) * t;
   FC.logit = p => Math.log(p / (1 - p));
   FC.sig = x => 1 / (1 + Math.exp(-x));

@@ -24,7 +24,7 @@
       this.f = Math.min(w / 2 / .66, h * 1.62) * (this.o.zoom || 1); this.cx = w * (this.o.cx || .5); this.cy = h * (this.o.cy || .515); this.bg = null;
     }
     pr(x, y, z = 0) { const M = this.cam, dy = y - M.y, dz = z - M.z, c = Math.cos(M.a), s = Math.sin(M.a), d = Math.max(M.n || 4, dy * c - dz * s), u = dy * s + dz * c; return [this.cx + this.f * x / d, this.cy - this.f * u / d, this.f / d]; }
-    fence(a) { const p = this.park, t = Math.min(1, Math.abs(a) / 45); return p.c - (p.c - p.l) * Math.pow(t, 1.35); }
+    fence(a) { return FC.fence(this.park, a); }
     pol(a, r) { return [Math.sin(a * DEG) * r, Math.cos(a * DEG) * r]; }
 
     /* ---------- 배경(한 번만 그려 두고 재사용) ---------- */
@@ -62,7 +62,7 @@
       wed(-51, 51, 1, 1, gr[0]);
       { const p = []; for (let a = -51; a <= 51; a += 1.5) p.push(this.pol(a, this.fence(clamp(a, -45, 45)))); for (let a = 51; a >= -51; a -= 1.5) p.push(this.pol(a, this.fence(clamp(a, -45, 45)) - 5)); path(p); g.fillStyle = night ? '#9A5E36' : '#BD7A4B'; g.fill(); } /* 워닝트랙 */
       /* 담장: 홈팀 색 패드와 노란 홈런선 */
-      const wh = this.park.w || 3; for (let a = -51; a < 51; a += 3) { const A = this.pol(a, this.fence(clamp(a, -45, 45))), B = this.pol(a + 3, this.fence(clamp(a + 3, -45, 45))), h = this.park.rw && a > 22 ? this.park.rw : wh; path([[...A, 0], [...B, 0], [...B, h], [...A, h]]); g.fillStyle = ((a + 51) / 3) % 2 ? t.c : sh(t.c, -.12); g.fill(); const p = this.pr(...A, h), q = this.pr(...B, h); g.strokeStyle = '#F4D23E'; g.lineWidth = Math.max(1.4, p[2] * .28); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
+      const wh = this.park.w || 3; for (let a = -51; a < 51; a += 3) { const A = this.pol(a, this.fence(clamp(a, -45, 45))), B = this.pol(a + 3, this.fence(clamp(a + 3, -45, 45))), h = FC.wallH(this.park, a); path([[...A, 0], [...B, 0], [...B, h], [...A, h]]); g.fillStyle = ((a + 51) / 3) % 2 ? t.c : sh(t.c, -.12); g.fill(); const p = this.pr(...A, h), q = this.pr(...B, h); g.strokeStyle = '#F4D23E'; g.lineWidth = Math.max(1.4, p[2] * .28); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
       g.fillStyle = 'rgba(255,255,255,.95)'; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const a of this.o.eye ? [] : [-42, -22, 0, 22, 42]) { const f = Math.round(this.fence(a)), [x, y] = this.pol(a, f), q = this.pr(x, y, wh * .5); g.font = `${Math.max(8, q[2] * 2)}px Graduate,Georgia,serif`; g.fillText(f, q[0], q[1]); }
       /* 폴 */

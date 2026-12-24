@@ -74,6 +74,7 @@
       const sp = (pos || p.ps[0]) === 'SP', ra = Rt.ra9(p.a) - (p.a.men - 10) * .025;
       let o = curve(OVP, ra);
       o += sp ? clamp((p.a.sta - 13.5) * 1.1, -10, 5) : 4; /* 구원은 구원끼리 비교하도록 눈금을 올린다 */
+      if (o > 88) o = 88 + (o - 88) * .6; /* 메이저리그 최상위 투수들이 모두 99에 몰리지 않게 위쪽을 눌러 준다 */
       return clamp(o, 20, 99);
     }
     return clamp(curve(OVB, Rt.rar(p, pos)), 20, 99);
@@ -146,6 +147,8 @@
 
   /* ---------- 원본 → 게임 선수 객체 ---------- */
   const EXEMPT = new Set(('김도영,문현빈,김진욱,배찬승,이재현,박재현,성영탁,박준순,정준재,최준용,김영우,조병현,박영현,소형준,오원석,곽빈,최민석,조형우,김건희,문보경,노시환,김주원,김지찬,윤동희,원태인,문동주,강백호,최지훈,박성한,김형준,나균안,최지민,정우영,고우석,김성윤,안현민,김영웅,구창모,박세웅,이의리,손주영,송승기,김휘집,고승민,한동희,나승엽,김서현').split(','));
+  /* 메이저리그 선수: 온 이름, 영문 이름, 생김새. 군 복무와 연봉은 다루지 않는다 */
+  Rt.mlb = (p, r) => { const [cm, kg, head, beard, , g] = r.lk; p.mlb = 1; p.fn = r.fn || r.n; p.en = r.en; p.mil = 0; p.lkx = { cm, kg, head, beard, gls: g ? 1 : 0 }; };
   Rt.hydrate = r => {
     const R = new FC.Rng(FC.hash('hy' + r.id + r.n)), k = Array.isArray(r.a) && r.a.length === 12 ? 'P' : 'B';
     const p = { id: r.id, n: r.n, t: r.t, no: r.no, k, ps: r.ps.split('/'), by: r.by, bt: r.bt, th: r.th, a: {}, real: 1 };
@@ -174,7 +177,7 @@
     if (fl.includes('R') && r.o && !p.fr) p.rk = 1;
     if (!p.ct.s) p.ct.s = Rt.preSalary(p, 2027);
     /* 입지: 최근 출장량이 많을수록 AI 감독이 우선 기용 */
-    const nk = r.nk || 0;
+    const nk = r.nk || 0; if (r.lk) Rt.mlb(p, r);
     p.tr = FC.r1(p.fr && !nk ? 5 : k === 'P' ? clamp((nk - 200) / 110, -2, 4) : clamp((nk - 130) / 70, -4, 5));
     return p;
   };

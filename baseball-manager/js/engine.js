@@ -192,7 +192,7 @@
       if (r.next() < pe) return { k: 'E', bt, ang, f, dist };
       return { k: 'O', bt, ang, f, dist };
     }
-    fence(ang) { const p = this.park, t = Math.min(1, Math.abs(ang) / 45); return p.c - (p.c - p.l) * Math.pow(t, 1.35); }
+    fence(ang) { return FC.fence(this.park, ang); }
 
     bunt(b, safety) {
       const r = this.r, a = this.ef(this.bat, b.id), np = r.w(NPS), n = this.bs.filter(Boolean).length;

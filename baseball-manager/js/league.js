@@ -20,12 +20,19 @@
     const S = { v: 1, id: 'g' + seed.toString(36), mode: o.mode || 'mgr', me: o.me || null, nm: o.name || '감독', hero: null, y: 2027, day: D.of(2027, 1, 25), ph: 'camp', pl: {}, T: {}, sch: [], st: {}, mail: [], news: [], tx: [], hist: [FC.clone(LAST)], box: {}, nid: 0, mid: 0, fm: [], op: 0, cfg: { spd: 1, auto: 1 } };
     root.FC_PLAYERS.map(Rt.hydrate).forEach(p => { S.pl[p.id] = p; });
     for (const id of TID) S.T[id] = L.newClub(S, id);
+    if (o.mlb) S.mid = o.mlb.slice(); /* 친선 경기에 나오는 메이저리그 구단. 정규 시즌에는 쓰지 않는다 */
     if (FC.Mk) for (const p of Object.values(S.pl)) if (p.no == null && S.T[p.t] && !(p.dy > S.y)) p.no = FC.Mk.number(S, p.t, p);
     L.newSeason(S, true);
     for (const id of TID) L.aiRoster(S, id, true);
-    L.drift(S);
+    L.drift(S); if (S.mid) L.addMlb(S, S.mid);
     return S;
   };
+  /* 메이저리그 구단을 미리보기·친선 리그에 더한다 */
+  L.addMlb = (S, ids) => {
+    const on = new Set(ids); for (const r of root.FC_MLB || []) if (on.has(r.t)) { const p = S.pl[r.id] = Rt.hydrate(r); fresh(p); }
+    for (const id of ids) { S.T[id] = L.newClub(S, id); S.st[id] = zst(); L.aiRoster(S, id, true); }
+  };
+  L.isM = id => !!(FC.TEAMS[id] && FC.TEAMS[id].lg === 'M');
   L.newClub = (S, id) => {
     const t = FC.TEAMS[id], R = FC.R;
     return {
@@ -86,11 +93,12 @@
   };
 
   /* ---------- 새 시즌 ---------- */
+  const fresh = p => { p.s = p.k === 'P' ? FC.zp() : FC.zb(); p.f = null; p.po = null; p.gl = []; p.frm = 0; p.mo = 0; p.fat = 0; p.cond = clamp(FC.R.g(0, .8), -2, 2); p.o0 = p.ov; p.down = 0; p.tm = null; };
   const zst = () => ({ w: 0, l: 0, t: 0, rs: 0, ra: 0, hw: 0, hl: 0, aw: 0, al: 0, sk: 0, f: [], v: {} });
   L.newSeason = (S, first) => {
     S.dt = L.dates(S.y); S.sch = L.makeSchedule(S); S.mk = []; S.box = {}; S.po = null; S.off = null; S.ph = 'camp'; S.day = S.dt.camp; S.asg = 0; S.mon = {};
     S.st = {}; for (const id of TID) S.st[id] = zst();
-    for (const p of Object.values(S.pl)) { p.s = p.k === 'P' ? FC.zp() : FC.zb(); p.f = null; p.po = null; p.gl = []; p.frm = 0; p.mo = 0; p.fat = 0; p.cond = clamp(FC.R.g(0, .8), -2, 2); p.o0 = p.ov; p.down = 0; p.tm = null; }
+    for (const p of Object.values(S.pl)) fresh(p);
     for (const id of TID) { const T = S.T[id]; T.frr = 2; T.ri = 0; T.nsp = null; T.fin = { in: {}, out: {} }; T.wk = []; T.goal = first ? FC.TEAMS[id].exp : L.expRank(S, id); T.bud = L.budget(S, id); }
     S.fm = []; for (let i = 0; i < 16; i++) S.fm.push(FC.Nm.foreign(S, i % 4 === 3 ? 2 : 1));
   };

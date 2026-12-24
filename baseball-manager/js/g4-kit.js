@@ -51,19 +51,23 @@
   G.shape = function (k) { if (sh[k]) return sh[k]; const D = G.WD[k]; return sh[k] = { b: D.b, d: P2(D.d), n: D.n && P2(D.n), star: D.star && P2(D.star), line: D.line && P2(D.line), top: D.top && P2(D.top) }; };
   /* 글자꼴로 단어를 짠다. arc: 아치 반지름(글자 높이의 배수) */
   G.typeset = function (t, a, o) {
-    o = o || {}; const key = [t, a, o.arc, o.tr, o.sk, o.sx].join('|'); if (sh[key]) return sh[key]; const F = G.AL[a], d = new Path2D(), tr = o.tr == null ? (a === 'b' ? 40 : 0) : o.tr, sx = o.sx || 1; let x = 0; const L = []; for (const c of t) { if (c === ' ') { x += 330; continue; } const g = F[c]; if (!g) continue; L.push([g, x * sx]); x += g[0] + tr; }
-    const W = (x - tr) * sx, R = o.arc ? o.arc * 1000 : 0, s = o.sk ? Math.tan(o.sk * Math.PI / 180) : 0; let hi = 1e9, lo = -1e9; for (const [g, x0] of L) { let m; if (R) { const cx = x0 + g[0] * sx / 2 - W / 2, q = cx / R, C = Math.cos(q), S = Math.sin(q), px = Math.sin(q) * R + W / 2, py = R - Math.cos(q) * R, h = g[0] * sx / 2; m = [C * sx, S * sx, -S, C, px - C * h, py - S * h]; hi = Math.min(hi, py - 1000 * C - Math.abs(S) * h); lo = Math.max(lo, py + Math.abs(S) * h); } else { m = [sx, 0, s, 1, x0, 0]; hi = -1000; lo = a === 's' ? 120 : 0; } d.addPath(P2(g[1]), { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }); }
-    return sh[key] = { b: [0, hi, W, lo], d };
+    o = o || {}; const key = [t, a, o.arc, o.tr, o.sk, o.sx].join('|'); if (sh[key]) return sh[key]; const F = G.AL[a], d = new Path2D(), tr = o.tr == null ? (a === 'b' ? 40 : 0) : o.tr, sx = o.sx || 1; let x = 0; const L = [], M = []; for (const c of t) { if (c === ' ') { x += 330; continue; } const g = F[c]; if (!g) continue; L.push([g, x * sx]); x += g[0] + tr; }
+    const W = (x - tr) * sx, R = o.arc ? o.arc * 1000 : 0, s = o.sk ? Math.tan(o.sk * Math.PI / 180) : 0; let hi = 1e9, lo = -1e9; for (const [g, x0] of L) { let m; if (R) { const cx = x0 + g[0] * sx / 2 - W / 2, q = cx / R, C = Math.cos(q), S = Math.sin(q), px = Math.sin(q) * R + W / 2, py = R - Math.cos(q) * R, h = g[0] * sx / 2; m = [C * sx, S * sx, -S, C, px - C * h, py - S * h]; hi = Math.min(hi, py - 1000 * C - Math.abs(S) * h); lo = Math.max(lo, py + Math.abs(S) * h); } else { m = [sx, 0, s, 1, x0, 0]; hi = -1000; lo = a === 's' ? 120 : 0; } M.push(m); d.addPath(P2(g[1]), { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }); }
+    return sh[key] = { b: [0, hi, W, lo], d, l: L.map((q, i) => [q[0][1], M[i]]) };
   };
+  /* 겹쳐 놓은 머리글자(메이저리그 모자). [글자꼴, 글자, x, y, 가로 배율, 세로 배율, 기울기] 를 차례로 쌓고, 뒤에 온 글자 둘레는 바탕색으로 비운다 */
+  G.MONO = {};
+  G.mono = function (k) { if (sh['m:' + k]) return sh['m:' + k]; const d = new Path2D(), parts = [], l = []; let b = [1e9, 1e9, -1e9, -1e9]; for (const [a, c, x, y, sx, sy, r] of G.MONO[k]) { const g = G.AL[a][c], q = (r || 0) * Math.PI / 180, C = Math.cos(q), S = Math.sin(q), m = [C * sx, S * sx, -S * (sy || sx), C * (sy || sx), x, y], p = new Path2D(); p.addPath(P2(g[1]), { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }); d.addPath(p); parts.push(p); l.push([g[1], m]); for (const [u, v] of [[0, 0], [g[0], 0], [0, -1000], [g[0], -1000]]) { const X = m[0] * u + m[2] * v + x, Y = m[1] * u + m[3] * v + y; b = [Math.min(b[0], X), Math.min(b[1], Y), Math.max(b[2], X), Math.max(b[3], Y)]; } } return sh['m:' + k] = { b, d, parts, l }; };
   /* 도형 하나를 (cx,cy) 가운데 폭 w(px)로 그린다. m 은 1미터의 화면 길이 */
   function mark(g, S, cx, cy, w, m, o, fx) {
     const b = S.b, s = w / (b[2] - b[0]); g.save(); g.translate(cx, cy); if (o.r) g.rotate(-o.r * Math.PI / 180); g.scale(s * (fx || 1), s); g.translate(-(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2); g.lineJoin = 'round';
-    const all = [S.d]; if (o.line && S.line) all.push(S.line); if (o.star && S.star) all.push(S.star); if (o.sw) { const q = new Path2D('M430 60 C1000 -40 2100 -20 3050 -90 C2200 60 1200 60 640 190z'); S.sw = q; all.push(q); }
+    const all = [S.d]; if (o.line && S.line) all.push(S.line); if (o.star && S.star) all.push(S.star); if (o.sw) { const q = new Path2D('M430 60 C1000 -40 2100 -20 3050 -90 C2200 60 1200 60 640 190z'); S.sw = q; all.push(q); } if (o.tail && !S.tail) { const x0 = b[0] + (b[2] - b[0]) * .10, x1 = b[2] - 30, w = x1 - x0, y = b[3] + 20; S.tail = new Path2D(`M${x1} ${y - 250}C${x1 + 60} ${y - 60} ${x1 - w * .2} ${y + 10} ${x0 + w * .3} ${y + 90}C${x0 + w * .12} ${y + 125} ${x0 + 60} ${y + 165} ${x0} ${y + 215}C${x0 + w * .1} ${y + 60} ${x0 + w * .35} ${y + 5} ${x0 + w * .6} ${y - 40}C${x1 - w * .12} ${y - 75} ${x1 - 90} ${y - 130} ${x1} ${y - 250}z`); } if (o.tail) all.push(S.tail);
+    if (o.bar) { const w = b[2] - b[0], y = b[3] + 40; const q = S.bar || (S.bar = new Path2D(`M${b[0] - w * .03} ${y + 4}L${b[0] + w * .30} ${y - 6}C${b[0] + w * .6} ${y - 22} ${b[0] + w * .8} ${y - 62} ${b[2]} ${y - 62}C${b[2] + 70} ${y - 62} ${b[2] + 70} ${y + 78} ${b[2]} ${y + 78}C${b[0] + w * .8} ${y + 78} ${b[0] + w * .6} ${y + 50} ${b[0] + w * .30} ${y + 38}L${b[0] - w * .03} ${y + 34}z`)); g.fillStyle = o.bar; g.strokeStyle = (o.o[0] || ['#000'])[0]; g.lineWidth = .003 * m / s; g.stroke(q); g.fill(q); }
     if (o.sh) { g.save(); g.translate(o.sh[0] * m / s, o.sh[1] * m / s); g.fillStyle = g.strokeStyle = o.sh[2]; g.lineWidth = 2 * (o.o[0] || [0, 0])[1] * m / s; g.stroke(S.d); g.fill(S.d); g.restore(); }
     for (const [c, lw] of o.o || []) { g.strokeStyle = c; g.lineWidth = 2 * lw * m / s; all.forEach(p => g.stroke(p)); }
-    if (o.line && S.line) { g.fillStyle = o.line; g.fill(S.line); } if (o.sw) { g.fillStyle = o.sw; g.fill(S.sw); } g.fillStyle = o.f; g.fill(S.d); if (S.top) { if (o.o2) { g.strokeStyle = o.o2[0]; g.lineWidth = 2 * o.o2[1] * m / s; g.stroke(S.top); } g.fillStyle = o.f; g.fill(S.top); } if (o.n && S.n) { g.fillStyle = o.n; g.fill(S.n); } if (o.star && S.star) { g.fillStyle = o.star; g.fill(S.star); } g.restore();
+    if (o.line && S.line) { g.fillStyle = o.line; g.fill(S.line); } if (o.sw) { g.fillStyle = o.sw; g.fill(S.sw); } if (o.tail) { g.fillStyle = o.tail; g.fill(S.tail); } g.fillStyle = o.f; if (S.parts) S.parts.forEach((q, i) => { if (i) { g.strokeStyle = o.g || '#000000'; g.lineWidth = 2 * (o.gw || .0013) * m / s; g.stroke(q); } g.fillStyle = o.fs && o.fs[i] || o.f; g.fill(q); }); else g.fill(S.d); if (S.top) { if (o.o2) { g.strokeStyle = o.o2[0]; g.lineWidth = 2 * o.o2[1] * m / s; g.stroke(S.top); } g.fillStyle = o.f; g.fill(S.top); } if (o.n && S.n) { g.fillStyle = o.n; g.fill(S.n); } if (o.star && S.star) { g.fillStyle = o.star; g.fill(S.star); } g.restore();
   }
-  G.mark = mark; const shp = w => w.t ? G.typeset(w.t, w.a || 'b', { arc: w.arc, sk: w.sk, sx: w.sx, tr: w.tr }) : G.shape(w.k); G.markOf = shp;
+  G.mark = mark; const shp = w => w.m ? G.mono(w.m) : w.t ? G.typeset(w.t, w.a || 'b', { arc: w.arc, sk: w.sk, sx: w.sx, tr: w.tr }) : G.shape(w.k); G.markOf = shp;
   /* --- 아틀라스 --- */
   G.paintKit = function (cv, S, u, shoe, neck, ump) {
     cv.width = cv.height = S; const g = cv.getContext('2d'), k = S / PX, X = x => x * k, Y = y => S - y * k, R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(X(x), Y(y + h), w * k, h * k); }, L = (c, w, pts) => { g.strokeStyle = c; g.lineWidth = w * k; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.stroke(); };
@@ -94,7 +98,7 @@
     if (!ump) { L(mix(u.b, dk ? '#000000' : '#6e6e74', dk ? .45 : .42), .0011, [[CF + .0165, 1.03], [CF + .0165, 1.6]]); for (let i = 0; i < 6; i++) { const y = 1.072 + i * .080; g.fillStyle = mix(u.b, dk ? '#000000' : '#5a5a60', .45); g.beginPath(); g.arc(X(CF), Y(y) + .0011 * k, .0062 * k, 0, 7); g.fill(); g.fillStyle = mix(u.b, dk ? '#9a9aa2' : '#b9b9bd', .55); g.beginPath(); g.arc(X(CF), Y(y), .0056 * k, 0, 7); g.fill(); } } else L('#1D2025', .006, [[CF - .012, 1.32], [CF - .012, 1.6]]);
     // 가슴 글자
     if (u.wm) { const w = u.wm; mark(g, shp(w), X(CF + (w.x || 0)), Y(w.y || 1.325), w.w * k, k, w); }
-    if (u.sm) { const [t, dx, h, c] = u.sm; g.fillStyle = c; g.font = '700 ' + h * 1.36 * k + 'px ' + SF; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, X(CF + dx), Y(1.330 + .062 + h * .35)); }
+    if (u.sm) { const [t, dx, h, c] = u.sm; g.fillStyle = c; g.font = '700 ' + h * 1.36 * k + 'px ' + SF; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, X(CF + dx), Y(u.smy || 1.330 + .062 + h * .35)); }
     if (u.em) { const x = X(CF + .078), y = Y(1.345), r = .036 * k; g.fillStyle = '#C8193A'; g.beginPath(); g.arc(x, y, r * 1.10, 0, 7); g.fill(); g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = '#1D2A55'; g.beginPath(); g.arc(x, y, r * .86, 0, 7); g.fill(); g.fillStyle = '#F6F6F4'; g.beginPath(); g.arc(x, y, r * .60, 0, 7); g.fill(); g.strokeStyle = '#C8193A'; g.lineWidth = r * .055; for (const s of [-1, 1]) { g.beginPath(); g.arc(x + s * r * .86, y, r * .56, s > 0 ? 2.35 : -.79, s > 0 ? 3.93 : .79); g.stroke(); } mark(g, G.shape('BEARS'), x, y + r * .04, .094 * k, k, { r: 7, f: '#C8193A', o: [['#1D2A55', .0040], ['#FFFFFF', .0022]] }); }
     // 바지 옆줄
     if (u.ps) for (const x of [.28, .84]) R(u.ps[0], x - u.ps[1] / 2, 0, u.ps[1], 1.034);
@@ -105,7 +109,7 @@
     { const c = u.co || [u.b, u.b, u.b]; R(mix(u.b, '#000000', .10), 1.27, .9345, .33, .0036); R(c[0], 1.27, .9378, .33, .0056); R(c[1], 1.27, .9434, .33, .0050); R(c[2], 1.27, .9484, .33, .0070); }
     // 모자와 헬멧
     R(u.c, 1.13, .776, .47, .1585); R(u.v, 1.132, .684, .222, .093); if (u.ve) R(u.ve, 1.132, .7645, .222, .0125); R(mix(u.v, '#3a3d42', .35), 1.362, .684, .222, .093); R(u.c, 1.352, .925, .03, .0095); R(ump ? '#17191D' : u.c, 1.13, .497, .47, .180);
-    if (u.cap && !ump) for (const [y, fx, z] of [[.8385, .70, 1], [.5905, .66, 1.12]]) mark(g, G.shape(u.cap.k), X(1.3625), Y(y), u.cap.w * z * k, k, u.cap, fx);
+    if (u.cap && !ump) for (const [y, fx, z] of [[.8385, .70, 1], [.5905, .66, 1.12]]) mark(g, shp(u.cap), X(1.3625), Y(y), u.cap.w * z * k, k, u.cap, fx);
     // 신발: 회색 원본에 색을 곱한다
     if (shoe) { const x = X(1.13), y = Y(.439), w = .235 * k, h = .334 * k; g.save(); g.filter = 'none'; g.drawImage(shoe, x, y, w, h); g.globalCompositeOperation = 'multiply'; const s = u.s, t = mix(s, '#ffffff', G.lum(s) < .2 ? .10 : .04); g.fillStyle = t; g.fillRect(x, y, w, h); g.globalCompositeOperation = 'source-over'; g.fillStyle = mix(s, '#000000', .55); g.fillRect(x + w * .46, y + h * .795, w * .13, h * .03); g.restore(); }
   };
@@ -114,15 +118,15 @@
   G.paintNum = function (cv, S, u, no, name) {
     cv.width = S; cv.height = Math.round(S * 1.25); const g = cv.getContext('2d'), m = S / .35, n = u.no || { a: 'b', f: u.w, o: [], n: u.w }; g.clearRect(0, 0, cv.width, cv.height);
     const Yb = v => (NM.back[1] + NM.back[3] - v) * m;
-    if (name) G.paintName(g, String(name), S / 2, Yb(1.4385), m, n.n);
+    if (name && !u.nb) G.paintName(g, String(name), S / 2, Yb(1.4385), m, n.n);
     if (no != null && no !== '') {
       const t = String(no), T = G.typeset(t, n.a, { sk: n.sk ? -n.sk : 0, sx: .94, tr: n.a === 'c' ? 20 : 34 }), h = .170, w = (T.b[2] - T.b[0]) / 1000 * h, mx = .250; mark(g, T, S / 2, Yb(1.2700), Math.min(w, mx) * m, m, { f: n.f, o: n.o });
-      if (u.fn) { const h2 = .068, w2 = (T.b[2] - T.b[0]) / 1000 * h2 * .98, W = NM.front[2] * m, H = NM.front[3] * m; mark(g, T, W / 2, S + H / 2, Math.min(w2, .115) * m, m, { f: n.f, o: (n.o || []).map(([c, w]) => [c, w * .72]) }); }
+      if (u.fn) { const h2 = .068, w2 = (T.b[2] - T.b[0]) / 1000 * h2 * .98, W = NM.front[2] * m, H = NM.front[3] * m; mark(g, T, W / 2, S + H / 2, Math.min(w2, .115) * m, m, { f: u.fc || n.f, o: (u.fo || n.o || []).map(([c, w]) => [c, w * .72]) }); }
     }
   };
   /* 등 이름: 한글은 한 글자씩 부채꼴로 벌려 쓰고, 영문은 대문자 아치 */
   G.paintName = function (g, s, cx, cy, m, col) {
-    if (/^[A-Z .'\-]+$/.test(s)) { const T = G.typeset(s.replace(/[.'\-]/g, ' '), 'b', { arc: 9.5, tr: 90 }), h = .047, w = Math.min((T.b[2] - T.b[0]) / 1000 * h, .285); mark(g, T, cx, cy + .010 * m, w * m, m, { f: col, o: [] }); return; }
+    if (/^[A-Z .'\-]+$/.test(s)) { const T = G.typeset(s.replace(/'/g, ' '), 'b', { arc: 9.5, tr: 90 }), h = .047, w = Math.min((T.b[2] - T.b[0]) / 1000 * h, .285); mark(g, T, cx, cy + .010 * m, w * m, m, { f: col, o: [] }); return; }
     const a = s.length > 7 ? s.slice(0, 7).split('') : s.split(''), n = a.length, gap = [0, 0, .112, .0835, .0640, .0530, .0455, .0400][n], fs = [0, .066, .068, .068, .061, .055, .049, .044][n], Rr = .43; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = fs * m + 'px ' + KF;
     a.forEach((c, i) => { const q = (i - (n - 1) / 2) * gap / Rr; g.save(); g.translate(cx + Math.sin(q) * Rr * m, cy + (1 - Math.cos(q)) * Rr * m); g.rotate(q); g.scale(1.10, 1); g.fillText(c, 0, 0); g.restore(); });
   };
