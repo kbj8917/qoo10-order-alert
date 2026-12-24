@@ -94,7 +94,7 @@
   const titleCard = G => { if (G.ch) return U.chCard(G); const g = G.g, m = G.m, side = (s, a) => { const t = T_(s.id), p = s.pl[s.sp || s.P]; return `<div class="tc-s ${a ? 'a' : 'h'}" style="--c:${t.c};--i:${t.ink}"><h2 style="--n:${t.n.length}">${nm(s)}</h2>${Face.html(p, 'f', { w: 420, h: 630, t: s.id, away: a })}<div class="tc-p"><b>선발 ${esc(U.fn(p))}</b><span>${nbs(season(G.S, p))}</span></div></div>`; }; return `${side(g.a, 1)}${side(g.h, 0)}<div class="tc-m" role="status"><b>${KIND(m)}</b><span>${FC.PARKS[T_(m.h).park].n}${g.len && g.len < 9 ? ` · ${g.len}이닝` : ''}</span><div class="ldp"><i id="ldb"></i></div></div>`; };
 
   /* ================= 옆 판 ================= */
-  const paint = (U.paint = G => { if (!live(G) || !$('#msb')) return; bug(G); pz(G); mini(G); ctl(G); logs(G); });
+  const paint = (U.paint = G => { if (!live(G) || !$('#msb')) return; $('#mx').classList.remove('old'); bug(G); pz(G); mini(G); ctl(G); logs(G); });
   /* 공 하나마다 바뀌는 부분만 */
   const paintC = (U.paintC = G => { bug(G); pz(G); mini(G); now(G); });
   /* 지금 타석의 공 하나하나 */
@@ -226,7 +226,7 @@
     const fresh = g.newHalf, pre = g.pre({ ord }); let np = null; G.ord = {}; G.ev = null;
     for (const e of pre) {
       push(G, { t: Tx.misc(g, e) }); if (G.skip) continue; if (!live(G)) return;
-      if (e.t === 'sb' || e.t === 'cs') { if (G.vw === 0 && g.lev() < .8) { say(G, [0, Tx.misc(g, e)]); await T(G, .6); } else { G.q = null; await f.walk([{ id: e.id, from: e.to - 1, to: e.to, out: e.t === 'cs' }], G.sp, id => who(G, id), true); if (!live(G)) return; flash(G, e.t === 'sb' ? '도루 성공' : '도루 실패', e.t === 'sb' ? g.bat.id : g.fld.id, { s: 1.1 }); say(G, [1, Cast.pick(e.t === 'sb' ? 'aSB' : 'aCS')]); await T(G, .5); } }
+      if (e.t === 'sb' || e.t === 'cs') { if (G.vw === 0 && g.lev() < .8) { say(G, [0, Tx.misc(g, e)]); await T(G, .6); } else { G.q = null; await f.walk([{ id: e.id, from: e.to - 1, to: e.to, out: e.t === 'cs' }].concat(e.w ? [{ id: e.w, from: e.to - 2, to: e.to - 1 }] : []), G.sp, id => who(G, id), true); if (!live(G)) return; flash(G, e.t === 'sb' ? (e.w ? '더블 스틸' : '도루 성공') : '도루 실패', e.t === 'sb' ? g.bat.id : g.fld.id, { s: 1.1 }); say(G, [1, Cast.pick(e.t === 'sb' ? 'aSB' : 'aCS')]); await T(G, .5); } }
       else if (e.t === 'wp') { flash(G, '폭투', '#141815', { s: 1 }); say(G, [0, Cast.pick('wp'), 1]); await T(G, 1); }
       snap(G); scene(G); paint(G); if (e.t === 'cp' || e.t === 'ph' || e.t === 'pr' || e.t === 'df') { if (e.t === 'cp' || e.t === 'ph') np = e.t; await subIn(G, e, 1.7); }
     }
@@ -273,7 +273,7 @@
       if (k === 'HR') { flash(G, Tx.HRN[Math.max(1, ev.runs.length)], T1, { big: 1, s: 1.9, sub: hr ? `시즌 ${hr}호` : '' }); if (is3(G)) { await T(G, 1.1); if (live(G) && !G.skip && sp <= 2 && U.opt.rep !== 0) { full(G, `<div class="rp"><b>다시 보기</b><dl><div><dt>타구 속도</dt><dd>${G.E.v}<small>km/h</small></dd></div><div><dt>발사각</dt><dd>${G.E.a}<small>도</small></dd></div><div><dt>비거리</dt><dd>${ev.z.dist}<small>m</small></dd></div>${q ? `<div><dt>공략한 공</dt><dd class="t">${(FC.PITCH[q.c] || {}).n} ${q.v}<small>km/h</small></dd></div>` : ''}</dl></div>`, 'rpl'); f.st.sp = 1; if (G.af) { say(G, G.af, 3); G.af = null; } await f.replay(ev, q, 2.7); full(G); } } else await T(G, 1.2); }
       else if (k === 'DP' || k === 'LDP') { flash(G, '병살', T2, { s: 1.2 }); await T(G, .5); } else if (k === 'E') { flash(G, '실책', '#141815', { s: 1.1 }); await T(G, .4); } else if (ev.oh) { flash(G, '홈에서 아웃', T2, { s: 1.1 }); await T(G, .5); }
     }
-    clean(G); if (!live(G) || G.skip) return; const [a0, h0] = ev.sc0, [a1, h1] = ev.sc1, d0 = ev.top ? a0 - h0 : h0 - a0, d1 = ev.top ? a1 - h1 : h1 - a1;
+    /* 플레이가 끝나도 다음 타자가 정해질 때까지 지난 타자의 카드는 다시 띄우지 않는다 */ { const x = $('#mx'); if (x && x.classList.contains('ply')) x.classList.add('old'); } clean(G); if (!live(G) || G.skip) return; const [a0, h0] = ev.sc0, [a1, h1] = ev.sc1, d0 = ev.top ? a0 - h0 : h0 - a0, d1 = ev.top ? a1 - h1 : h1 - a1;
     if (ev.walkoff) { const mb = pals && f.B && f.mob; if (mb) { cel(G); G.v.r = ev.sc1.slice(); G.v.bs = [null, null, null]; bug(G); } say(G, [0, Cast.pick('walk'), 2], 4); flash(G, k === 'HR' ? '끝내기 홈런' : '끝내기', T1, { big: 1, low: mb, s: mb ? 2.8 : 2.2, sub: `${nm(g.a)} ${a1} : ${h1} ${nm(g.h)}` }); Snd.cheer(1.8); if (mb) await f.mob(ev, pals); else await T(G, 1.6); } else if (d0 < 0 && d1 > 0) { flash(G, '역전', T1, { big: 1, s: 1.7, sub: `${nm(g.a)} ${a1} : ${h1} ${nm(g.h)}` }); await T(G, 1.2); } else if (d0 < 0 && d1 === 0) { flash(G, '동점', T1, { s: 1.5, sub: `${a1} : ${h1}` }); await T(G, .9); }
   });
   async function half(G, h) {

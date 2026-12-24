@@ -26,7 +26,7 @@
     const r = scr(), q = P.q, hq = E(c[O.pel], c[O.pel + 1], c[O.pel + 2]), s0 = c[O.spn], s1 = c[O.spn + 1], s2 = c[O.spn + 2], ch = mul(mul(hq, E(s0 * .45, s1 * .42, s2 * .45)), E(s0 * .55, s1 * .58, s2 * .55));
     P.pel[0] = c[O.hip]; P.pel[1] = .895 + (c[O.hip + 1] - .965) * .955; P.pel[2] = c[O.hip + 2]; put(q, B.PEL, hq); Q.sl(q, 4, hq, 0, ch, 0, .30); Q.sl(q, 8, hq, 0, ch, 0, .68); put(q, B.SP2, ch);
     const h0 = c[O.hed], h1 = c[O.hed + 1], h2 = c[O.hed + 2], nk = mul(ch, E(h0 * .4, h1 * .42, h2 * .4)); put(q, B.NK, nk); put(q, B.HD, mul(nk, E(h0 * .6, h1 * .58, h2 * .6)));
-    for (const [sd, k] of SD) { const L = sd === 'L', f = L ? O.fl : O.fr, yw = c[f + 3], ya = yw * .62 + c[O.pel + 1] * .38 + k * c[O.kn + (L ? 0 : 1)], t = L ? B.LTH : B.RTH, out = E(0, -k * PH, 0), y = E(0, ya, 0); put(q, t, mul(mul(y, E(-.6, 0, 0)), out)); put(q, t + 1, mul(mul(y, E(.5, 0, 0)), out)); const pt = c[f + 4], ft = mul(E(pt, yw, 0), out); put(q, t + 2, ft); put(q, t + 3, pt > .05 ? mul(E(pt * .12, yw, 0), out) : ft); const hang = mul(ch, Q.ax(0, 0, 1, -k * .80)), cl = L ? B.LCL : B.RCL; put(q, cl, ch); for (let i = 1; i < 4; i++) put(q, cl + i, hang); }
+    for (const [sd, k] of SD) { const L = sd === 'L', f = L ? O.fl : O.fr, yw = c[f + 3], ya = yw * .62 + c[O.pel + 1] * .38 + k * c[O.kn + (L ? 0 : 1)], t = L ? B.LTH : B.RTH, out = E(0, -k * PH, 0), y = E(0, ya, 0); put(q, t, mul(mul(y, E(-.6 - .85 * ss(.9, 1.7, Math.abs(c[O.kn + (L ? 0 : 1)])), 0, 0)), out)); put(q, t + 1, mul(mul(y, E(.5, 0, 0)), out)); const pt = c[f + 4], ft = mul(E(pt, yw, 0), out); put(q, t + 2, ft); put(q, t + 3, pt > .05 ? mul(E(pt * .12, yw, 0), out) : ft); const hang = mul(ch, Q.ax(0, 0, 1, -k * .80)), cl = L ? B.LCL : B.RCL; put(q, cl, ch); for (let i = 1; i < 4; i++) put(q, cl + i, hang); }
     r.fk(P, 1);
     for (const [sd, k] of SD) { const L = sd === 'L', f = L ? O.fl : O.fr, pt = c[f + 4], lo = pt >= 0 ? .1 * Math.cos(pt) + .134 * Math.sin(pt) + .003 : .1 * Math.cos(pt) + .06 * Math.sin(-pt) + .003; void k; r.leg(sd, c[f], Math.max((c[f + 1] - .092) * .955 + .102, lo), c[f + 2], 1, get(q, (L ? B.LTH : B.RTH) + 2)); r.child((L ? B.LTH : B.RTH) + 3); }
     const bw0 = c[O.bw], bw1 = c[O.bw + 1], bat = o.bat && Math.max(bw0, bw1) > .02; let bp = null, bq = null;
@@ -66,6 +66,19 @@
     /* 선수 기준점이 옮겨지면 남은 차이도 같은 좌표에 둔다(위치 차이는 그대로) */
   }
 
+  /* ---------- 머리 바로잡기 ---------- 기록에 따라 머리 표식이 뒤집혔거나 심하게 젖혀진 투구·송구가 있다.
+     던지는 동안 눈은 던질 곳(+z)을 보고, 고개는 몸통에서 돌아갈 수 있는 만큼만 돌아간다. 기록이 이 자세와 비슷하면 그대로 두고 많이 어긋난 만큼만 고친다 */
+  const fixHead = c => {
+    const q = c.Q, K = 32767, w4 = (i, b, v) => { for (let k = 0; k < 4; k++) q[i * 88 + b * 4 + k] = Math.round(clamp(v[k], -1, 1) * K); }, r4 = (i, b) => { const o = [0, 1, 2, 3].map(k => q[i * 88 + b * 4 + k] / K), l = hyp(...o) || 1; return o.map(v => v / l); };
+    for (let i = 0; i < c.n; i++) {
+      const ch = r4(i, B.SP2), hd = r4(i, B.HD), nk = r4(i, B.NK), cu = rot(ch, [0, 1, 0]), f = nrm([0, -.05, 1]); let u = [cu[0] * .5, .5 + cu[1] * .5, cu[2] * .5]; u = nrm(add(u, f, -dot(u, f)));
+      const x = [u[1] * f[2] - u[2] * f[1], u[2] * f[0] - u[0] * f[2], u[0] * f[1] - u[1] * f[0]], cc = cj(ch), F = rot(cc, f), X = rot(cc, x), yw = clamp(Math.atan2(F[0], F[2]), -1.38, 1.38), pt = clamp(-Math.atan2(F[1], hyp(F[0], F[2])), -.80, .62);
+      const L = rot(cj(E(-Math.asin(clamp(F[1], -1, 1)), Math.atan2(F[0], F[2]), 0)), X), ro = clamp(Math.atan2(L[1], L[0]), -.45, .45), to = mul(ch, E(pt, yw, ro)), a = 2 * Math.acos(clamp(Math.abs(hd[0] * to[0] + hd[1] * to[1] + hd[2] * to[2] + hd[3] * to[3]), 0, 1)), w = ss(.38, .85, a); if (w <= 0) continue;
+      const h2 = [0, 0, 0, 1], n0 = [0, 0, 0, 1], n2 = [0, 0, 0, 1]; Q.sl(h2, 0, hd, 0, to, 0, w); Q.sl(n0, 0, ch, 0, to, 0, .45); Q.sl(n2, 0, nk, 0, n0, 0, w); w4(i, B.HD, h2); w4(i, B.NK, n2);
+    }
+  };
+  G.fixClips = () => { for (const k in G.clips) if (/^(p\d|thr)/.test(k) && !G.clips[k].hf) { G.clips[k].hf = 1; fixHead(G.clips[k]); } };
+
   /* ---------- 클립 고르기 ---------- */
   const HR = ['h282_5', 'h291_3', 'h86_5', 'h363_3', 'h68_4', 'h89_2', 'h254_6', 'h297_6', 'h121_2', 'h190_3', 'h300_5'], HLc = ['h383_7', 'h125_4', 'h490_7', 'h56_2', 'h398_4'];
   const PR = [['p1562_1'], ['p2935_2', 'p2889_2', 'p2861_4', 'p2818_1', 'p2891_4', 'p3222_5'], ['p2882_1', 'p2860_5', 'p2996_2', 'p1826_4', 'p3248_4', 'p1688_1', 'p3228_3', 'p2843_1', 'p1601_1']], PL = [['p1665_2'], ['p1620_1', 'p3132_1'], ['p3132_1', 'p2811_2', 'p1620_1']];
@@ -100,13 +113,13 @@
     /* 멈춘 자세(숨쉬기 포함). p: 채널 묶음, 함수, 클립 이름 */
     pose(p, fade = .25, o = {}) {
       const m = this.mir && !o.raw, md = this.mode; let q; if (p.stance && this.hc) q = { k: 'stance', wag: o.wag == null ? 1 : o.wag }; else if (typeof p === 'string') q = { k: 'loop', c: G.clips[p], t: this.t * 3 % (G.clips[p].loop || 1), m: false }; else if (p === S.stand && this.s.role !== 'bat' && !o.raw) { const n = ['idle', 'br', 'look'][this.hs % 3]; q = { k: 'loop', c: G.clips[n], t: this.t * 3 % G.clips[n].loop, m: false, br: 1 }; } else if (p === S.set && this.pc) q = { k: 'set' }; else q = { k: 'pose', f: typeof p === 'function' ? p : null, p: typeof p === 'function' ? null : m ? G3.mirror(p) : p, br: o.br == null ? 1 : o.br };
-      if (md && q.k === 'stance' && md.k === 'stance' && fade > 0) return this; if (md && q.k === 'set' && md.k === 'set') return this; this.mode = q; this._go(fade * 1.35); return this;
+      if (md && q.k === 'stance' && md.k === 'stance' && fade > 0) return this; if (md && q.k === 'set' && md.k === 'set') return this; q.ex = p.ex; q.hd = p.hd; this.mode = q; this._go(fade * 1.35); return this;
     }
     play(c, o = {}) {
       let q; const f = o.fade == null ? .12 : o.fade, ev = (o.on || []).slice().sort((a, b) => a[0] - b[0]);
       if (c.clip) q = { k: 'mo', c: c.clip, m: c.m, t: c.t0 || 0, sp: (o.sp || 1) * (c.sp || 1), t1: c.t1 == null ? c.clip.dur : c.t1, kind: c.kind };
       else if (c.mo) q = this.motion(c, o); else q = { k: 'clip', c: this.mir && !o.raw ? G3.mirClip(c) : c, t: o.t || 0, sp: o.sp || 1, loop: o.loop, src: c };
-      q.ev = ev; q.end = o.end; q.e0 = 0; this.mode = q; this._go(f * 1.5); return this;
+      q.ev = ev; q.end = o.end; q.e0 = 0; q.ex = c.ex; q.hd = c.hd; this.mode = q; this._go(f * 1.5); return this;
     }
     motion(c, o) {
       const h = this.hc;
@@ -121,7 +134,7 @@
     /* 투구: on 이면 주자가 있을 때의 빠른 동작. rel 은 시작부터 공을 놓기까지 */
     pitchClip(on) { const c = this.pc, t0 = on ? Math.max(0, c.fp - .60) : Math.max(0, c.pkh - .62), sp = on ? 1.06 : 1; return { clip: c, m: this.pm, t0, sp, rel: (c.rel - t0) / sp, sep: (c.sep - t0) / sp, d: (c.dur - t0) / sp, kind: 'pitch', on }; }
     /* v: 초속(m). 실제 이동은 바깥에서 한다 */
-    run(v, fade = .18, o = {}) { if (!this.mode || this.mode.k !== 'run') { this.mode = { k: 'run' }; this._go(fade * 1.6); } this.v = v; this.mode.o = o; return this; }
+    run(v, fade = .18, o = {}) { if (!this.mode || this.mode.k !== 'run') { this.mode = { k: 'run' }; this._go(fade * 1.6); } this.v = v; this.mode.o = o; /* 환호하며 뛸 때와 전력 질주할 때의 얼굴 */ const e = clamp((v - 5) / 4, 0, 1), x = this.mode.ex || (this.mode.ex = [0, 0, 0]); x[0] = o.arm ? .95 : 0; x[1] = o.arm ? .5 : e * .16; x[2] = o.arm ? 0 : e * .42; return this; }
     lookAt(x, y, z, w = 1) { this.lk.set(x, z, -y); this.lkW = w; }
 
     /* ---------- 한 장면 ---------- */
@@ -150,7 +163,7 @@
     push(dt) { if (!this.ok) return; const r = this.rig, P = this.cur, s = this.sc, m = this.man, H = this.fingers(); r.hands(H[0], H[1], dt); if (this.bat) { const v = !!P.bat && !this.batFree; this.bat.visible = v; if (v) m.placeBat([this.cur.bp[0] * s, this.cur.bp[1] * s, this.cur.bp[2] * s], this.cur.bq, s); } m.commit(this.far); }
     /* px: 화면에서의 키(실제 화소) */
     size(px) { const m = this.man; if (!this.ok) return; const l = m.lod === 0 ? (px < 150 ? 1 : 0) : (px > 185 ? 0 : 1); this.far = l === 1; if (l !== m.lod) m.setLod(l); }
-    fingers() { const r = this.s.role, P = this.cur, o = ['rest', 'rest'], g = this.gh === 'L' ? 0 : 1; if (P.bat && !this.batFree) { o[0] = P.bl == null || P.bl > .5 ? 'bat' : 'rest'; o[1] = P.br == null || P.br > .5 ? 'bat' : 'rest'; } else if (this.mode && this.mode.k === 'run') o[0] = o[1] = 'fist'; if (r !== 'bat' && r !== 'ump') { o[g] = 'glove'; o[1 - g] = this.ball ? 'ball' : o[1 - g] === 'fist' ? 'fist' : 'rest'; } if (this.hs2) { o[0] = this.hs2[0] || o[0]; o[1] = this.hs2[1] || o[1]; } return o; }
+    fingers() { const r = this.s.role, P = this.cur, o = ['rest', 'rest'], g = this.gh === 'L' ? 0 : 1; if (P.bat && !this.batFree) { o[0] = P.bl == null || P.bl > .5 ? 'bat' : 'rest'; o[1] = P.br == null || P.br > .5 ? 'bat' : 'rest'; } else if (this.mode && this.mode.k === 'run') o[0] = o[1] = 'fist'; else if (this.mode && this.mode.hd) o[0] = o[1] = this.mode.hd; if (r !== 'bat' && r !== 'ump') { o[g] = 'glove'; if (this.ball) o[1 - g] = 'ball'; } if (this.hs2) { o[0] = this.hs2[0] || o[0]; o[1] = this.hs2[1] || o[1]; } return o; }
     breathe(P, k) { const t = this.t, s = Math.sin(t * 1.9), a = s * .010 * k; Q.mul(P.q, 8, Q.ax(1, 0, 0, -a), 0, P.q, 8); Q.mul(P.q, 12, Q.ax(1, 0, 0, -a * 1.3), 0, P.q, 12); P.pel[1] += s * .0025 * k; P.pel[0] += Math.sin(t * .63 + this.hs) * .005 * k; }
     /* 타격 준비: 첫 장면에서 천천히 흔들린다 */
     stance(P, m) {
@@ -169,7 +182,7 @@
       F.sample(Math.min(F.rel + m.t - c.rel, F.dur), q); const a = m.t - m.t1 + .03, u = ss(0, .17, a); q.pel[0] += m.fo[0]; q.pel[1] += m.fo[1] * (1 - u); q.pel[2] += m.fo[2]; P.mix(q, u);
     }
     /* 언더핸드: 허리를 더 기울여 팔 길을 낮춘다 */
-    under(P, m) { const w = ss(m.c.fp - .25, m.c.rel - .04, m.t) * (1 - ss(m.c.rel + .05, m.c.rel + .35, m.t)), k = this.lt ? -1 : 1; for (const [i, f] of [[1, .35], [2, .7], [3, 1], [4, .7], [5, .3], [6, 1], [7, 1], [8, 1], [9, 1], [10, 1], [11, 1], [12, 1], [13, 1]]) Q.mul(P.q, i * 4, Q.ax(0, 0, 1, -k * .62 * f * w), 0, P.q, i * 4); P.pel[1] -= .10 * w; this.gfix = 1; }
+    under(P, m) { const w = ss(m.c.fp - .25, m.c.rel - .04, m.t) * (1 - ss(m.c.rel + .05, m.c.rel + .35, m.t)), k = this.lt ? -1 : 1; for (const [i, f] of [[1, .35], [2, .7], [3, 1], [4, .7], [5, .3], [6, 1], [7, 1], [8, 1], [9, 1], [10, 1], [11, 1], [12, 1], [13, 1]]) Q.mul(P.q, i * 4, Q.ax(0, 0, 1, k * .62 * f * w), 0, P.q, i * 4); P.pel[1] -= .10 * w; this.gfix = 1; }
     /* 시선: 목과 머리(조금은 가슴)를 목표 쪽으로 */
     gaze(P) {
       const r = scr(), w = this.lkC, s = this.sc; r.fk(P, 1); const h = r.at(B.HD), v = _v.copy(this.lk); this.root.updateMatrixWorld(); this.root.worldToLocal(v); const d = [v.x / s - h[0], v.y / s - h[1] - .06, v.z / s - h[2]], ch = get(P.q, B.SP2), l = rot(cj(ch), d), yw = clamp(Math.atan2(l[0], l[2]), -1.45, 1.45), pt = clamp(-Math.atan2(l[1], hyp(l[0], l[2])), -.95, .8); const nk = mul(ch, E(pt * .4, yw * .42, 0)), hd = mul(ch, E(pt, yw, 0)); Q.sl(P.q, B.NK * 4, P.q, B.NK * 4, nk, 0, w); Q.sl(P.q, B.HD * 4, P.q, B.HD * 4, hd, 0, w);
@@ -194,7 +207,7 @@
     reachTo(dt) { const q = this.rch; this.rw = lerp(this.rw || 0, q.w, 1 - Math.exp(-dt * q.k)); if (q.w === 0 && this.rw < .02) { this.rch = null; this.rw = 0; return; } const r = this.rig, sd = this.gh, k = sd === 'L' ? 1 : -1, h = sd === 'L' ? B.LHA : B.RHA, s = this.sc; const g = typeof q.p === 'function' ? q.p() : q.p; _v.set(g[0], g[2], -g[1]); this.root.updateMatrixWorld(); this.root.worldToLocal(_v); const hq = gloveQ(sd, k, _v.y / s), pk = rot(hq, this.pkt(sd)); r.arm(sd, _v.x - pk[0] * s, _v.y - pk[1] * s, _v.z - pk[2] * s, this.rw, hq, null); }
     /* 글러브 안쪽(공이 놓이는 곳)의 손목 기준 위치 */
     pkt(sd) { const r = G.RF[sd]; return r.pk || (r.pk = [0, 1, 2].map(i => r.l[i] * .018 + nrm(r.h)[i] * .135 - r.dn[i] * .050)); }
-    expr(dt) { this.bk -= dt; const f = this.fc, m = this.man.face; const bl = this.bk < 0 ? (this.bk < -.14 ? (this.bk = 2 + Math.random() * 3.5, 0) : Math.sin(-this.bk / .14 * Math.PI)) : 0; m[0] = Math.max(bl, this.eff * .35); m[1] = lerp(m[1], f[1], 1 - Math.exp(-dt * 6)); m[2] = lerp(m[2], f[2], 1 - Math.exp(-dt * 10)); m[3] = lerp(m[3], Math.max(f[3], this.eff), 1 - Math.exp(-dt * 22)); }
+    expr(dt) { this.bk -= dt; const f = this.fc, m = this.man.face; const bl = this.bk < 0 ? (this.bk < -.14 ? (this.bk = 2 + Math.random() * 3.5, 0) : Math.sin(-this.bk / .14 * Math.PI)) : 0; m[0] = Math.max(bl, this.eff * .35, m[1] * .16); /* 동작에 딸린 표정과, 소리치듯 벌렸다 다무는 입 */ const x = this.mode && this.mode.ex || NOEX, op = Math.max(f[2], x[1]); m[1] = lerp(m[1], Math.max(f[1], x[0]), 1 - Math.exp(-dt * 6)); m[2] = lerp(m[2], op * (.74 + .26 * Math.sin(this.t * 7.1 + this.ph * 40)), 1 - Math.exp(-dt * 11)); m[3] = lerp(m[3], Math.max(f[3], x[2], this.eff), 1 - Math.exp(-dt * 22)); }
     /* 손에 쥔 공 / 글러브 속 공의 위치(월드) */
     hand(L, out) { const sd = L, h = sd === 'L' ? B.LHA : B.RHA, gl = this.gh === sd && this.s.role !== 'bat' && this.s.role !== 'ump', r = G.RF[sd]; let o; if (gl) o = this.pkt(sd); else o = r.bl || (r.bl = [0, 1, 2].map(i => nrm(r.h)[i] * .118 - r.dn[i] * .046 + r.l[i] * .012)); const p = this.rig.pt(h, o[0], o[1], o[2]); out.set(p[0], p[1], p[2]); return this.root.localToWorld(out); }
     /* 기준점을 골반 바로 아래로 옮긴다. turn 이면 몸이 향한 방향까지. 돌려주는 값 [x, z, 돌아간 각] */
@@ -206,9 +219,9 @@
     relax() { this.mod = null; this.hs2 = null; this.reach(null); return this; }
     /* 스위트스폿에서 (선수 좌표) 어떤 점까지의 차이 */
     toSweet(x, y, z) { const h = this.hc, w = h.sweet; return [x / this.sc - (this.hm ? -w[0] : w[0]), y / this.sc - w[1], z / this.sc - w[2]]; }
-    joy(k = 1) { this.fc[1] = k; this.fc[2] = k * .5; } calm() { this.fc[1] = this.fc[2] = this.fc[3] = 0; }
+    joy(k = 1) { this.fc[1] = k; this.fc[2] = k * .4; } calm() { this.fc[1] = this.fc[2] = this.fc[3] = 0; }
   }
-  const _v = new T.Vector3();
+  const _v = new T.Vector3(), NOEX = [0, 0, 0];
 
   /* ---------- 생김새: 선수마다 고정 ---------- */
   const TN = { k: [[1.04, 1.03, 1.02], [1, 1, 1], [.93, .90, .87], [.86, .82, .78]], f: [[1, 1, 1]] };
@@ -228,7 +241,7 @@
   /* 자료 불러오기: 몸, 장비, 동작, 얼굴. on(0~1) 진행 */
   let BT = null; G.boot = (heads, on) => {
     const L = heads || [...G.HEADS.k, ...G.HEADS.f, 'u1'], tot = 3 + L.length; let n = 0; const up = p => p.then(x => { n++; if (on) on(n / tot); return x; });
-    if (!BT) BT = up(G.initBody()).then(() => Promise.all([up(G.initGear()), up(G.loadClips())])).then(() => { G.ok = true; }).catch(e => { BT = null; throw e; }); return BT.then(() => Promise.all(L.map(id => up(G.loadHead(id))))).then(() => { G.full = true; });
+    if (!BT) BT = up(G.initBody()).then(() => Promise.all([up(G.initGear()), up(G.loadClips())])).then(() => { G.fixClips(); G.ok = true; }).catch(e => { BT = null; throw e; }); return BT.then(() => Promise.all(L.map(id => up(G.loadHead(id))))).then(() => { G.full = true; });
   };
   G.Actor = Actor; G3.Actor = Actor; G.SLOT = SLOT;
 })();

@@ -83,7 +83,7 @@
       case 'field': return d.dive ? [0, C.pick('dvg'), 1] : null;
       case 'miss': return [0, C.pick('dvx'), 1];
       case 'send': return [0, C.pick(d.go ? d.tag ? 'tag' : 'snd' : 'stp'), d.go ? 1 : 0];
-      case 'land': { if (z && z.dvx) return null; const v = z && Object.assign(base(z), { b: d.nm || '' }); return k === '3B' && chance(.6) ? [0, C.pick('tri', v), 1] : k === '2B' && chance(.25) ? [0, C.pick('two', v), 1] : k === '2B' || k === '3B' ? [0, C.pick(Math.abs(z.ang) > 35 ? 'line' : 'gap', v), 1] : k === '1B' ? [0, C.pick(z.bt === 'G' ? 'thr' : 'fall', v), 1] : null; }
+      case 'land': { if (z && z.dvx) return null; const v = z && Object.assign(base(z), { b: d.nm || '' }); return k === '3B' && chance(.6) ? [0, C.pick('tri', v), 1] : k === '2B' && chance(.25) ? [0, C.pick('two', v), 1] : k === '2B' || k === '3B' || (k === '1B' && z.bt !== 'G' && z.dist > 82) ? [0, C.pick(Math.abs(z.ang) > 35 ? 'line' : 'gap', v), 1] : k === '1B' ? [0, C.pick(z.bt === 'G' ? 'thr' : 'fall', v), 1] : null; }
       case 'wall': return k === '2B' || k === '3B' ? [0, C.pick('hitw'), 1] : null;
       case 'over': return [0, C.pick(ev && ev.walkoff ? 'overW' : ev && ev.runs.length === 4 ? 'overG' : 'over', { b: d.nm || '' }), 2];
       case 'catch': return d.err ? [0, C.pick('err'), 1] : d.dive || d.wall ? [0, C.pick(d.dive ? 'dive' : 'wall'), 1] : [0, C.pick(d.n >= 3 ? 'catch3' : 'catch', base(z))];

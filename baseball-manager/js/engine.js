@@ -249,10 +249,10 @@
       const force = o.off === 'steal';
       if (bs[0] && !bs[1]) tryAt(0, force && !(bs[2] && false));
       else if (bs[1] && !bs[2] && (force || this.out === 1)) tryAt(1, force && !bs[0]);
-      else if (force && bs[0] && bs[1] && !bs[2]) { if (tryAt(1, true) && this.out < 3 && bs[0] && !bs[1]) { bs[1] = bs[0]; bs[0] = null; s.bat[bs[1].id].SB++; } }
+      else if (force && bs[0] && bs[1] && !bs[2]) { if (tryAt(1, true) && this.out < 3 && bs[0] && !bs[1]) { const u = bs[1] = bs[0], e = ev[ev.length - 1]; bs[0] = null; e.w = u.id; if (e.t === 'sb') s.bat[u.id].SB++; /* 앞 주자가 잡히면 뒤 주자의 도루는 인정하지 않는다 */ } }
       if (this.out >= 3) return ev;
-      /* 폭투·포일 */
-      if ((bs[0] || bs[1] || bs[2]) && r.next() < .021 * Math.exp(-.05 * (P.ctl - 10) - .03 * (this.fr(f, 'C') - 11))) {
+      /* 폭투·포일. 끝내기 점수가 될 자리에서는 내지 않는다(경기가 한 타석 더 이어지지 않게) */
+      if ((bs[0] || bs[1] || bs[2]) && !(bs[2] && !this.top && this.inn >= this.len && this.h.r >= this.a.r) && r.next() < .021 * Math.exp(-.05 * (P.ctl - 10) - .03 * (this.fr(f, 'C') - 11))) {
         f.pit[f.P].WP++; const e = { t: 'wp', runs: [] };
         for (let i = 2; i >= 0; i--) if (bs[i]) { const u = bs[i]; bs[i] = null; if (i === 2) { this.score(u, null, e.runs); } else bs[i + 1] = u; }
         ev.push(e);
@@ -278,6 +278,8 @@
     }
     apply(z) {
       const r = this.r, s = this.bat, f = this.fld, b = this.batter, p = this.pitcher, bs = this.bs, S = s.bat[b.id], Q = f.pit[p.id], st = f.pst;
+      /* 끝내기 장타는 결승 주자가 홈까지 온 베이스 수만큼만 인정한다(공식 기록 규칙) */
+      if ((z.k === '2B' || z.k === '3B') && !this.top && this.inn >= this.len) { const w = [2, 1, 0].filter(i => bs[i])[this.a.r - this.h.r]; if (w != null && 3 - w < +z.k[0]) z = Object.assign({}, z, { k: 3 - w + 'B' }); }
       const ev = { t: 'pa', inn: this.inn, top: this.top, out0: this.out, bases0: this.bases, bs0: bs.map(u => u && u.id), b: b.id, p: p.id, z, runs: [], moves: [], sc0: [this.a.r, this.h.r], np0: st.np };
       const o = this.ord || {}, out0 = this.out, me = { id: b.id, p: p.id, er: true };
       S.PA++; Q.BF++; st.np += z.np; Q.NP += z.np; st.bf++; st.tto[b.id] = (st.tto[b.id] || 0) + 1;
@@ -309,20 +311,20 @@
           if (bs[0] && !walkoff()) {
             const u = bs[0]; bs[0] = null;
             if (z.snd ? z.snd.go : adv(u, (two ? .575 : .36) + hnr)) { if (z.snd ? z.snd.safe : r.next() < .955) home(u, 1, true); else { mv(u, 1, 4, true); outs(1); ev.oh = 1; } } else { bs[2] = u; mv(u, 1, 3); }
-          }
-          if (this.out < 3) { bs[1] = me; } mv(me, 0, 2);
+          } else if (bs[0]) { bs[2] = bs[0]; bs[0] = null; mv(bs[2], 1, 3); }
+          bs[1] = me; mv(me, 0, 2);
         } else {
           const inf = z.inf;
-          if (bs[2] && (!inf || r.next() < .72)) { home(bs[2], 3, true); bs[2] = null; }
+          if (bs[2] && (!inf || (bs[0] && bs[1]) || r.next() < .72)) { home(bs[2], 3, true); bs[2] = null; } /* 만루면 밀려서라도 들어온다 */
           if (bs[1] && !walkoff()) {
             const u = bs[1];
             if (inf) { if (!bs[2]) { bs[1] = null; bs[2] = u; mv(u, 2, 3); } }
             else if (z.snd ? z.snd.go : adv(u, (two ? .845 : .535) + hnr * .5 + (z.bt === 'G' ? .03 : -.02))) { bs[1] = null; if (z.snd ? z.snd.safe : r.next() < .95 + (two ? 0 : .01)) home(u, 2, true); else { mv(u, 2, 4, true); outs(1); ev.oh = 1; } }
             else if (!bs[2]) { bs[1] = null; bs[2] = u; mv(u, 2, 3); }
-          }
-          if (bs[0] && this.out < 3) {
+          } else if (bs[1] && !bs[2]) { bs[2] = bs[1]; bs[1] = null; mv(bs[2], 2, 3); }
+          if (bs[0]) {
             const u = bs[0];
-            if (!z.snd && !bs[1] && !bs[2] && !inf && !walkoff() && adv(u, (two ? .33 : .25) + hnr + (z.f === 'RF' ? .16 : z.f === 'LF' ? -.09 : .02))) { bs[0] = null; bs[2] = u; mv(u, 1, 3); }
+            if (this.out < 3 && !z.snd && !bs[1] && !bs[2] && !inf && !walkoff() && adv(u, (two ? .33 : .25) + hnr + (z.f === 'RF' ? .16 : z.f === 'LF' ? -.09 : .02))) { bs[0] = null; bs[2] = u; mv(u, 1, 3); }
             else if (!bs[1]) { bs[0] = null; bs[1] = u; mv(u, 1, 2); }
           }
           if (!bs[0]) bs[0] = me; mv(me, 0, 1);
@@ -337,19 +339,19 @@
       else if (k === 'E') {
         S.AB++; f.err++; const e = f.def[z.f]; if (e && f.bat[e]) f.bat[e].E++;
         this.rec++; me.er = false; const extra = r.next() < (z.f === 'LF' || z.f === 'CF' || z.f === 'RF' ? .8 : .2) ? 1 : 0;
-        for (let i = 2; i >= 0; i--) if (bs[i]) { const u = bs[i], to = i + 1 + 1 + extra; bs[i] = null; if (to >= 4) { home(u, i + 1, false); } else { bs[to - 1] = u; mv(u, i + 1, to); } }
-        const t = extra ? 2 : 1; bs[t - 1] = me; mv(me, 0, t);
+        for (let i = 2; i >= 0; i--) if (bs[i]) { const u = bs[i], to = i + 2 + (walkoff() ? 0 : extra); bs[i] = null; if (to >= 4) { home(u, i + 1, false); } else { bs[to - 1] = u; mv(u, i + 1, to); } }
+        const t = extra && !walkoff() ? 2 : 1; bs[t - 1] = me; mv(me, 0, t);
       }
       else if (k === 'SH') {
         if (!bs[0] && !bs[1] && !bs[2]) { S.AB++; outs(1); mv(me, 0, 1, true); }
         else {
-          S.SH++; const sq = bs[2] && r.next() < .75; outs(1); mv(me, 0, 1, true);
+          S.SH++; const sq = bs[2] && ((bs[0] && bs[1]) || r.next() < .75); outs(1); mv(me, 0, 1, true);
           if (this.out < 3) { if (bs[2] && sq) { home(bs[2], 3, true); bs[2] = null; } if (bs[1] && !bs[2]) { bs[2] = bs[1]; mv(bs[1], 2, 3); bs[1] = null; } if (bs[0] && !bs[1]) { bs[1] = bs[0]; mv(bs[0], 1, 2); bs[0] = null; } }
         }
       }
       else if (k === 'FCB') { /* 번트 실패: 선행주자 아웃 */
         S.AB++; outs(1); const i = bs[2] ? 2 : bs[1] ? 1 : 0;
-        if (bs[i]) { mv(bs[i], i + 1, i + 2, true); bs[i] = null; if (i === 1 && bs[0]) { bs[1] = bs[0]; mv(bs[0], 1, 2); bs[0] = null; } if (i === 2 && bs[1] && bs[0]) { bs[2] = bs[1]; mv(bs[1], 2, 3); bs[1] = bs[0]; mv(bs[0], 1, 2); bs[0] = null; } if (!bs[0]) { bs[0] = me; mv(me, 0, 1); } else mv(me, 0, 1, true); }
+        if (bs[i]) { mv(bs[i], i + 1, i + 2, true); bs[i] = null; if (i === 1 && bs[0]) { bs[1] = bs[0]; mv(bs[0], 1, 2); bs[0] = null; } if (i === 2 && bs[0]) { if (bs[1]) { bs[2] = bs[1]; mv(bs[1], 2, 3); } bs[1] = bs[0]; mv(bs[0], 1, 2); } bs[0] = me; mv(me, 0, 1); }
         else mv(me, 0, 1, true);
         k = 'FC';
       }
@@ -364,9 +366,10 @@
           k = 'DP';
         } else if (out0 === 2) { outs(1); mv(me, 0, 1, true); }
         else {
-          const r3 = bs[2];
+          const r3 = bs[2], full = bs[0] && bs[1] && r3; /* 만루면 3루 주자는 들어오거나 홈에서 잡힌다 */
           let scored = false;
-          if (r3 && !z.dv) { const pr = o.inf === 'in' ? .26 : .63; if (r.next() < pr + (spd(r3) - 11) * .015) scored = true; else if (o.inf === 'in' && r.next() < .45) { /* 홈 승부 아웃 */ bs[2] = null; mv(r3, 3, 4, true); outs(1); ev.oh = 1; if (bs[1] && bs[0]) { bs[2] = bs[1]; mv(bs[1], 2, 3); bs[1] = null; } if (bs[0]) { bs[1] = bs[0]; mv(bs[0], 1, 2); } bs[0] = me; mv(me, 0, 1); k = 'FC'; } }
+          if (full && z.dv) scored = true;
+          else if (r3 && !z.dv) { const pr = o.inf === 'in' ? .26 : .63; if (r.next() < pr + (spd(r3) - 11) * .015) scored = true; else if (full || (o.inf === 'in' && r.next() < .45)) { /* 홈 승부 아웃 */ bs[2] = null; mv(r3, 3, 4, true); outs(1); ev.oh = 1; if (bs[1] && bs[0]) { bs[2] = bs[1]; mv(bs[1], 2, 3); bs[1] = null; } if (bs[0]) { bs[1] = bs[0]; mv(bs[0], 1, 2); } bs[0] = me; mv(me, 0, 1); k = 'FC'; } }
           if (k !== 'FC') {
             if (bs[0] && !z.dv && o.off !== 'hnr' && r.next() < .56 && this.out < 2) { /* 2루 포스아웃 */
               k = 'FC'; const u = bs[0]; mv(u, 1, 2, true); outs(1); bs[0] = me; mv(me, 0, 1);

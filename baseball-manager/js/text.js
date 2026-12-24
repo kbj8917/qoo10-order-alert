@@ -70,6 +70,7 @@
     P1: ['빗맞은 타구가 {f} 앞에 뚝 떨어집니다. 안타.', '내야를 살짝 넘깁니다. 행운의 안타.'],
     I1: ['{f} 깊은 타구, 1루에서 세이프! 내야안타.', '{b|이/가} 전력 질주. 내야안타로 살아 나갑니다.'],
     BH: ['기습번트! {b|이/가} 1루에 먼저 도착합니다.', '번트 타구가 절묘하게 멈춥니다. 번트 안타.'],
+    W1: ['{f} 키를 넘기는 큼지막한 타구! 안타입니다.', '{zone} 깊숙이 날아갑니다. 안타!'], /* 끝내기라 안타로만 적히는 장타 */
     D: ['{gap|을/를} 가르는 2루타!', '{zone} 담장까지 굴러갑니다. 2루타!', '{b}의 큼지막한 타구, 담장을 맞고 나옵니다. 2루타.', '{f|이/가} 쫓아가지만 키를 넘깁니다. 2루타!'],
     DL: ['{line|을/를} 타고 빠져나갑니다. 2루타!', '베이스를 스치고 지나갑니다. {b}의 2루타!'],
     T3: ['{gap} 깊숙한 곳까지! {b|이/가} 3루에 서서 들어갑니다. 3루타!', '타구가 구석으로 굴러가는 사이 {b|이/가} 3루까지! 3루타.'],
@@ -94,7 +95,7 @@
     const z = ev.z, k = ev.k, b = g.eN(ev.b), p = g.eN(ev.p), last = ev.seq && ev.seq[ev.seq.length - 1];
     let key;
     if (k === 'K') key = z.bnt ? 'BK' : z.look ? 'KL' : 'KS';
-    else if (k === '1B') key = z.bnt ? 'BH' : z.inf ? 'I1' : z.bt === 'G' ? 'G1' : z.bt === 'P' ? 'P1' : 'L1';
+    else if (k === '1B') key = z.bnt ? 'BH' : z.inf ? 'I1' : z.bt === 'G' ? 'G1' : z.bt === 'P' ? 'P1' : z.dist > 82 ? 'W1' : 'L1';
     else if (k === '2B') key = Math.abs(z.ang) > 35 ? 'DL' : 'D';
     else if (k === '3B') key = 'T3';
     else if (z.k === 'FCB') key = 'FB';
@@ -104,7 +105,7 @@
     let s = tpl(r.pick(T[key] || T.GO), v);
     if (k === 'HR') s += ` 비거리 ${z.dist}m${hrNo ? `, 시즌 ${hrNo}호` : ''}.`;
     const out = [s];
-    if (ev.oh) { const m = ev.moves.find(x => x.out && x.to === 4); if (m) out.push(`홈 승부! ${josa(g.eN(m.id), '이/가')} 태그아웃됩니다.`); }
+    if (ev.oh) { const m = ev.moves.find(x => x.out && x.to === 4); if (m) out.push(ev.bases0 === 7 && m.from === 3 && ev.z.bt === 'G' ? `홈으로 던져 ${josa(g.eN(m.id), '을/를')} 포스아웃시킵니다.` : `홈 승부! ${josa(g.eN(m.id), '이/가')} 태그아웃됩니다.`); }
     if (ev.sho) out.push('뛰던 주자까지 잡힙니다. 병살이 됩니다.');
     if (ev.xe) out.push(`${FN[ev.xe]} 송구 실책이 겹치며 주자가 한 베이스 더 갑니다.`);
     if (ev.runs.length && k !== 'HR') out.push(ev.runs.length === 1 ? `${josa(g.eN(ev.runs[0]), '이/가')} 홈을 밟습니다.` : `주자 ${ev.runs.length}명이 홈으로 들어옵니다.`);
@@ -126,7 +127,7 @@
   Tx.misc = (g, e) => {
     const n = id => g.eN(id);
     switch (e.t) {
-      case 'sb': return `${josa(n(e.id), '이/가')} ${e.to}루를 훔칩니다. 도루 성공!`;
+      case 'sb': return e.w ? `더블 스틸! ${josa(n(e.id), '이/가')} ${e.to}루, ${josa(n(e.w), '이/가')} ${e.to - 1}루를 훔칩니다.` : `${josa(n(e.id), '이/가')} ${e.to}루를 훔칩니다. 도루 성공!`;
       case 'cs': return `${josa(n(e.id), '이/가')} ${e.to}루를 노렸지만 태그아웃. 도루 실패.`;
       case 'wp': return `공이 뒤로 빠집니다. 폭투로 주자가 움직입니다.${e.runs.length ? ' ' + josa(n(e.runs[0]), '이/가') + ' 득점!' : ''}`;
       case 'cp': return `${FC.TEAMS[e.side].n} 투수 교체: ${n(e.out)} → ${n(e.in)}${e.forced ? ' (투구 수 한계)' : ''}`;
