@@ -84,6 +84,7 @@
     LDP: ['직선타를 잡은 {f|이/가} 1루로 던져 주자까지 잡습니다. 병살!'],
     FC: ['{f|이/가} 선행 주자를 잡아냅니다. {b|은/는} 1루에.', '{f} 땅볼, 앞선 주자가 아웃됩니다.'],
     SH: ['{b|이/가} 희생번트로 주자를 보냅니다.', '번트 성공. 주자가 한 베이스씩 나아갑니다.'],
+    FB: ['번트가 짧았습니다. {f|이/가} 앞선 주자를 잡아냅니다.', '번트 타구를 {f|이/가} 잡아 앞선 주자를 아웃시킵니다.'],
     BF: ['번트가 떴습니다. {f|이/가} 잡아냅니다.', '번트 실패. {f}에게 잡힙니다.'],
     BK: ['스리번트 실패. 삼진으로 기록됩니다.'],
     SF: ['{f} 깊숙한 뜬공. 3루 주자가 홈을 밟습니다. 희생플라이!', '충분한 거리입니다. {b}의 희생플라이.']
@@ -96,6 +97,7 @@
     else if (k === '1B') key = z.bnt ? 'BH' : z.inf ? 'I1' : z.bt === 'G' ? 'G1' : z.bt === 'P' ? 'P1' : 'L1';
     else if (k === '2B') key = Math.abs(z.ang) > 35 ? 'DL' : 'D';
     else if (k === '3B') key = 'T3';
+    else if (z.k === 'FCB') key = 'FB';
     else if (k === 'O') key = z.bnt ? 'BF' : z.bt === 'G' ? 'GO' : z.bt === 'L' ? 'LO' : z.bt === 'P' ? 'PO' : (z.dist > g.fence(z.ang) - 9 ? 'FD' : 'FO');
     else key = k;
     const v = { b, p, f: FN[z.f] || '', zone: zone(z.ang || 0), hole: HOLE[z.f] || '내야', gap: (z.ang || 0) < 0 ? '좌중간' : '우중간', line: (z.ang || 0) < 0 ? '3루 선상' : '1루 선상', pt: last ? PN(last.c) : '직구', v: last ? last.v : 145, hn: HRN[Math.max(1, ev.runs.length)] };
@@ -142,6 +144,6 @@
     return k === 'K' ? '삼진' : k === 'BB' ? '4구' : k === 'IBB' ? '고4' : k === 'HBP' ? '사구' : k === 'HR' ? f + '홈' : k === '1B' ? (z.bnt ? '번안' : f + '안') : k === '2B' ? f + '2' : k === '3B' ? f + '3' : k === 'E' ? f + '실' : k === 'DP' || k === 'LDP' ? f + '병' : k === 'SH' ? '희번' : k === 'SF' ? f + '희비' : k === 'FC' ? '야선' : z.bt === 'G' ? f + '땅' : z.bt === 'L' ? f + '직' : f + '비';
   };
   Tx.isHit = k => k === '1B' || k === '2B' || k === '3B' || k === 'HR';
-  Tx.KN = { K: '삼진', BB: '볼넷', IBB: '고의4구', HBP: '사구', HR: '홈런', '1B': '안타', '2B': '2루타', '3B': '3루타', E: '실책 출루', O: '아웃', DP: '병살', LDP: '병살', SH: '희생번트', SF: '희생플라이', FC: '야수선택' };
+  Tx.KN = { K: '삼진', BB: '볼넷', IBB: '고의4구', HBP: '사구', HR: '홈런', '1B': '안타', '2B': '2루타', '3B': '3루타', E: '실책 출루', O: '내야 땅볼', DP: '병살타', LDP: '병살타', SH: '희생번트', SF: '희생플라이', FC: '야수선택' };
   FC.Game.prototype.eN = function (id) { return (this.h.pl[id] || this.a.pl[id] || {}).n || '선수'; };
 })(typeof window !== 'undefined' ? window : globalThis);

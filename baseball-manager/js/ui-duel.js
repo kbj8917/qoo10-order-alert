@@ -126,7 +126,9 @@
       if (q.cfg.hit === 1 && !H.bunt) { gs = await ask(H, 'guess'); if (H.abort) break; if (gs === 'sw' || gs === 'bunt') gs = null; H.ph = 'live'; ctl(H); say(''); }
       const adj = q.sw.length >= 14 ? clamp((.46 - mean(q.sw)) * .9, -.12, .28) : 0, p = AB.pitch(s, adj); let f;
       await windup(H, p); if (H.abort) break; say(''); reach(H);
-      if (H.bunt) { const ok = AB.inz(p) || FC.R.p(.35); D.hitAt = p; const x = await fly(H, p, { r: p.hbp ? 'H' : ok ? 'X' : 'B', lv: q.cfg.lv }); if (H.abort) break; if (x.r === 'X') { const z = G.g.bunt(s.b, !G.g.bases); s.seq[s.seq.length - 1].r = 'X'; z.np = s.seq.length; step(H, p, 'X'); return z; } f = x; }
+      if (H.bunt) { const ok = AB.inz(p) || FC.R.p(.35); D.hitAt = p; const x = await fly(H, p, { r: p.hbp ? 'H' : ok ? 'X' : 'B', lv: q.cfg.lv }); if (H.abort) break; if (x.r === 'X') { const z = G.g.bunt(s.b, !G.g.bases), l = s.seq[s.seq.length - 1], ko = z.k === 'K';
+          if (ko && s.S < 2) { l.r = 'F'; l.s = ++s.S; step(H, p, 'F'); say('번트 파울', nameP(p), 'y'); if (s.S === 2) { H.bunt = 0; D.bunt = false; } await rest(H, 640); continue; }
+          l.r = ko ? 'F' : 'X'; z.np = s.seq.length; step(H, p, l.r); return z; } f = x; }
       else if (gs) { const r = AB.guess(s, p, { t: gs, md: q.cfg.md }); f = await fly(H, p, { r, lv: q.cfg.lv }); }
       else f = await fly(H, p, { user: 1, lv: q.cfg.lv });
       if (H.abort) break; const r = f.r, z = r === 'X' ? f.z : AB.push(s, p, r); track(q.sw, 'SFX'.includes(r)); step(H, p, r);

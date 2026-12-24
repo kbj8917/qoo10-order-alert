@@ -41,16 +41,16 @@
     const l = await loc.all(); V.ready = true; merge(l);
     try { const c = root.claude; if (!c || !c.use) return; const [db, us] = await Promise.all([c.use('db'), c.use('user')]); if (!db || !us) return; const uid = await us.id(); if (!uid) return; V.cloud = { db, uid }; merge(l.concat(await cl.all())); } catch (e) { V.err = 1; }
   };
-  let run = null, again = false, lastC = 0, timer = 0;
+  let run = null, nx = null, lastC = 0, timer = 0;
   /* 저장. cloud 를 요구하지 않으면 계정 저장은 75초에 한 번만 */
   V.save = async (S, force) => {
-    if (run) { again = again || force || 1; return run; }
+    if (run) { /* 저장 중이면 끝난 뒤 가장 새 상태로 한 번 더 */ if (!nx) { nx = { f: false }; nx.p = run.then(() => { const f = nx.f, X = FC.UI.S; nx = null; return V.save(X && X.mode !== 'fr' ? X : S, f); }); } nx.f = nx.f || force === true; return nx.p; }
     run = (async () => {
       try {
-        const m = V.meta(S), d = await V.pack(S), ok = await loc.put(S.id, m, d); let c = false; const due = Date.now() - lastC > 75000;
+        const m = V.meta(S), d = await V.pack(S), ok = await loc.put(S.id, m, d); V.last = { id: S.id, code: d }; let c = false; const due = Date.now() - lastC > 75000;
         if (V.cloud && (force === true || due)) { try { await cl.put(S.id, m, d); c = true; lastC = Date.now(); m.cloud = 1; } catch (e) { V.err = 1; } } else if (V.cloud) { clearTimeout(timer); timer = setTimeout(() => { if (FC.UI.S && FC.UI.S.id === S.id) V.save(FC.UI.S, true); }, 76000); }
         merge([m].concat(V.metas.filter(x => x.id !== S.id))); V.st = ok || c ? 'ok' : 'no'; return { ok, c };
-      } finally { run = null; if (again) { const f = again; again = false; setTimeout(() => FC.UI.S && V.save(FC.UI.S, f === true), 300); } }
+      } finally { run = null; }
     })(); return run;
   };
   V.load = async id => { let a = await loc.get(id), b = null; const m = V.metas.find(x => x.id === id); if (V.cloud && (!a || (m && m.cloud && m.at > a.m.at))) { try { b = await cl.get(id); } catch (e) { V.err = 1; } } const x = b && (!a || b.m.at > a.m.at) ? b : a; if (!x) throw new Error('저장 파일을 찾지 못했습니다.'); return V.unpack(x.d); };

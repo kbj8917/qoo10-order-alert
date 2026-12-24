@@ -12,7 +12,7 @@
   };
   C.START = [['1라운드 지명', 55, 90, 44, 3, '첫해부터 1군 자리를 다툽니다. 처음이라면 추천합니다.'], ['중간 순위 지명', 50, 87, 30, 1, '2군에서 시작해 기회를 기다립니다.'], ['육성선수', 44, 88, 16, .1, '바닥에서 시작합니다. 오래 걸리지만 성장 폭이 큽니다.']];
   /* 주요 능력치를 같이 올리거나 내려 목표 종합 능력에 맞춘다 */
-  const tune = (p, target) => { const ks = p.k === 'P' ? ['stf', 'brk', 'ctl', 'mov'] : ['con', 'hit', 'pow', 'gap', 'eye'], b = ks.map(k => p.a[k]); let lo = -10, hi = 10; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; ks.forEach((k, j) => { p.a[k] = clamp(b[j] + m, 1, 20); }); if (Rt.ovRaw(p, p.ps[0]) < target) lo = m; else hi = m; } p.ov = Rt.ov(p); };
+  const tune = (p, target) => { const ks = p.k === 'P' ? ['stf', 'brk', 'ctl', 'mov'] : ['con', 'hit', 'pow', 'gap', 'eye'], b = ks.map(k => p.a[k]); let lo = -10, hi = 10; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; ks.forEach((k, j) => { p.a[k] = clamp(b[j] + m, 4, 20); }); if (Rt.ovRaw(p, p.ps[0]) < target) lo = m; else hi = m; } p.ov = Rt.ov(p); };
   /* o: {n, pos, th, bt, no, type, lv, t} */
   C.rookie = (S, o) => {
     const R = FC.R, P = o.pos === 'SP' || o.pos === 'RP', lv = C.START[o.lv], ty = C.TYPE[P ? 'P' : 'B'][o.type] || Object.values(C.TYPE[P ? 'P' : 'B'])[0], rd = [1, R.i(3, 6), 0][o.lv];
@@ -194,7 +194,7 @@
   C.DO = {
     retire: S => { C.end(S, 'ret'); return ''; },
     stay: S => { const p = C.me(S); tr(S, 6); p.mor = clamp(p.mor + 4, 0, 100); return '지금 팀에 남기로 했습니다. 감독과 팬들이 반깁니다.'; },
-    fa: S => { C.faOffers(S); return `${S.ply.fao.o.length}개 구단이 제안을 보냈습니다. 내 선수 화면의 계약에서 고를 수 있습니다.`; },
+    fa: S => { C.faOffers(S); return `${S.ply.fao.o.length}개 구단이 제안을 보냈습니다. 홈 화면에서 고를 수 있습니다.`; },
     mlb: S => { const p = C.me(S), R = FC.R; if (R.p(clamp(.45 + (p.ov - 82) * .07, .2, .95))) { C.logT(S, '해외 리그 진출'); C.end(S, 'mlb'); return ''; } tr(S, -2); p.mor = clamp(p.mor - 6, 0, 100); return '기대한 조건이 나오지 않아 국내에 남습니다. 내년에 다시 도전할 수 있습니다.'; },
     army1: S => { const p = C.me(S); if (FC.R.p(clamp(.5 + (p.ov - 50) * .03, .35, .97))) { S.ply.army = 1; M.toArmy(S, p, '상무 입대'); C.logT(S, '상무 입대'); return `합격했습니다. 전역일은 ${D.full(p.srv)}입니다.`; } return '올해는 뽑히지 않았습니다. 내년에 다시 지원할 수 있습니다.'; },
     army2: S => { const p = C.me(S); S.ply.army = 2; M.toArmy(S, p, '입대'); C.logT(S, '현역 입대'); return `전역일은 ${D.full(p.srv)}입니다. 돌아올 때는 감각을 다시 끌어올려야 합니다.`; },
@@ -205,7 +205,7 @@
     for (const t of TID) { const g = M.gain(S, t, p), sp = M.space(S, t), own = t === p.t; if (!own && (M.count(S, t) >= M.LIMIT || sp < f.s * .45 || g < -3)) continue; const s = r1(Math.min(f.s * R.f(.86, 1.12) * clamp(1 + g * .012, .85, 1.25), Math.max(sp, f.s * .7), Rt.value(p, S.y + 1) * 1.5)); if (own || R.p(clamp(.5 + g * .05, .2, .95))) o.push({ t, s: Math.max(.5, s), y: clamp(f.y + (R.p(.25) ? 1 : 0) - (R.p(.25) ? 1 : 0), 1, 5), r: M.gain(S, t, p) > 2 ? '주전' : '경쟁' }); }
     S.ply.fao = { f, o: o.sort(by(x => x.s * x.y, 1)).slice(0, 6), exp: D.of(S.y + 1, 1, 5) };
   };
-  C.faTake = (S, t) => { const q = S.ply, p = C.me(S), x = q.fao && q.fao.o.find(z => z.t === t); if (!x) return; const from = p.t; S.faN = S.faN || {}; M.faSign(S, q.fao.f, x); q.fao = null; q.ng = 0; if (t !== from) { q.tr = clamp(58 + (p.ov - 70) * .8, 45, 88); q.pop = clamp(q.pop + 3, 0, 100); C.logT(S, `FA로 ${FC.TEAMS[t].full} 이적. ${x.y}년 총액 ${FC.wonS(x.s * x.y)}`); } else { tr(S, 5); C.logT(S, `${tn(t)}와 FA 계약. ${x.y}년 총액 ${FC.wonS(x.s * x.y)}`); } q.cash = r1(q.cash + x.s * .5); };
+  C.faTake = (S, t) => { const q = S.ply, p = C.me(S), x = q.fao && q.fao.o.find(z => z.t === t); if (!x) return; const from = p.t; S.faN = S.faN || {}; M.faSign(S, q.fao.f, x); q.fao = null; q.ng = 0; if (t !== from) { q.tr = clamp(58 + (p.ov - 70) * .8, 45, 88); q.pop = clamp(q.pop + 3, 0, 100); C.logT(S, `FA로 ${FC.TEAMS[t].full} 이적. ${x.y}년 총액 ${FC.wonS(x.s * x.y)}`); } else { tr(S, 5); C.logT(S, `${josa(tn(t), '과/와')} FA 계약. ${x.y}년 총액 ${FC.wonS(x.s * x.y)}`); } q.cash = r1(q.cash + x.s * .5); };
   /* 트레이드 요청 */
   C.askTrade = S => {
     const p = C.me(S), q = S.ply; if (!M.window(S)) return ['지금은 트레이드 기간이 아닙니다.', 0]; if (q.tq > S.day - 50) return ['최근에 이미 요청했습니다. 시간이 지난 뒤 다시 할 수 있습니다.', 0]; const e = M.canTrade(S, p); if (e) return [e, 0]; q.tq = S.day; tr(S, -5);

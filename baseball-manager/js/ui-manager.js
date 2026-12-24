@@ -28,15 +28,15 @@
     await U.adv(S.ph === 'camp' ? 'week' : S.ph === 'off' ? 'event' : 'day');
   };
   /* mode: day, week, game(다음 경기일), mine(내가 나갈 경기), month, event(다음 일정), open, end, year, srv(전역일) */
-  const THRU = { year: ['champ', 'fa', 'foreign'], srv: ['champ', 'fa', 'foreign', 'newyear', 'draft'] };
+  const THRU = { year: ['champ', 'fa', 'foreign'], srv: ['champ', 'newyear'] };
   U.adv = async mode => {
-    const S = U.S, d0 = S.day, ph0 = S.ph, y0 = S.y, mail0 = S.mid; let stop = null, n = 0; const lim = { day: 1, week: 7, game: 14, month: 31, event: 40, open: 80, end: 260, year: 420, mine: 45, srv: 700 }[mode] || 1;
+    const S = U.S, d0 = S.day, ph0 = S.ph, y0 = S.y, mail0 = S.mid; let stop = null, n = 0; const lim = { day: 1, week: 7, game: 14, month: 31, event: 40, open: 80, end: 260, year: 420, mine: 45, pog: 30, srv: 700 }[mode] || 1;
     const run = async tick => {
       while (n < lim) {
-        if (n && ((mode === 'game' && L.my(S)) || (mode === 'mine' && FC.Cr.plays(S)) || (mode === 'srv' && !S.pl[S.hero].srv))) break; const o = L.endDay(S); n++;
+        if (n && (((mode === 'game' || mode === 'pog') && L.my(S)) || (mode === 'mine' && FC.Cr.plays(S)) || (mode === 'srv' && !S.pl[S.hero].srv))) break; const o = L.endDay(S); n++;
         if (tick && n % 3 === 0) await tick(mode === 'end' ? clamp((S.day - d0) / Math.max(1, S.dt.open + 200 - d0), 0, 1) : n / lim, `${D.md(S.day)} 진행 중`);
-        const h = o.find(z => ['fired', 'draft', 'fa', 'foreign', 'champ', 'newyear', 'hero'].includes(z.k)); if (h) { stop = h; if (!(THRU[mode] || []).includes(h.k)) break; stop = null; }
-        if (o.some(z => ['open', 'post', 'review', 'allstar'].includes(z.k)) && !['end', 'year', 'srv'].includes(mode)) { stop = o[0]; break; }
+        const h = o.find(z => (S.me ? ['fired', 'draft', 'fa', 'foreign', 'champ', 'newyear'] : ['champ', 'newyear', 'hero']).includes(z.k)); if (h) { stop = h; if (!(THRU[mode] || []).includes(h.k)) break; stop = null; }
+        if (o.some(z => (S.me ? ['open', 'post', 'review', 'allstar'] : ['open', 'post', 'allstar']).includes(z.k)) && !['end', 'year', 'srv'].includes(mode)) { stop = o[0]; break; }
         if (mode === 'open' && S.ph !== 'camp') break; if (mode === 'end' && S.ph !== ph0) break;
         if (mode === 'event' && S.mid !== mail0 && S.mail.some(z => z.id > mail0 && !z.lo)) break;
         if (['day', 'week', 'game', 'mine'].includes(mode) && S.mail.some(z => z.id > mail0 && z.imp)) break;
@@ -44,7 +44,7 @@
     };
     if (lim > 7) await U.busy(`${D.md(S.day)} 진행 중`, run); else await run();
     if (U.after.adv) U.after.adv(S, d0); U.auto(S);
-    if (stop) { if (stop.k === 'fired') { U.v = 'home'; U.render(); return U.jobs(); } if (stop.k === 'draft') return U.go('draft'); if (stop.k === 'champ') return U.go('champ'); if (stop.k === 'newyear') { U.go('home'); return U.toast(`${S.y} 시즌 준비가 시작됐습니다.`); } if (stop.k === 'fa') { U.go('market', { tab: 'fa' }); return U.toast('FA 시장이 열렸습니다.'); } if (stop.k === 'foreign') { U.go('market', { tab: 'for' }); return U.toast('외국인 재계약을 정할 시기입니다.'); } if (stop.k === 'open') U.toast('개막일입니다.'); if (stop.k === 'post') U.toast('정규시즌이 끝났습니다.'); if (stop.k === 'allstar') U.toast('오늘은 올스타전입니다.'); if (stop.k === 'review' && S.me) return U.go('hist', { tab: 'me' }); if (stop.k === 'hero') return U.go('home'); }
+    if (stop) { if (stop.k === 'fired') { U.v = 'home'; U.render(); return U.jobs(); } if (stop.k === 'draft') return U.go('draft'); if (stop.k === 'champ') return U.go('champ'); if (stop.k === 'newyear') { U.go('home'); return U.toast(`${S.y} 시즌 준비가 시작됐습니다.`); } if (stop.k === 'fa') { U.go('market', { tab: 'fa' }); return U.toast('FA 시장이 열렸습니다.'); } if (stop.k === 'foreign') { U.go('market', { tab: 'for' }); return U.toast('외국인 재계약을 정할 시기입니다.'); } if (stop.k === 'open') U.toast('개막일입니다.'); if (stop.k === 'post') U.toast('정규시즌이 끝났습니다.'); if (stop.k === 'allstar') U.toast('오늘은 올스타전입니다.'); if (stop.k === 'review') return U.go('hist', { tab: 'me' }); if (stop.k === 'hero') return U.go('home'); }
     if (['pre', 'post', 'match'].includes(U.v)) U.v = 'home'; U.render(); root.scrollTo(0, 0);
   };
   A.skip = () => {
@@ -65,7 +65,7 @@
   V.home = S => {
     if (S.mode === 'ply') return U.shell(S, V.heroHome(S)); const t = S.me, T = S.T[t], tb = L.table(S), me = tb.find(x => x.id === t), m = L.nextGame(S, t), last = S.sch.filter(x => x.s === 1 && (x.h === t || x.a === t)).slice(-1)[0], err = L.check(S, t), inj = L.roster(S, t).filter(p => p.inj && !p.srv).sort(by(p => p.ov, 1)), day = m && m.d === S.day;
     let top; if (m && S.ph !== 'off') top = U.heroCard(S, m, `<div class="row wrap g8">${day ? `<button class="bt p big" data-a="go" data-v="pre">${Art.i('ball')}경기 준비</button><button class="bt g big" data-a="quick">결과만 보기</button>` : `<button class="bt p big" data-a="next">${Art.i('next')}${S.ph === 'camp' ? '한 주 진행' : '다음 날로'}</button>${S.ph === 'camp' ? '<button class="bt g big" data-a="adv" data-v="open">개막일까지</button>' : ''}`}</div>`);
-    else top = U.offCard(S);
+    else top = S.ph === 'post' ? U.poCard(S) : U.offCard(S);
     const lead = [['B', 'AVG'], ['B', 'HR'], ['B', 'RBI'], ['P', 'W'], ['P', 'ERA'], ['P', 'SO']].map(([k, n]) => [L.LEAD[k].find(x => x[0] === n)[1], n, L.lead(S, k, n, 1, t)[0]]);
     return U.shell(S, `${top}${err.length && S.ph !== 'off' ? `<div class="pn" style="margin-top:14px"><b class="bad">경기 전에 확인하세요.</b> ${err.join(' ')} <button class="lk" data-a="go" data-v="squad">선수단 열기</button> <button class="lk" data-a="fixact">자동으로 채우기</button></div>` : ''}
 <div class="cols" style="margin-top:16px"><section class="pn c4"><div class="row sp"><h2>순위</h2><button class="lk sm" data-a="go" data-v="table">전체 보기</button></div>${U.mini(S, tb, t)}</section>
@@ -151,8 +151,8 @@
     const t = L.team(S), tab = U.p.tab || 'my', mo = U.p.mo || D.m(Math.max(S.day, S.dt.open)), ms = [3, 4, 5, 6, 7, 8, 9, 10, 11].filter(x => S.sch.some(g => g.d < 9999 && D.m(g.d) === x)); let b;
     if (tab === 'my') {
       const f = D.of(S.y, mo, 1), n = D.d(D.of(S.y, mo + 1, 1) - 1), c = []; for (let i = 0; i < D.wd(f); i++) c.push('<div class="no"></div>');
-      for (let i = 0; i < n; i++) { const d = f + i, g = S.sch.find(m => m.d === d && (m.h === t || m.a === t) && m.s !== 2) || S.sch.find(m => m.d === d && (m.h === t || m.a === t)), o = g && (g.h === t ? g.a : g.h), k = g && g.s === 1 ? Math.sign(g.r[g.h === t ? 1 : 0] - g.r[g.h === t ? 0 : 1]) : 0; c.push(g ? `<button class="${g.s === 1 ? (k > 0 ? 'w' : k < 0 ? 'l' : '') : ''} ${d === S.day ? 'td' : ''}" data-a="${g.s === 1 ? 'box' : 'day'}" data-v="${g.s === 1 ? g.i : d}"><span class="mut">${i + 1}</span> ${g.k === 1 ? '<b>PO</b>' : ''}<br><b>${g.h === t ? '' : '@'}${tn(o)}</b><br>${g.s === 2 ? '취소' : g.s === 1 ? `${k > 0 ? '승' : k < 0 ? '패' : '무'} ${g.r[g.h === t ? 1 : 0]}:${g.r[g.h === t ? 0 : 1]}` : ''}</button>` : `<div class="${d === S.day ? 'td' : ''}"><span class="mut">${i + 1}</span></div>`); }
-      b = `<div class="row wrap g4" style="margin:14px 0">${ms.map(x => `<button class="bt s ${x === mo ? 'p' : ''}" data-a="mo" data-v="${x}">${x}월</button>`).join('')}</div><section class="pn"><div class="days">${D.WD.map(x => `<div class="h">${x}</div>`).join('')}${c.join('')}</div><p class="xs mut" style="margin-top:8px">@는 원정 경기입니다. 끝난 경기를 누르면 기록지가 열립니다.</p></section>`;
+      for (let i = 0; i < n; i++) { const d = f + i, g = S.sch.find(m => m.d === d && (m.h === t || m.a === t) && m.s !== 2) || S.sch.find(m => m.d === d && (m.h === t || m.a === t)), o = g && (g.h === t ? g.a : g.h), k = g && g.s === 1 ? Math.sign(g.r[g.h === t ? 1 : 0] - g.r[g.h === t ? 0 : 1]) : 0; c.push(g ? `<button class="${g.s === 1 ? (k > 0 ? 'w' : k < 0 ? 'l' : '') : ''} ${d === S.day ? 'td' : ''}" data-a="${g.s === 1 ? 'box' : 'day'}" data-v="${g.s === 1 ? g.i : d}"><span class="mut">${i + 1}${g.h === t ? '' : ' @'}</span>${g.k === 1 ? ' <b>PO</b>' : ''}<br><b>${tn(o)}</b><br>${g.s === 2 ? '취소' : g.s === 1 ? `${k > 0 ? '승' : k < 0 ? '패' : '무'} ${g.r[g.h === t ? 1 : 0]}:${g.r[g.h === t ? 0 : 1]}` : ''}</button>` : `<div class="${d === S.day ? 'td' : ''}"><span class="mut">${i + 1}</span></div>`); }
+      b = `<div class="row wrap g4" style="margin:14px 0">${ms.map(x => `<button class="bt s ${x === mo ? 'p' : ''}" data-a="mo" data-v="${x}">${x}월</button>`).join('')}</div><section class="pn"><div class="days">${D.WD.map(x => `<div class="h">${x}</div>`).join('')}${c.join('')}</div><p class="xs mut" style="margin-top:8px">날짜 옆 @는 원정 경기입니다. 끝난 경기를 누르면 기록지가 열립니다.</p></section>`;
     } else { const d = U.p.d || S.day; b = `<section class="pn" style="margin-top:14px"><div class="row sp"><button class="ib" data-a="dd" data-v="${d - 1}" aria-label="전날">${Art.i('back')}</button><h2>${D.full(d)}</h2><button class="ib" data-a="dd" data-v="${d + 1}" aria-label="다음 날">${Art.i('next')}</button></div>${U.dayL(S, d)}</section>`; }
     return U.shell(S, `${pg('일정·결과')}${U.tabs('tab', tab, [['my', `${tn(t)} 일정`], ['all', '날짜별 전체 경기']])}${b}`);
   };
@@ -170,6 +170,8 @@
   };
   U.chg.tmf = v => { U.p.tm = v; U.render(); }; U.chg.qlf = v => { U.p.q = v ? '1' : ''; U.render(); };
   U.bracket = S => `<section class="pn"><h2>포스트시즌</h2><div class="row wrap" style="align-items:stretch">${L.RN.map((x, i) => { const r = S.po.r[i]; return `<div style="flex:1 1 200px;background:var(--sf2);border-radius:11px;padding:12px"><b>${x[0]}</b>${r ? [[r.hi, 0], [r.lo, 1]].map(([id, k]) => `<div class="row sp" style="min-height:34px;${r.win && r.win !== id ? 'opacity:.5' : ''}">${U.team(id)}<b class="tn" style="font-size:20px">${r.w[k]}</b></div>`).join('') + (r.gs || []).map(g => `<div class="xs mut">${D.s(g[4])} ${tn(g[0])} ${g[1]}:${g[3]} ${tn(g[2])}</div>`).join('') : `<p class="mut sm" style="margin-top:6px">${i === 3 ? `${tn(S.po.s[0])} 대기` : i === 2 ? `${tn(S.po.s[1])} 대기` : `${tn(S.po.s[2])} 대기`}</p>`}</div>`; }).join('')}</div></section>`;
+  /* 포스트시즌에 오늘 이후 잡힌 우리 경기가 없을 때 */
+  U.poCard = S => { const t = L.team(S), P = S.po, live = P && P.s.includes(t) && !P.r.some(r => r.win && r.win !== t && (r.hi === t || r.lo === t)); return `<section class="pn"><h2>${live ? '다음 상대를 기다리고 있습니다' : '포스트시즌이 진행 중입니다'}</h2><p>${live ? '아래 단계가 끝나면 상대가 정해집니다. 그동안 투수들의 피로가 풀립니다.' : `${josa(tn(t), '은/는')} 이번 가을 야구를 마쳤습니다. 한국시리즈가 끝나면 비시즌이 시작됩니다.`}</p><div class="row wrap g8"><button class="bt p big" data-a="next">${Art.i('next')}다음 날로</button><button class="bt big" data-a="adv" data-v="${live ? 'pog' : 'end'}">${live ? '우리 경기까지' : '한국시리즈 끝까지'}</button></div></section><div style="margin-top:16px">${P ? U.bracket(S) : ''}</div>`; };
   /* 다른 팀 보기 */
   A.tm = id => { const S = U.S, T = S.T[id], t = T_(id), r = L.roster(S, id).filter(p => !p.srv), act = r.filter(p => T.act.includes(p.id)), x = L.table(S).find(z => z.id === id), f = (n, a) => `<div class="c6"><h3>${n}</h3><ul class="li sm">${a.map(p => `<li>${U.ov(p.ov)}<span class="gr">${U.pl(p)}</span><span class="mut">${U.posn(p)}</span><span class="tn hm" style="width:148px;text-align:right">${U.line(p)}</span></li>`).join('')}</ul></div>`; U.modal(`<div class="stk"><div class="row">${Art.cap(id, 56)}<div><h2>${t.full}</h2><p class="mut">${x.rk}위 · ${x.w}승 ${x.l}패 ${x.t}무 · ${FC.PARKS[t.park].n}</p></div></div>${S.me && S.me !== id && M.window(S) ? `<button class="bt" data-a="trTeam" data-v="${id}">${Art.i('swap')}트레이드 협상</button>` : ''}<div class="cols">${f('야수', act.filter(p => p.k === 'B').sort(by(p => p.ov, 1)))}${f('투수', act.filter(p => p.k === 'P').sort(by(p => p.ov, 1)))}</div></div>`); };
 })(typeof window !== 'undefined' ? window : globalThis);

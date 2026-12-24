@@ -17,8 +17,13 @@
     if (f) { const e = typeof f === 'string' ? $(f) : [...document.querySelectorAll(`[data-a="${f[0]}"]`)].find(x => (x.dataset.v || '') === f[1]); if (e) e.focus({ preventScroll: true }); }
   };
   U.toast = x => { const b = $('#toast'), d = document.createElement('div'); d.textContent = x; b.append(d); setTimeout(() => d.remove(), 3200); };
-  U.close = () => { const d = $('dialog[open]'); if (d) { d.close(); } };
-  U.modal = (html, o = {}) => { let d = $('#dlg'); if (d.open) d.close(); d.className = o.cls || ''; d.innerHTML = `${o.no ? '' : `<button class="cl" data-a="close" aria-label="닫기">${Art.i('x')}</button>`}${html}`; d.oncancel = e => { if (o.no) e.preventDefault(); }; d.onclose = () => { if (d.dataset.g === String(U.mg)) { d.innerHTML = ''; if (o.end) o.end(); } }; U.mg = (U.mg || 0) + 1; d.dataset.g = U.mg; d.showModal(); d.scrollTop = 0; return d; };
+  U.close = () => { const d = $('#dlg'); if (d && d.open) d.close(); };
+  /* 대화상자는 하나를 돌려쓴다. 닫힘 알림은 늦게 오므로 끝맺음 함수(end)를 따로 기억해 한 번만 부른다 */
+  let mEnd = null; const mFin = () => { const e = mEnd; mEnd = null; if (e) e(); };
+  U.modal = (html, o = {}) => {
+    const d = $('#dlg'); mFin(); if (d.open) d.close(); d.className = o.cls || ''; d.innerHTML = `${o.no ? '' : `<button class="cl" data-a="close" aria-label="닫기">${Art.i('x')}</button>`}${html}`;
+    d.oncancel = e => { if (o.no) e.preventDefault(); }; d.onclose = () => { if (d.open) return; d.innerHTML = ''; mFin(); }; mEnd = o.end || null; d.showModal(); d.scrollTop = 0; return d;
+  };
   U.ask = (t, b, btns) => new Promise(res => { let v = null; U.modal(`<div class="stk"><h2>${esc(t)}</h2>${b ? `<p>${b}</p>` : ''}<div class="row wrap" style="justify-content:flex-end">${btns.map((x, i) => `<button class="bt ${x[2] || ''}" data-a="_ans" data-v="${i}">${esc(x[0])}</button>`).join('')}</div></div>`, { cls: 'sm1', end: () => res(v) }); U.act._ans = i => { v = btns[i][1]; U.close(); }; });
   U.busy = async (x, fn) => { const b = document.createElement('div'); b.className = 'busy'; b.innerHTML = `<div role="status"><b></b><div class="mt"><i style="width:0"></i></div></div>`; b.querySelector('b').textContent = x; document.body.append(b); const i = b.querySelector('i'), t = b.querySelector('b'); await new Promise(r => setTimeout(r, 30)); try { return await fn((p, s) => { i.style.width = Math.round(p * 100) + '%'; if (s) t.textContent = s; return new Promise(r => setTimeout(r, 0)); }); } finally { b.remove(); } };
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const f = U.act[b.dataset.a]; if (f) { e.preventDefault(); f(b.dataset.v, b, e); } });
@@ -58,7 +63,7 @@
   const HAND = p => `${p.th === 'L' ? '좌투' : ['우투', '우투(사이드암)', '우투(언더핸드)'][p.ang || 0]}${p.bt === 'S' ? '양타' : p.bt === 'L' ? '좌타' : '우타'}`;
   U.hand = HAND;
   U.act.p = id => { const S = U.S, p = S && (S.pl[id] || (S.fm || []).find(x => x.id === id) || (S.draft && S.draft.cls.find(x => x.id === id))); if (p) U.player(p); };
-  U.player = (p, tab) => { const S = U.S; U.pt = { p, tab: tab || 'at' }; U.modal(U.phtml(), { end: () => { U.pt = null; U.redo = null; } }); U.redo = U.preload; };
+  U.player = (p, tab) => { mFin(); U.pt = { p, tab: tab || 'at' }; U.modal(U.phtml(), { end: () => { U.pt = null; U.redo = null; } }); U.redo = U.preload; };
   U.preload = () => { if (!U.pt) return; const d = $('#dlg'), y = d.scrollTop; d.innerHTML = `<button class="cl" data-a="close" aria-label="닫기">${Art.i('x')}</button>` + U.phtml(); d.scrollTop = y; };
   U.act.ptab = v => { U.pt.tab = v; U.preload(); };
   U.radarOf = p => p.k === 'P' ? [['구위', p.a.stf], ['변화구', p.a.brk], ['제구', p.a.ctl], ['무브', p.a.mov], ['체력', p.a.sta], ['멘탈', p.a.men]] : [['컨택', p.a.con], ['파워', p.a.pow], ['선구', p.a.eye], ['주력', p.a.spd], ['수비', p.a.fld], ['송구', p.a.arm]];

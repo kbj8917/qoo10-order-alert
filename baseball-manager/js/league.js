@@ -441,7 +441,7 @@
     AVG: s => s.AB ? s.H / s.AB : 0, OBP: s => s.PA ? (s.H + s.BB + s.HB) / Math.max(1, s.PA - s.SH) : 0, SLG: s => s.AB ? (s.H + s.D + 2 * s.T + 3 * s.HR) / s.AB : 0, OPS: s => L.rate.OBP(s) + L.rate.SLG(s),
     ERA: s => s.O ? s.ER * 27 / s.O : 99, WHIP: s => s.O ? (s.H + s.BB) * 3 / s.O : 99, WPCT: s => s.W + s.L ? s.W / (s.W + s.L) : 0, K9: s => s.O ? s.SO * 27 / s.O : 0, FIP: s => s.O ? (13 * s.HR + 3 * (s.BB + s.HB) - 2 * s.SO) * 3 / s.O + 3.75 : 99
   };
-  L.qual = (S, p, k) => { const t = S.st[p.t]; const g = t ? t.w + t.l + t.t : 144; return p.k === 'B' ? p.s.PA >= g * 3.1 : p.s.O >= g * 3 * (k === 'WPCT' ? .0 : 1) && (k !== 'WPCT' || p.s.W >= Math.max(3, g * .069)); };
+  L.qual = (S, p, k) => { const t = S.st[p.t]; const g = t ? t.w + t.l + t.t : 144; return p.k === 'B' ? p.s.PA >= Math.max(1, g * 3.1) : p.s.O >= Math.max(1, k === 'WPCT' ? 0 : g * 3) && (k !== 'WPCT' || p.s.W >= Math.max(3, g * .069)); };
   L.LEAD = {
     B: [['AVG', '타율', 1], ['HR', '홈런'], ['RBI', '타점'], ['H', '안타'], ['R', '득점'], ['SB', '도루'], ['OBP', '출루율', 1], ['SLG', '장타율', 1], ['OPS', 'OPS', 1], ['WAR', 'WAR'], ['D', '2루타'], ['BB', '볼넷']],
     P: [['ERA', '평균자책', 1, 1], ['W', '승리'], ['SO', '탈삼진'], ['SV', '세이브'], ['HD', '홀드'], ['WPCT', '승률', 1], ['WHIP', 'WHIP', 1, 1], ['O', '이닝'], ['QS', '퀄리티스타트'], ['WAR', 'WAR'], ['K9', '9이닝당 탈삼진', 1], ['G', '등판']]
