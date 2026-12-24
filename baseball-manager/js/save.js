@@ -33,7 +33,7 @@
     async put(id, m, d) { const g = ((V.gen[id] || 0) + 1) % 2, n = Math.ceil(d.length / CH); for (let i = 0; i < n; i++) await doc(`c-${id}-${g}-${i}`).set({ d: d.slice(i * CH, (i + 1) * CH) }); await doc('m-' + id).set({ k: 'm', m, g, n }); V.gen[id] = g; },
     async get(id) { const s = await doc('m-' + id).get(); if (!s.exists) return null; const { g, n, m } = s.data(); let d = ''; for (let i = 0; i < n; i++) { const c = await doc(`c-${id}-${g}-${i}`).get(); if (!c.exists) return null; d += c.data().d; } V.gen[id] = g; return { m, d }; },
     async all() { const q = await col().where('k', '==', 'm').get(); return q.docs.map(x => { const d = x.data(); V.gen[d.m.id] = d.g; return Object.assign({}, d.m, { cloud: 1 }); }); },
-    async del(id) { for (const g of [0, 1]) for (let i = 0; i < 4; i++) { try { await doc(`c-${id}-${g}-${i}`).delete(); } catch (e) { /* 없으면 넘어간다 */ } } try { await doc('m-' + id).delete(); } catch (e) { /* 없음 */ } }
+    async del(id) { let n = 4; try { const s = await doc('m-' + id).get(); if (s.exists) n = Math.max(4, s.data().n + 2); } catch (e) { /* 기본값으로 */ } for (const g of [0, 1]) for (let i = 0; i < n; i++) { try { await doc(`c-${id}-${g}-${i}`).delete(); } catch (e) { /* 없으면 넘어간다 */ } } try { await doc('m-' + id).delete(); } catch (e) { /* 없음 */ } }
   };
   V.gen = {};
   const merge = a => { const o = {}; for (const m of a) if (m && m.id && (!o[m.id] || o[m.id].at < m.at)) o[m.id] = m; V.metas = Object.values(o).sort((x, y) => y.at - x.at); if (V.on) V.on(); };

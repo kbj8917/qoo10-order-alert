@@ -65,7 +65,7 @@
   };
   U.after.nwm = () => { const id = U.p.t || 'HT'; U.bg('#hbg', { park: T_(id).park, home: id, away: id, time: 'dusk', crowd: .9 }, 'gate', 1200, 620); };
   A.pickc = v => { U.p.t = v; U.render(); }; U.inp.gnm = v => { U.p.nm = v; };
-  A.startm = async () => { const id = U.p.t || 'HT', nm = (U.p.nm || '').trim() || '새'; await U.busy('시즌을 준비하는 중', async tick => { await tick(.3); const S = L.create({ mode: 'mgr', me: id, name: nm }); S.cfg = { spd: 2, stop: 1, snd: 1, auto: 0 }; L.mail(S, '구단주', `${T_(id).full} 감독 취임을 환영합니다`, `구단의 올해 목표는 ${L.goalText(S.T[id].goal)}입니다. 연봉 예산은 ${FC.won(S.T[id].bud)}입니다. 개막은 ${D.md(S.dt.open)}이고, 그때까지 스프링캠프에서 선수단을 다듬을 수 있습니다.`, { imp: 1 }); L.mail(S, '수석코치', '먼저 해 두면 좋은 일', '1군 엔트리와 라인업은 코치진이 자동으로 짜 두었습니다. 라인업 화면에서 직접 바꿀 수 있고, 훈련 화면에서는 선수마다 특훈을 정할 수 있습니다. 스카우트를 보내면 상대 구단과 신인을 미리 파악합니다.', { go: 'line' }); await tick(.8); U.open(S); FC.Sv.save(S, true); }); };
+  A.startm = async () => { const id = U.p.t || 'HT', nm = (U.p.nm || '').trim() || `${T_(id).n} 감독`; await U.busy('시즌을 준비하는 중', async tick => { await tick(.3); const S = L.create({ mode: 'mgr', me: id, name: nm }); S.cfg = { spd: 2, stop: 1, snd: 1, auto: 0 }; L.mail(S, '구단주', `${T_(id).full} 감독 취임을 환영합니다`, `구단의 올해 목표는 ${L.goalText(S.T[id].goal)}입니다. 연봉 예산은 ${FC.won(S.T[id].bud)}입니다. 개막은 ${D.md(S.dt.open)}이고, 그때까지 스프링캠프에서 선수단을 다듬을 수 있습니다.`, { imp: 1 }); L.mail(S, '수석코치', '먼저 해 두면 좋은 일', '1군 엔트리와 라인업은 코치진이 자동으로 짜 두었습니다. 라인업 화면에서 직접 바꿀 수 있고, 훈련 화면에서는 선수마다 특훈을 정할 수 있습니다. 스카우트를 보내면 상대 구단과 신인을 미리 파악합니다.', { go: 'line' }); await tick(.8); U.open(S); FC.Sv.save(S, true); }); };
 
   /* ---------- 친선전 ---------- */
   const TM = [['day', '낮', [4, 10]], ['dusk', '해 질 녘', [6, 10]], ['night', '밤', [4, 13]]];
