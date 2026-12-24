@@ -308,7 +308,7 @@
     party(tm) { this.st.fx.confetti(tm, 0, 26, 34, 220); for (let i = 0; i < 8; i++) this.st.wait(.2 + i * .4).then(() => { if (!this.dead) { this.st.fx.boom((Math.random() - .5) * 100, 130, 34 + Math.random() * 18, [tm.c, '#FFD45A', '#FFFFFF'][i % 3]); this.on('boom'); } }); }
     /* 경기 끝: 이긴 팀이 모여 기뻐한다 */
     async win(top) { const st = this.st, id = ++this.hid, ok = () => id === this.hid && !this.dead; this.busy = true; if (this.dirty) this.sync(); this.hid = id; const L = Object.values(this.F), batW = !!top; void batW; L.forEach((m, i) => { const a = i / L.length * 6.283, r = 1.5 + (i % 3) * .35; m.halt(); m.a.mod = null; m.place(Math.cos(a) * r, 14.5 + Math.sin(a) * r); m.tr = m.ry = ang(-m.x, 14.5 - m.y); m.a.play(C.joy, { fade: 0, t: i * .17 % .9, loop: true }); }); st.cut({ p: [-6, 4.5, 3.0], t: [0, 14.5, 1.1], h: 2.7, w: 2.6, s: 11 }); st.go({ p: [6, 5, 2.4], t: [0, 14.5, 1.2], h: 2.5, w: 2.4, s: 11 }, 5, u => u); await st.wait(2.2); if (ok()) this.busy = false; }
-    idle() { const st = this.st; if (!this.busy) st.follow(dt => { this.ia = (this.ia || 0) + dt * .05; const a = Math.sin(this.ia) * .55; return { p: [Math.sin(a) * 60, 20 - Math.cos(a) * 66, 27], t: [0, 30, 1], h: 17, w: 18, s: 58 }; }, 2, true); }
+    idle() { const st = this.st; if (!this.busy) st.follow(dt => { this.ia = (this.ia || 0) + dt * .05; const a = Math.sin(this.ia) * .55; return { p: [Math.sin(a) * 42, 20 - Math.cos(a) * 46, 17.5], t: [0, 32, 1.5], h: 13, w: 14, s: 50 }; }, 2, true); }
   }
   const _q = new T.Quaternion(), dy1 = Q => Q[0] > 0 ? 1 : -1, z2 = ev => ev.z.ang || 0, sp1 = st => st.sp <= 2;
   Object.assign(G3, { Show, Man, POS, BASE, evOf });
