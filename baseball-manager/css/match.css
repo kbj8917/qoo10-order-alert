@@ -97,7 +97,7 @@ canvas.fc.no{background:var(--c)}
 
 /* 직접 조작: 내 타석과 투구 */
 .mx-st.hand{touch-action:none;cursor:crosshair}
-.du{position:absolute;inset:0;background:#14251A;z-index:-1;pointer-events:auto}.du canvas{width:100%;height:100%}
+.mv #mov{z-index:auto}.du{position:absolute;inset:0;background:#14251A;z-index:-1;pointer-events:auto}.du canvas{width:100%;height:100%}
 .dq{position:absolute;top:84px;left:50%;transform:translate(-50%,-8px);background:var(--hb);border-radius:5px;padding:9px 20px 11px;text-align:center;opacity:0;transition:opacity .1s,transform .14s;min-width:264px}.dq.on{opacity:1;transform:translate(-50%,0)}
 .dq>b{display:block;font:400 36px/1.1 var(--ds)}.dq>b.y{color:#FFD257}.dq>b.g{color:#7BDC96}.dq>span{font-size:16px;font-weight:600;color:var(--hm)}
 .tg{position:relative;height:12px;border-radius:2px;margin-top:10px;background:linear-gradient(90deg,#B4362B 0 12%,#C98A12 30%,#2E9E4F 44% 56%,#C98A12 70%,#B4362B 88%)}.tg i{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#fff}.tg u{position:absolute;top:-5px;width:8px;height:22px;margin-left:-4px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px #141A17}
