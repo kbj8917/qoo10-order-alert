@@ -55,33 +55,40 @@
   const R = k => (Math.random() * 2 - 1) * k, rgb = c => { const n = new T.Color(c); return [Math.pow(n.r, .4545), Math.pow(n.g, .4545), Math.pow(n.b, .4545)]; };
 
   /* ================= 무대 ================= */
+  /* 그림자 가장자리를 넓고 부드럽게: 조명이 넓은 경기장에서는 그림자가 또렷하지 않다 */
+  { const C = T.ShaderChunk, a = '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', s = C.shadowmap_pars_fragment, i = s.indexOf(a), j = s.indexOf('#elif', i + 8); if (i > 0 && j > i) C.shadowmap_pars_fragment = s.slice(0, i) + a + `
+			float fa = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( .06711056, .00583715 ) ) ) ) * 1.6; shadow = 0.; vec2 fr = shadowRadius / shadowMapSize;
+			for ( int i = 0; i < 14; i ++ ) { float r = sqrt( ( float( i ) + .5 ) / 14. ), g = fa + float( i ) * 2.39996; shadow += texture2DCompare( shadowMap, shadowCoord.xy + vec2( cos( g ), sin( g ) ) * r * fr, shadowCoord.z ); } shadow /= 14.;
+		` + s.slice(j); }
   class Stage {
     constructor() {
-      const cv = this.cv = document.createElement('canvas'); cv.className = 'g3c'; const r = this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.info.autoReset = true;
+      const cv = this.cv = document.createElement('canvas'); cv.className = 'g3c'; const r = this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.CustomToneMapping; r.info.autoReset = true; this.po = FC.G4 && FC.G4.Post ? new FC.G4.Post(r) : null;
       this.ov = document.createElement('canvas'); this.ov.className = 'g3o'; this.o2 = this.ov.getContext('2d');
-      const sc = this.sc = new T.Scene(); this.hemi = new T.HemisphereLight(); this.sun = new T.DirectionalLight(); sc.add(this.hemi, this.sun, this.sun.target); this.sun.castShadow = true; this.sun.shadow.bias = -.0007; this.sun.shadow.normalBias = .035; sc.fog = new T.Fog('#fff', 170, 1000);
-      this.cam = new T.PerspectiveCamera(30, 1.6, .25, 2400); this.v = { p: [0, -30, 14], t: [0, 20, 0], h: 10, w: 16, s: 40 }; this.fn = null; this.k = 6; this.shk = 0; this.tm = []; this.ev = new Set(); this.sp = 1; this.slow = 1; this.hur = 1; this.time = 0; this.on = false; this.q = 2; this.pr = 1; this.W = 640; this.H = 400; this.sd = new V3(.4, .8, .3);
-      this.ball = new Ball(this); this.fx = new Fx(this); this.ms = []; this.bad = 0; this.setQ();
+      const sc = this.sc = new T.Scene(); this.hemi = new T.HemisphereLight(); this.sun = new T.DirectionalLight(); this.rim = new T.DirectionalLight(); sc.add(this.hemi, this.sun, this.sun.target, this.rim, this.rim.target); this.sun.castShadow = true; this.sun.shadow.bias = -.0007; this.sun.shadow.normalBias = .035; sc.fog = new T.Fog('#fff', 170, 1000);
+      this.cam = new T.PerspectiveCamera(30, 1.6, .25, 2400); this.v = { p: [0, -30, 14], t: [0, 20, 0], h: 10, w: 16, s: 40 }; this.fn = null; this.k = 6; this.shk = 0; this.tm = []; this.ev = new Set(); this.lt = new Set(); this.sp = 1; this.slow = 1; this.hur = 1; this.time = 0; this.on = false; this.q = 2; this.pr = 1; this.W = 640; this.H = 400; this.sd = new V3(.4, .8, .3);
+      this.ball = new Ball(this); this.fx = new Fx(this); this.shoes(); this.ms = []; this.bad = 0; this.setQ();
       cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; if (this.onlost) this.onlost(); }); this.ro = new ResizeObserver(() => this.fit());
     }
     /* 화질: 0 가볍게, 1 보통, 2 좋게. 자동이면 기기에 맞춰 시작하고 느리면 내린다 */
     setQ(m) { this.mode = m == null ? (this.mode == null ? 'auto' : this.mode) : m; const q = this.mode === 'auto' ? (G3.small() ? 1 : 2) : +this.mode; this.useQ(q); }
-    useQ(q) { this.q = q; const d = root.devicePixelRatio || 1; this.pr = q === 2 ? Math.min(2, d) : q === 1 ? Math.min(1.6, d) : Math.min(1, d); const s = q === 2 ? 2048 : 1024, sh = this.sun.shadow; if (sh.mapSize.x !== s) { sh.mapSize.set(s, s); if (sh.map) { sh.map.dispose(); sh.map = null; } } const on = q > 0; if (this.sun.castShadow !== on) this.sun.castShadow = on; if (this.park) this.park.dens(q === 2 ? 1 : q === 1 ? .7 : .4); this.fit(); }
+    useQ(q) { this.q = q; const d = root.devicePixelRatio || 1; this.pr = q === 2 ? Math.min(2, d) : q === 1 ? Math.min(1.6, d) : Math.min(1, d); const s = q === 2 ? 2048 : 1024, sh = this.sun.shadow; if (sh.mapSize.x !== s) { sh.mapSize.set(s, s); if (sh.map) { sh.map.dispose(); sh.map = null; } } const on = q > 0; if (this.sun.castShadow !== on) this.sun.castShadow = on; if (this.park) { this.park.dens(q); this.park.ms(this.hdr()); } this.fit(); }
+    /* 후처리를 쓸 수 있는 화질인지 */
+    hdr() { return !!(this.po && this.po.on && this.q > 0); }
     mount(el) { this.el = el; el.append(this.cv, this.ov); this.ro.disconnect(); this.ro.observe(el); this.fit(); this.start(); }
-    unmount() { this.sh = null; this.stop(); this.ro.disconnect(); this.cv.remove(); this.ov.remove(); this.el = null; this.ev.clear(); this.fn = null; const t = this.tm; this.tm = []; t.forEach(x => x.f()); this.ball.show(false); this.fx.clear(); this.fx.tick(0); this.clearOv(); this.slow = this.hur = 1; this.calm = 0; this.post = null; }
-    fit() { if (!this.el) return; const b = this.el.getBoundingClientRect(), w = Math.max(200, Math.round(b.width)), h = Math.max(150, Math.round(b.height)); this.W = w; this.H = h; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; const d = Math.min(2, root.devicePixelRatio || 1); this.ov.width = Math.round(w * d); this.ov.height = Math.round(h * d); this.o2.setTransform(d, 0, 0, d, 0, 0); if (this.onfit) this.onfit(w, h); if (this.on) this.render(0); }
+    unmount() { this.sh = null; this.stop(); this.ro.disconnect(); this.cv.remove(); this.ov.remove(); this.el = null; this.ev.clear(); this.lt.clear(); this.fn = null; const t = this.tm; this.tm = []; t.forEach(x => x.f()); this.ball.show(false); this.fx.clear(); this.fx.tick(0); this.clearOv(); this.slow = this.hur = 1; this.calm = 0; this.post = null; }
+    fit() { if (!this.el) return; const b = this.el.getBoundingClientRect(), w = Math.max(200, Math.round(b.width)), h = Math.max(150, Math.round(b.height)); this.W = w; this.H = h; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.hdr()) this.po.size(this.cv.width, this.cv.height, this.q); else if (this.po) this.po.free(); const d = Math.min(2, root.devicePixelRatio || 1); this.ov.width = Math.round(w * d); this.ov.height = Math.round(h * d); this.o2.setTransform(d, 0, 0, d, 0, 0); if (this.onfit) this.onfit(w, h); if (this.on) this.render(0); }
     clearOv() { this.o2.save(); this.o2.setTransform(1, 0, 0, 1, 0, 0); this.o2.clearRect(0, 0, this.ov.width, this.ov.height); this.o2.restore(); }
 
     /* 구장 바꾸기. 같은 구장이면 그대로 쓴다 */
     setPark(o) {
-      const k = [o.park.id, o.home, o.away, o.time, o.crowd].join('|'); if (k !== this.pk) { if (this.park) this.park.dispose(); this.park = new G3.Park(Object.assign({ q: this.q }, o)); this.sc.add(this.park.g); this.pk = k; }
-      const E = this.park.E; this.hemi.color.set(E.hs); this.hemi.groundColor.set(E.hg); this.hemi.intensity = E.hi; this.sun.color.set(E.sun); this.sun.intensity = E.si; this.r.toneMappingExposure = E.ex; this.sc.fog.color.set(E.fog); this.r.setClearColor(E.fog); this.sd = new V3(...E.sd).normalize(); return this.park;
+      const k = [o.park.id, o.home, o.away, o.time, o.crowd].join('|'); if (k !== this.pk) { if (this.park) this.park.dispose(); this.park = new G3.Park(Object.assign({ q: this.q }, o)); this.park.ms(this.hdr()); this.sc.add(this.park.g); this.pk = k; }
+      const E = this.park.E; this.hemi.color.set(E.hs); this.hemi.groundColor.set(E.hg); this.hemi.intensity = E.hi; this.sun.color.set(E.sun); this.sun.intensity = E.si; this.r.toneMappingExposure = E.ex; this.sc.fog.color.set(E.fog); this.r.setClearColor(E.fog); this.sd = new V3(...E.sd).normalize(); this.rim.color.set(E.rc); this.rim.intensity = E.ri; this.rim.position.set(-this.sd.x * 60, 46, -this.sd.z * 60 - 8); if (FC.G4 && FC.G4.env) { this.sc.environment = FC.G4.env(this.r, E.k); if (FC.G4.setEnv) FC.G4.setEnv(E.env); } return this.park;
     }
 
     /* 정지 그림 한 장(메뉴 화면의 배경). 경기에 무대를 쓰고 있으면 그리지 않는다.
        돌려주는 값: {c 그림, at(x, y, z) → [가로 0~1, 세로 0~1]} */
     still(o, v, w, h) {
-      if (this.el || this.lost) return null; const old = [this.W, this.H]; this.setPark(o); if (o.board) this.park.score(o.board); this.W = w; this.H = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.real = 0; this.ball.show(false); this.fx.clear(); this.fx.tick(0); this.cut(v); this.park.tick(.016); this.camera(0); this.cam.updateMatrixWorld(); this.r.render(this.sc, this.cam);
+      if (this.el || this.lost) return null; const old = [this.W, this.H]; this.setPark(o); if (o.board) this.park.score(o.board); this.W = w; this.H = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.hdr()) this.po.size(w, h, this.q); this.real = 0; this.ball.show(false); this.feet([]); this.fx.clear(); this.fx.tick(0); this.cut(v); this.park.tick(.016); this.camera(0); this.cam.updateMatrixWorld(); this.draw();
       const [c, g] = cvs(w, h); g.drawImage(this.cv, 0, 0); const m = new T.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse), q = new V3(); [this.W, this.H] = old;
       return { c, at: (x, y, z = 0) => { q.set(x, z, -y).applyMatrix4(m); return [q.x * .5 + .5, -q.y * .5 + .5]; } };
     }
@@ -93,31 +100,42 @@
     wait(s) { return new Promise(f => { if (!this.on || s <= 0) return f(); this.tm.push({ t: s, f }); }); }
     until(fn) { return new Promise(f => { if (!this.on) return f(); this.tm.push({ t: 1e9, f, fn }); }); }
     every(f) { this.ev.add(f); return () => this.ev.delete(f); }
+    /* 카메라를 옮긴 뒤 그리기 직전에 */
+    late(f) { this.lt.add(f); return () => this.lt.delete(f); }
     step(real) {
       const dt = real * this.sp * this.slow * this.hur, n = Math.max(1, Math.ceil(dt / .034)); this.real = real;
       for (let i = 0; i < n; i++) { const d = dt / n; this.time += d; for (const f of this.ev) f(d); if (this.tm.length) { const go = []; this.tm = this.tm.filter(x => { x.t -= d; if (x.t <= 1e-6 || (x.fn && x.fn())) { go.push(x); return false; } return true; }); go.forEach(x => x.f()); } }
-      if (this.park) this.park.tick(real); this.camera(real * Math.min(2.2, Math.max(1, this.sp * this.hur)) * (this.slow < 1 ? .6 : 1)); this.ball.tick(dt); this.fx.tick(dt); this.render();
+      if (this.fl && (this.fl[3] *= Math.exp(-real * 7)) < .004) this.fl = null; if (this.park) this.park.tick(real); this.camera(real * Math.min(2.2, Math.max(1, this.sp * this.hur)) * (this.slow < 1 ? .6 : 1)); this.cam.updateMatrixWorld(); for (const f of this.lt) f(); this.ball.tick(dt); this.fx.tick(dt); this.render();
     }
-    render() { if (!this.park || this.lost) return; this.r.render(this.sc, this.cam); if (this.post) this.post(this.o2, this.W, this.H); }
+    render() { if (!this.park || this.lost) return; this.draw(); if (this.post) this.post(this.o2, this.W, this.H); }
+    /* 렌즈: 좁게 당겨 찍을수록 뒤가 흐려진다. v.ap 조리개 배수(0 이면 끔), v.nb 앞쪽 흐림 세기 */
+    draw() {
+      if (!this.hdr() || !this.po.rt) { this.r.render(this.sc, this.cam); return; } const E = this.park.E, v = this.v, d = Math.hypot(v.p[0] - v.t[0], v.p[1] - v.t[1], v.p[2] - v.t[2]), rf = .075 * (v.ap == null ? 1 : v.ap) / (4 * Math.max(.2, v.h)), mx = clamp(rf * .85, .003, .030), F = this.fl;
+      this.po.render(this.sc, this.cam, { exp: E.ex * (this.ex || 1), bloom: E.bl * (this.blm || 1), ao: this.q > 1 ? .85 : 0, grade: this.gr || E.gr, tint: E.ti, dof: rf > .0042 && this.lens !== false ? { f: v.fd || d, k: rf / mx, m: mx / .0165, n: v.nb == null ? .7 : v.nb } : null, flash: F && F[3] > .004 ? F : null });
+    }
+    /* 조명이 여럿인 경기장의 옅은 겹그림자와 발밑 그림자 */
+    shoes() { const N = 140, t = soft(), g = new T.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); const m = this.fm = new T.MeshBasicMaterial({ map: t, alphaMap: t, color: '#000', transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); const I = this.fs = new T.InstancedMesh(g, m, N); I.count = 0; I.frustumCulled = false; I.renderOrder = 1; this.sc.add(I); this.fo = new T.Object3D(); }
+    feet(L) { const I = this.fs, o = this.fo, k = this.park ? this.park.E.k : 'night', multi = k === 'night' || k === 'dome' || k === 'dusk'; let n = 0; for (const [x, y, z = 0, s = 1, big = 1] of L) { if (n > 134) break; o.rotation.set(0, 0, 0); o.position.set(x, z + .016, -y); o.scale.set(.95 * s, 1, .80 * s); o.updateMatrix(); I.setMatrixAt(n++, o.matrix); if (multi && big) for (let i = 0; i < 3; i++) { const a = .5 + i * 2.0 + x * .012, l = 1.7 * s; o.position.set(x + Math.sin(a) * l * .42, z + .014, -y + Math.cos(a) * l * .42); o.rotation.y = a; o.scale.set(.50 * s, 1, l); o.updateMatrix(); I.setMatrixAt(n++, o.matrix); } } I.count = n; I.instanceMatrix.needsUpdate = true; this.fm.opacity = multi ? .34 : .42; }
+    flashTo(c, a = .5) { const q = new T.Color(c); this.fl = [q.r, q.g, q.b, a]; }
     /* 느리면 화질을 한 단계씩 낮춘다 */
     meter(ms) { if (document.hidden || ms > 400) return; const a = this.ms; a.push(ms); if (a.length < 50) return; a.sort((x, y) => x - y); const m = a[30]; a.length = 0; if (this.mode !== 'auto') return; if (m > 27) this.bad++; else this.bad = Math.max(0, this.bad - .5); if (this.bad >= 2) { this.bad = 0; if (this.pr > 1.3) { this.pr = Math.max(1, this.pr * .75); this.fit(); } else if (this.q > 0) this.useQ(this.q - 1); else if (this.pr > .7) { this.pr = Math.max(.65, this.pr * .8); this.fit(); } } }
 
     /* ---------- 카메라 ----------
        보기: {p 위치, t 바라보는 곳, w/h 그 거리에서 보여야 할 반너비·반높이(m), s 그림자 반경} */
     cut(v) { this.fn = null; this.tw = null; this.use(v); }
-    use(v) { this.v = { p: v.p.slice(), t: v.t.slice(), h: v.h || 1, w: v.w || (v.h || 1) * 1.3, s: v.s || 0, r: v.r || 0, ox: v.ox || 0, oy: v.oy || 0 }; }
+    use(v) { this.v = { p: v.p.slice(), t: v.t.slice(), h: v.h || 1, w: v.w || (v.h || 1) * 1.3, s: v.s || 0, r: v.r || 0, ox: v.ox || 0, oy: v.oy || 0, ap: v.ap == null ? 1 : v.ap, nb: v.nb == null ? .7 : v.nb }; }
     /* 부드럽게 옮기기 */
-    go(v, dur = 1, e) { this.fn = null; return new Promise(f => { this.tw = { a: this.v, b: Object.assign({ w: (v.h || 1) * 1.3, s: 0, r: 0, ox: 0, oy: 0 }, v), t: 0, d: dur, e: e || (u => u * u * (3 - 2 * u)), f }; }); }
+    go(v, dur = 1, e) { this.fn = null; return new Promise(f => { this.tw = { a: this.v, b: Object.assign({ w: (v.h || 1) * 1.3, s: 0, r: 0, ox: 0, oy: 0, ap: 1, nb: .7 }, v), t: 0, d: dur, e: e || (u => u * u * (3 - 2 * u)), f }; }); }
     /* 계속 따라가기: fn() 이 돌려주는 보기로 다가간다 */
     follow(fn, k = 6, cut = true) { this.tw = null; this.fn = fn; this.k = k; if (cut) { const v = fn(0); if (v) this.use(v); } }
     camera(dt) {
-      if (this.tw) { const w = this.tw; w.t += dt; const u = clamp(w.t / w.d, 0, 1), e = w.e(u), L = (a, b) => a.map((x, i) => lerp(x, b[i], e)), a = w.a, b = w.b; this.v = { p: L(a.p, b.p), t: L(a.t, b.t), h: lerp(a.h, b.h, e), w: lerp(a.w, b.w, e), s: lerp(a.s || 0, b.s || 0, e), r: lerp(a.r || 0, b.r || 0, e), ox: lerp(a.ox || 0, b.ox || 0, e), oy: lerp(a.oy || 0, b.oy || 0, e) }; if (u >= 1) { this.tw = null; w.f(); } }
-      else if (this.fn) { const v = this.fn(dt); if (v) { const q = this.v, e = 1 - Math.exp(-this.k * dt), kp = v.kp == null ? e : 1 - Math.exp(-v.kp * dt); for (let i = 0; i < 3; i++) { q.p[i] = lerp(q.p[i], v.p[i], kp); q.t[i] = lerp(q.t[i], v.t[i], e); } q.h = lerp(q.h, v.h || 1, e); q.w = lerp(q.w, v.w || (v.h || 1) * 1.3, e); q.s = lerp(q.s, v.s || 0, e); q.r = lerp(q.r || 0, v.r || 0, e); q.ox = lerp(q.ox || 0, v.ox || 0, e); q.oy = lerp(q.oy || 0, v.oy || 0, e); } }
+      if (this.tw) { const w = this.tw; w.t += dt; const u = clamp(w.t / w.d, 0, 1), e = w.e(u), L = (a, b) => a.map((x, i) => lerp(x, b[i], e)), a = w.a, b = w.b; this.v = { p: L(a.p, b.p), t: L(a.t, b.t), h: lerp(a.h, b.h, e), w: lerp(a.w, b.w, e), s: lerp(a.s || 0, b.s || 0, e), r: lerp(a.r || 0, b.r || 0, e), ox: lerp(a.ox || 0, b.ox || 0, e), oy: lerp(a.oy || 0, b.oy || 0, e), ap: lerp(a.ap == null ? 1 : a.ap, b.ap, e), nb: lerp(a.nb == null ? .7 : a.nb, b.nb, e) }; if (u >= 1) { this.tw = null; w.f(); } }
+      else if (this.fn) { const v = this.fn(dt); if (v) { const q = this.v, e = 1 - Math.exp(-this.k * dt), kp = v.kp == null ? e : 1 - Math.exp(-v.kp * dt); for (let i = 0; i < 3; i++) { q.p[i] = lerp(q.p[i], v.p[i], kp); q.t[i] = lerp(q.t[i], v.t[i], e); } q.h = lerp(q.h, v.h || 1, e); q.w = lerp(q.w, v.w || (v.h || 1) * 1.3, e); q.s = lerp(q.s, v.s || 0, e); q.r = lerp(q.r || 0, v.r || 0, e); q.ox = lerp(q.ox || 0, v.ox || 0, e); q.oy = lerp(q.oy || 0, v.oy || 0, e); q.ap = lerp(q.ap == null ? 1 : q.ap, v.ap == null ? 1 : v.ap, e); q.nb = lerp(q.nb == null ? .7 : q.nb, v.nb == null ? .7 : v.nb, e); } }
       const v = this.v, c = this.cam, t = this.real ? (this.ct = (this.ct || 0) + dt) : 0, n = .0009 * (this.calm ? 0 : 1), d = Math.hypot(v.p[0] - v.t[0], v.p[1] - v.t[1], v.p[2] - v.t[2]), hx = (Math.sin(t * .9) + Math.sin(t * 2.3 + 1)) * n * d, hy = (Math.sin(t * .7 + 2) + Math.sin(t * 1.9)) * n * d; let sx = 0, sy = 0; if (this.shk > .001) { sx = R(this.shk) * d * .01; sy = R(this.shk) * d * .01; this.shk *= Math.exp(-dt * 7); }
       c.position.set(v.p[0], v.p[2], -v.p[1]); c.up.set(Math.sin(v.r || 0), Math.cos(v.r || 0), 0); c.lookAt(v.t[0] + hx + sx, v.t[2] + hy + sy, -v.t[1]); c.fov = clamp(2 * Math.atan(Math.max(v.h / d, v.w / d / c.aspect)) * 57.2958, 2, 86); /* ox, oy: 원근은 그대로 두고 화면만 옆·위로 민다 */ const ox = (v.ox || 0) + (this.sh ? this.sh[0] : 0), oy = (v.oy || 0) + (this.sh ? this.sh[1] : 0); if (ox || oy) c.view = { enabled: true, fullWidth: this.W, fullHeight: this.H, offsetX: -ox * this.W, offsetY: -oy * this.H, width: this.W, height: this.H }; else c.view = null; c.updateProjectionMatrix();
       /* 그림자는 보고 있는 곳 둘레에만 그린다 */
       if (this.sun.castShadow || !this.sun.position.y) { const s = clamp(v.s || Math.max(v.w, v.h) * 1.5, 5, 62), S = this.sun, k = s * 2 / S.shadow.mapSize.x * 8, x = Math.round(v.t[0] / k) * k, y = Math.round(v.t[1] / k) * k, sc = S.shadow.camera; S.position.set(x + this.sd.x * 110, this.sd.y * 110, -y + this.sd.z * 110); S.target.position.set(x, 0, -y); if (Math.abs(sc.right - s) > .01) { sc.left = -s; sc.right = s; sc.top = s; sc.bottom = -s; sc.near = 20; sc.far = 210; sc.updateProjectionMatrix(); } }
-      this.r.shadowMap.autoUpdate = true;
+      this.r.shadowMap.autoUpdate = true; { const S = this.sun.shadow; S.radius = clamp((this.park ? this.park.E.ss : .05) / (S.camera.right * 2) * S.mapSize.x, 1.1, 9); }
     }
     shake(k = 1) { this.shk = Math.max(this.shk, k); }
     /* 경기 좌표 → 화면 px (z 는 카메라 앞이면 양수) */

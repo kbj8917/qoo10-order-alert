@@ -57,7 +57,7 @@
     /* o: {home, away, park, time 'day|dusk|night', crowd, on(종류, 자료)} */
     constructor(el, o) {
       this.o = o; this.on = o.on || (() => { }); const st = this.st = G3.stage(); this.is3 = true; this.dead = false; this.men = new Map(); this.F = {}; this.R = [null, null, null]; this.B = null; this.U = {}; this.bl = { m: 'none' }; this.hid = 0; this.live = new Set();
-      st.sp = 1; st.slow = st.hur = 1; st.setPark({ park: o.park, home: o.home, away: o.away, time: o.time, crowd: o.crowd }); st.park.base = [.08, .10]; st.mount(el); this.off = st.every(dt => this.tick(dt)); st.cut(IN0);
+      st.sp = 1; st.slow = st.hur = 1; st.setPark({ park: o.park, home: o.home, away: o.away, time: o.time, crowd: o.crowd }); st.park.base = [.08, .10]; st.mount(el); const o1 = st.every(dt => this.tick(dt)), o2 = st.late(() => this.see()); this.off = () => { o1(); o2(); }; st.cut(IN0);
       this.prop = null;
     }
     stop() { if (this.dead) return; this.dead = true; this.hid++; this.off(); this.men.forEach(m => m.a.dispose()); this.men.clear(); if (this.prop) this.st.sc.remove(this.prop); this.st.unmount(); }
@@ -101,7 +101,12 @@
     hold(m, h) { if (this.hb) this.hb.ball = 0; this.hb = m.a; m.a.ball = h !== 'g'; this.ball('hand', { man: m, h: h === 'g' ? m.a.gh : m.a.thr }); }
     get bp() { return this.st.ball.p; }
 
-    tick(dt) { if (this.dead) return; const st = this.st; for (const m of this.live) { m.tick(dt); const v = m.a.root.visible = !m.off && st.sees(m.x, m.y, 1); if (v) m.a.size(st.px(m.x, m.y)); } this.moveBall(dt); if (this.pd) this.propTick(dt); }
+    tick(dt) { if (this.dead) return; const st = this.st; for (const m of this.live) m.tick(dt); this.moveBall(dt); if (this.pd) this.propTick(dt); }
+    /* 화면에 드는 선수만 그린다 */
+    see() { if (this.dead) return; const st = this.st; for (const m of this.live) { const v = m.a.root.visible = !m.off && st.sees(m.x, m.y, 1); if (v) m.a.size(st.px(m.x, m.y)); } this.shade(); }
+
+    /* 발밑 그림자: 두 발과 몸통 아래 */
+    shade() { const L = this.ft = this.ft || []; L.length = 0; for (const m of this.live) { if (!m.a.root.visible || !m.a.rig) continue; const c = Math.cos(m.ry), n = Math.sin(m.ry), g = G3.gh(m.x, m.y), k = m.a.sc || 1, f = i => { const q = m.a.rig.at(i), X = q[0] * k, Z = q[2] * k; return [m.x + X * c + Z * n, m.y - Z * c + X * n, q[1] * k]; }, a = f(G4.B.LFO), b = f(G4.B.RFO), h = Math.max(0, Math.min(a[2], b[2]) - .12); L.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, g, Math.max(.35, 1 - h * .8), 1]); for (const q of [a, b]) if (q[2] < .30) L.push([q[0], q[1], g, .42 * (1 - Math.max(0, q[2] - .11) * 3.4), 0]); } this.st.feet(L); }
 
     /* 놓은 방망이 */
     drop(m, v = [0, 0, 0], sp = 4) {

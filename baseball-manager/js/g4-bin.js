@@ -20,7 +20,7 @@
     get(name) {
       const e = S[name]; if (!e) return null; if (e.o) return e.o;
       const u = raw(e.b64), o = { meta: e.meta }; e.u = u; e.b64 = null;
-      for (const k in e.meta.m) { const [off, n, t] = e.meta.m[k]; o[k] = t === 'img' ? new Blob([u.subarray(off, off + n)], { type: u[off] === 0x89 ? 'image/png' : 'image/jpeg' }) : new T[t](u.buffer, off, n); }
+      for (const k in e.meta.m) { const [off, n, t] = e.meta.m[k]; o[k] = t === 'img' ? new Blob([u.subarray(off, off + n)], { type: u[off] === 0x89 ? 'image/png' : u[off] === 0x52 ? 'image/webp' : 'image/jpeg' }) : new T[t](u.buffer, off, n); }
       return e.o = o;
     },
     img(name, k) {
