@@ -102,6 +102,7 @@ pf = nd('park-factors').set_index('team'); PFH = {IDS.get(t, t): float(v) for t,
 # ---------- 수비와 주루 ----------
 fl = nd('fielding'); FL = {}
 for (pid, pos), g in fl.groupby(['player_id', 'position']): FL.setdefault(int(pid), {})[pos] = dict(o=int(g.outs_played.sum()), r=float(g.fielding_runs.sum()), ar=float(g.arm_runs.sum()), ao=float(g.arm_opportunities.sum()), sa=float(g.steal_attempts_against.sum()), cs=float(g.caught_stealing_above_avg.sum()))
+SBP = float(B26.sb.sum() / B26.pa.sum())  # 리그 타석당 도루
 br = nd('baserunning').groupby('player_id')[['steal_opportunities', 'sb', 'extra_base_opportunities', 'extra_bases_taken']].sum(); SBR = br.sb.sum() / br.steal_opportunities.sum(); EBR = br.extra_bases_taken.sum() / br.extra_base_opportunities.sum(); print('도루', round(SBR, 4), '추가 진루', round(EBR, 4))
 
 
@@ -138,7 +139,7 @@ def batter(pid, R):
     q = br.loc[pid] if pid in br.index else None; so, sb, eo, et = (q.steal_opportunities, q.sb, q.extra_base_opportunities, q.extra_bases_taken) if q is not None else (0, 0, 0, 0)
     sr = (sb + SBR * 60) / (so + 60); er = (et + EBR * 60) / (eo + 60); tr = (TT + M['T3'] * 60) / (nh + 60)
     spd = SPD[p0] * .7 + 3.3 + clamp((sr - SBR) * 34, -1.4, 3) + clamp((er - EBR) * 22, -2, 2) + clamp((tr - M['T3']) * 60, -1.2, 1.8)
-    a['spd'] = e.get('s', clamp(spd, 2.5, 17.8)); a['stl'] = clamp(6.4 + 62 * (sr - .012), 2.5, 19.5) if a['spd'] > 6 else clamp(5 + 40 * (sr - .02), 2, 14)
+    a['spd'] = e.get('s', clamp(spd, 2.5, 17.8)); rt = (sum(W[y] * r['SB'] for y, r in rows) + SBP * 150) / (nk + 150); a['stl'] = clamp(12.5 + math.log(max(rt * 600, 1.2) / 21) / .14, 2.5, 19.5 if a['spd'] > 7 else 11)  # 3년 타석당 도루. 게임 안에서 600타석에 21·exp(.14(도루−12.5))개를 훔친다
     f = FL.get(pid, {}).get(p0); fr = f['r'] * f['o'] / (f['o'] + 900) / max(900, f['o']) * 3900 if f and p0 != 'DH' else 0
     a['fld'] = e.get('f', sc(AVGF[p0] + OFS['fld'] + clamp(fr * .30, -4.2, 4.6)) if p0 != 'DH' else 8.5)
     am = ARM[p0] + OFS['arm'] + R.gauss(0, .7)
@@ -149,7 +150,7 @@ def batter(pid, R):
     gm = max([r['G'] for y, r in rows if y >= 2025] or [20]); a['sta'] = clamp(7 + gm / 162 * 11 + R.gauss(0, .8), 6, 19)
     if any(x in ps_ for x in ('LF', 'RF')) and len(ps_) < 3 and p0 in ('LF', 'RF', 'CF'): ps_ = ps_ + [x for x in ('LF', 'RF') if x not in ps_][:1]
     keys = ['con', 'hit', 'pow', 'gap', 'eye', 'spd', 'stl', 'fld', 'arm', 'bnt', 'men', 'sta']
-    hist = [[y, r['t']] + [int(r[z]) for z in ('G', 'PA', 'AB', 'R', 'H', 'D', 'T', 'HR', 'RBI', 'BB', 'HBP', 'SO')] for y, r in sorted(rows) if r['PA'] >= 5]
+    hist = [[y, r['t']] + [int(r[z]) for z in ('G', 'PA', 'AB', 'R', 'H', 'D', 'T', 'HR', 'RBI', 'BB', 'HBP', 'SO', 'SB')] for y, r in sorted(rows) if r['PA'] >= 5]
     return [r1(clamp(a[z], 1, 20)) for z in keys] + [round(a['hb'], 2)], ps_, hist, nk
 
 
