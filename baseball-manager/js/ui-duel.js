@@ -1,8 +1,9 @@
-/* 선수 모드 경기: 내 타석과 투구를 직접 하는 화면. 경기 중계(ui-match.js)가 부르는 함수들 */
+/* 선수 모드 경기: 내 타석과 투구를 직접 하는 화면. 경기 중계(ui-match.js)가 부르는 함수들.
+   그리는 일은 G3.Duel(3D)이나 FC.Duel2(2D)가 하고, 여기서는 입력과 진행을 맡는다 */
 (function (root) {
   'use strict';
-  const FC = root.FC, U = FC.UI, { AB, D, L, Tx, Snd, Art, esc, clamp, lerp, josa } = FC, C = FC.Cr, A = U.act, $ = U.$, tn = L.tn;
-  const LAG = 12, now = () => performance.now();
+  const FC = root.FC, U = FC.UI, { AB, D, L, Tx, Snd, Art, Face, esc, clamp, lerp } = FC, A = U.act, $ = U.$, tn = L.tn;
+  const LAG = 12, now = () => performance.now(), T_ = id => FC.TEAMS[id] || FC.TEAMS.FA;
 
   /* ---------- 언제 내가 나서는가 ---------- */
   const key = g => g.lev() >= 1.5 || !!g.bs[1] || !!g.bs[2];
@@ -13,148 +14,169 @@
   };
   /* 도루를 시도할 만한 자리에 있는가 */
   const chance = G => { const g = G.g, h = G.hero, p = G.S.pl[h], i = g.bs.findIndex(u => u && u.id === h); if (i < 0 || i > 1 || g.bs[i + 1] || p.a.stl < (i ? 13 : 9) || G.S.ply.cfg.hit === 2 || Math.abs(g.h.r - g.a.r) > 6) return null; const k = `${g.inn}${g.top}${i}`; return G.stA === k ? null : k; };
-  U.heroHold = async G => { const k = chance(G); if (!k) return; G.stA = k; const v = await new Promise(res => { G.wait = { why: '', steal: 1, res }; U.paint(G); }); if (v === 'go') G.stl = 1; else if (G.S.ply.cfg.only && !G.skip) rearm(G); };
+  U.heroHold = async G => {
+    const k = chance(G); if (!k) return; G.stA = k; const i = G.g.bs.findIndex(u => u && u.id === G.hero); G.stP = FC.Adv.steal(G.g, i);
+    if (G.f && G.f.is3) { G.f.busy = false; G.f.sync(); G.f.ready(0); G.f.st.cut(G.f.vBase(i + 1, { h: 1.9, w: 1.8 })); } const v = await new Promise(res => { G.wait = { why: '', steal: 1, res }; U.paint(G); }); if (v === 'go') G.stl = 1; else if (G.S.ply.cfg.only && !G.skip) rearm(G);
+  };
   const rearm = G => { G.skip = { k: 'hero', inn: G.g.inn, top: G.g.top, n: 1 }; };
   A.dst = v => { const G = U.G, w = G.wait; if (!w || !w.steal) return; G.wait = null; w.res(v); U.ctl(G); };
   U.heroPlay = G => { G.stA = ''; if (G.S.ply.cfg.only) rearm(G); };
   U.heroAfter = G => { const q = G.S.ply; if (G.du1) { q.dd = G.S.day; G.du1 = 0; G.sc = [G.g.a.r, G.g.h.r]; } if (q.cfg.only && !G.skip && !G.g.over) rearm(G); };
-  U.heroAbort = G => { const H = G.du; if (!H) return; H.abort = 1; if (H.res) H.res(null); if (H.wk) H.wk(); };
+  U.heroAbort = G => { const H = G.du; if (!H) return; H.abort = 1; if (H.V) H.V.ab = true; if (H.res) H.res(null); if (H.wk) H.wk(); };
 
   /* ---------- 조작부 ---------- */
   const seg = (a, cur, l) => `<div class="seg" role="group">${l.map(([v, n]) => `<button data-a="${a}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${n}</button>`).join('')}</div>`;
-  const GUESS = [['fb', '빠른 공'], ['br', '변화구'], ['zn', '존에 오면'], ['take', '지켜보기']];
+  const GUESS = [['fb', '빠른 공'], ['br', '변화구'], ['zn', '존에 오면'], ['take', '지켜보기']], MDN = { n: ['보통 스윙', ''], p: ['크게', '장타 노림'], c: ['짧게', '맞히기'] };
   U.heroCtl = G => {
     const q = G.S.ply, H = G.du, w = G.wait;
-    if (w && w.steal) { const g = G.g, i = g.bs.findIndex(u => u && u.id === G.hero); return `<div class="stk g8"><p class="b" role="status">${i + 1}루에 나갔습니다. ${i + 2}루가 비어 있습니다.</p><div class="ctl"><button class="bt p" style="min-height:50px" data-a="dst" data-v="go">${Art.i('bolt', 18)}도루 시도</button><button class="bt" style="min-height:50px" data-a="dst" data-v="no">자리 지키기</button></div></div>`; }
-    if (H && H.ph !== 'card') {
-      if (H.bat) return `<div class="stk g8">${q.cfg.hit === 1 ? `<div class="ctl" role="group" aria-label="노릴 공">${GUESS.map(([k, n]) => `<button class="bt ${H.ph === 'guess' ? 'p' : ''}" style="min-height:50px" data-a="dgs" data-v="${k}" ${H.ph === 'guess' ? '' : 'disabled'}>${n}</button>`).join('')}</div>` : `<button class="bt p big" id="dsw" data-d="sw" style="width:100%">스윙</button>`}${seg('dmd', q.cfg.md, Object.entries(AB.MD).map(([k, x]) => [k, x[0]]))}<div class="ctl">${H.canB ? '<button class="bt" data-a="dbn">번트</button>' : ''}<button class="bt" data-a="dhm">${q.cfg.hit === 1 ? '직접 치기로' : '노림수로'}</button><button class="bt" data-a="drest">이 타석 자동</button></div></div>`;
-      const s = H.s, R = Object.entries(s.p.rep).sort((a, b) => b[1][0] - a[1][0]);
-      return `<div class="stk g8"><div class="ctl pt" role="group" aria-label="구종">${R.map(([c, x]) => `<button class="bt" data-a="dpt" data-v="${c}" aria-pressed="${H.c === c}"><span><i style="background:${FC.PITCH[c].c}"></i>${FC.PITCH[c].n}</span><small>${Math.round(x[1])}km</small></button>`).join('')}</div><button class="bt p big" data-d="th" style="width:100%">${H.ph === 'mtr' ? '지금 놓기' : '던지기'}</button><div class="ctl">${!G.g.bs[0] ? '<button class="bt" data-a="dibb">고의4구</button>' : ''}<button class="bt" data-a="drest">이 타자 자동</button></div></div>`;
-    }
-    return `<div class="stk g8">${w && w.why ? `<p class="b" role="status">${esc(w.why)}</p>` : ''}<div class="ctl"><button class="bt p" style="flex:2 1 150px;min-height:50px" data-a="mgo">${w ? `${Art.i('play', 18)}진행` : `${Art.i('pause', 18)}잠깐 멈춤`}</button><button class="bt" data-a="mspd" aria-label="속도 바꾸기">${G.sp}배속</button><button class="bt" data-a="mskip">${Art.i('ff', 18)}건너뛰기</button></div><label class="row g8 sm"><input type="checkbox" data-c="donly" ${q.cfg.only ? 'checked' : ''}>내 차례만 보기</label></div>`;
+    if (w && w.steal) { const i = G.g.bs.findIndex(u => u && u.id === G.hero); return `<div class="dk-h"><p class="b" role="status">${i + 1}루에 있습니다. 도루 성공 확률은 ${Math.round((G.stP || .6) * 100)}% 정도입니다.</p><div class="dk-g g2"><button class="bt p big" data-a="dst" data-v="go">${Art.i('bolt', 20)}도루 시도</button><button class="bt big" data-a="dst" data-v="no">자리 지키기</button></div></div>`; }
+    if (!H) return null; if (H.ph === 'card') return `<div class="dk-h"><p class="mut c">${H.bat ? '타석을 준비하세요.' : '타자를 확인하고 승부를 시작하세요.'}</p></div>`;
+    if (H.bat) return `<div class="dk-h">${q.cfg.hit === 1 ? `<div class="dk-g g4" role="group" aria-label="노릴 공">${GUESS.map(([k, n]) => `<button class="bt ${H.ph === 'guess' ? 'p' : ''}" data-a="dgs" data-v="${k}" ${H.ph === 'guess' ? '' : 'disabled'}>${n}</button>`).join('')}</div>` : `<button class="bt p sw" data-d="sw">스윙</button>`}<div class="dk-c">${seg('dmd', q.cfg.md, Object.entries(MDN).map(([k, x]) => [k, x[0]]))}${H.canB ? '<button class="bt" data-a="dbn">번트</button>' : ''}<button class="bt" data-a="dhm">${q.cfg.hit === 1 ? '직접 치기' : '노림수'}</button><button class="bt" data-a="drest">이 타석 자동</button></div></div>`;
+    const R = Object.entries(H.s.p.rep).sort((a, b) => b[1][0] - a[1][0]), use = {}; for (const x of H.s.seq) use[x.c] = (use[x.c] || 0) + 1;
+    return `<div class="dk-h"><div class="dk-p" role="group" aria-label="구종">${R.map(([c, x]) => `<button class="pc3" data-a="dpt" data-v="${c}" aria-pressed="${H.c === c}"><b><i style="background:${FC.PITCH[c].c}"></i>${FC.PITCH[c].n}</b><span>${Math.round(x[1])}km/h</span><em>위력 ${Math.round(x[2])}</em></button>`).join('')}</div><button class="bt p sw" data-d="th">${H.ph === 'mtr' ? '지금 놓기' : '던지기'}</button><div class="dk-c">${!G.g.bs[0] ? '<button class="bt" data-a="dibb">고의4구</button>' : ''}<button class="bt" data-a="drest">이 타자 자동</button></div></div>`;
   };
+  U.heroCfg = S => { const q = S.ply.cfg, P = S.pl[S.hero].k === 'P', row = (t, h, d) => `<div class="stk g8"><b>${t}</b>${h}${d ? `<p class="sm mut">${d}</p>` : ''}</div>`; return `${row('난이도', U.seg('lv', String(q.lv), [['0', '쉬움'], ['1', '보통'], ['2', '어려움']], 'dcfg'), '쉬움은 위치를 자동으로 맞춰 줍니다. 어려움은 공이 빠르고 신호 원이 나오지 않습니다.')}${P ? row('내 투구', U.seg('pit', String(q.pit), [['0', '모두 직접'], ['1', '위기만'], ['2', '자동']], 'dcfg')) : row('내 타석', U.seg('hit', String(q.hit), [['0', '직접 스윙'], ['1', '노림수'], ['2', '자동']], 'dcfg'))}`; };
+  A.dcfg = (v, b) => { U.S.ply.cfg[b.dataset.k] = +v; for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); };
   U.chg.donly = v => { const G = U.G; U.S.ply.cfg.only = v ? 1 : 0; if (v && G && !G.du && !G.skip) { rearm(G); if (G.wait) A.mgo(); } };
-  const ctl = H => U.ctl(H.G), say = (a, b, c) => { const e = $('#dq'); if (e) e.innerHTML = a ? `<b class="${c || ''}">${a}</b>${b ? `<span>${b}</span>` : ''}` : ''; }, tip = x => { const e = $('#dt'); if (e) e.textContent = x || ''; };
+  const ctl = H => U.ctl(H.G);
+  /* 결과 글과 타이밍 자 */
+  const say = (a, b, c, tg) => { const e = $('#dq'); if (!e) return; e.className = a ? 'dq on' : 'dq'; if (a) e.innerHTML = `<b class="${c || ''}">${a}</b>${b ? `<span>${b}</span>` : ''}${tg ? `<div class="tg" role="img" aria-label="${tg.t}"><i></i><u style="left:${clamp(50 + tg.v * 38, 3, 97)}%"></u></div><div class="tg-l"><small>빠름</small><strong>${tg.t}</strong><small>늦음</small></div>` : ''}`; };
+  const tip = x => { const e = $('#dt'); if (e) { e.textContent = x || ''; e.className = x ? 'dtp on' : 'dtp'; } };
   const rest = (H, ms) => new Promise(r => { if (H.abort) return r(); const f = () => { clearTimeout(t); H.wk = null; r(); }, t = setTimeout(f, ms); H.wk = f; });
   const ask = (H, ph) => new Promise(r => { if (H.abort) return r(null); H.ph = ph; H.res = v => { H.res = null; r(v); }; ctl(H); });
   A.dmd = v => { U.S.ply.cfg.md = v; const H = U.G.du; if (H) { reach(H); ctl(H); } };
   A.dgs = v => { const H = U.G.du; if (H && H.ph === 'guess' && H.res) H.res(v); };
-  A.dhm = () => { const q = U.S.ply, H = U.G.du; q.cfg.hit = q.cfg.hit === 1 ? 0 : 1; if (!H) return; if (H.ph === 'guess' && H.res) H.res('sw'); H.D.aim = null; reach(H); ctl(H); U.toast(q.cfg.hit ? '노릴 공을 고르면 알아서 스윙합니다.' : '타이밍을 맞춰 직접 스윙합니다.'); };
+  A.dhm = () => { const q = U.S.ply, H = U.G.du; q.cfg.hit = q.cfg.hit === 1 ? 0 : 1; if (!H) return; if (H.ph === 'guess' && H.res) H.res('sw'); reach(H); ctl(H); U.toast(q.cfg.hit ? '노릴 공을 고르면 알아서 스윙합니다.' : '타이밍을 맞춰 직접 스윙합니다.'); };
   A.drest = () => { const H = U.G.du; if (H) { H.auto = 1; U.heroAbort(U.G); } };
-  A.dbn = () => { const H = U.G.du; if (!H || H.live || H.bunt) return; H.bunt = 1; H.D.bunt = true; H.D.draw(); U.toast('다음 공에 번트를 댑니다.'); if (H.ph === 'guess' && H.res) H.res('bunt'); };
+  A.dbn = () => { const H = U.G.du; if (!H || H.live || H.bunt) return; H.bunt = 1; H.V.bunt = true; H.V.draw(); U.toast('다음 공에 번트를 댑니다.'); if (H.ph === 'guess' && H.res) H.res('bunt'); };
   A.dgo = v => { const H = U.G.du; if (H && H.res) H.res(v || 'go'); };
   A.dpt = v => { const H = U.G.du; if (H && H.ph === 'aim') { H.c = v; ctl(H); } };
   A.dibb = () => { const H = U.G.du; if (H && H.res) H.res('ibb'); };
-  A.dhelp = () => { const H = U.G.du, b = !H || H.bat; U.modal(`<div class="stk"><h2>${b ? '타격 방법' : '투구 방법'}</h2>${b ? '<p>공이 홈플레이트에 닿는 순간 화면을 누르면 스윙합니다. 노란 원이 줄어들어 안쪽 작은 원과 겹치는 때가 맞는 순간입니다.</p><p>난이도가 보통 이상이면 공이 올 위치도 맞혀야 합니다. 누른 자리로 방망이가 나갑니다. 볼이라고 생각하면 아무것도 누르지 마세요.</p><p>키보드에서는 방향키로 조준하고 스페이스로 스윙합니다. 노림수를 쓰면 노릴 공만 고르고 스윙은 자동으로 합니다.</p>' : '<p>구종을 고르고 던질 곳을 누른 다음 던지기를 누르세요. 줄어드는 원이 노란 원과 겹치는 순간 한 번 더 누르면 원하는 곳에 정확히 들어갑니다.</p><p>빨리 누르면 공이 뜨고 늦으면 낮게 갑니다. 같은 공을 같은 곳에 계속 던지면 타자가 적응합니다. 빠른 공과 느린 공을 섞고 모서리를 노려 보세요.</p>'}</div>`, { cls: 'sm1' }); };
+  A.dhelp = () => { const H = U.G.du, b = !H || H.bat; U.modal(`<div class="stk"><h2>${b ? '타격 방법' : '투구 방법'}</h2>${b ? '<p>노란 원이 줄어들어 흰 원과 겹치는 순간에 화면을 누르면 스윙합니다. 누른 자리로 방망이가 나갑니다.</p><p>난이도가 보통 이상이면 공이 들어오는 위치에도 조준 원을 맞춰야 합니다. 볼이라고 생각하면 아무것도 누르지 마세요.</p><p>스윙이 끝나면 위쪽 자에 타이밍이 표시됩니다. 가운데 초록색에 가까울수록 정타입니다.</p><p>키보드에서는 방향키로 조준하고 스페이스로 스윙합니다. 노림수를 쓰면 노릴 공만 고르고 스윙은 자동으로 합니다.</p>' : '<p>구종을 고르고 오른쪽 조준판에서 던질 곳을 누른 다음 던지기를 누르세요. 투수가 발을 내디딜 때 줄어드는 원이 검은 원과 겹칩니다. 그 순간 한 번 더 누르면 노린 곳에 정확히 들어갑니다.</p><p>빨리 누르면 공이 뜨고 늦으면 낮게 갑니다. 조준판의 붉은 칸은 타자가 강한 코스, 푸른 칸은 약한 코스입니다.</p><p>같은 공을 같은 곳에 계속 던지면 타자가 적응합니다. 빠른 공과 느린 공을 섞어 보세요.</p>'}</div>`, { cls: 'sm1' }); };
 
   /* ---------- 화면 열고 닫기 ---------- */
   U.heroTurn = async G => {
     if (!U.heroUp(G)) return null;
     const g = G.g, S = G.S, q = S.ply, bat = g.batter.id === G.hero, pit = g.pitcher.id === G.hero; if (!bat && !pit) return null; if (bat && (g.ord || {}).def === 'ibb') return null;
-    const box = $('#mov'), st = $('.stage'); if (!box) return null; const s = AB.begin(g), sign = bat && (g.ord || {}).off === 'bunt'; if (g.ord) g.ord.off = null;
-    st.classList.add('duel'); box.innerHTML = `<div class="du"><canvas id="dc" tabindex="0" role="application" aria-label="${bat ? '타석. 방향키로 조준하고 스페이스로 스윙합니다.' : '투구. 방향키로 던질 곳을 정하고 스페이스로 던집니다.'}"></canvas><div id="dq" role="status" aria-live="polite"></div><div id="dt"></div></div>`;
-    const h = D.wd(G.m.d), Du = new FC.Duel($('#dc'), { home: g.h.id, away: g.a.id, park: g.park, night: G.m.k !== 3 && !(h === 0 || (h === 6 && D.m(G.m.d) < 6)), crowd: G.m.k === 3 ? .16 : .85 }), H = G.du = { G, D: Du, s, bat, ph: 'card', canB: bat && g.bases && g.out < 2, sign };
-    G.du1 = 1; const P = s.p, B = s.b; Du.set({ p: { th: P.th, ang: P.ang || 0, no: P.no, t: g.fld.id }, b: { side: s.side, no: B.no, n: B.n, t: g.bat.id }, top: g.top });
-    const un = bind(H); let z = null;
-    try { z = bat ? await batPA(H) : await pitPA(H); } catch (e) { z = null; if (root.console) console.error(e); }
-    un(); Du.stop(); G.du = null; if (U.G !== G) return null; const b2 = $('#mov'); if (b2) b2.innerHTML = ''; const s2 = $('.stage'); if (s2) s2.classList.remove('duel');
-    if (!z) z = AB.rest(s); if (z.np == null) z.np = s.seq.length; return { z, seq: s.seq };
+    const box = $('#mov'), st = $('#mst'); if (!box) return null; const s = AB.begin(g), sign = bat && (g.ord || {}).off === 'bunt'; if (g.ord) g.ord.off = null;
+    const D3 = G.f && G.f.is3 && FC.G3.Duel, H = G.du = { G, V: null, s, bat, ph: 'card', canB: bat && g.bases && g.out < 2, sign }; G.hand = 1; U.mLower(G); st.classList.add('hand'); G.du1 = 1; let z = null, un = null;
+    box.innerHTML = `${D3 ? '' : '<div class="du"><canvas id="dc"></canvas></div>'}<div id="dq" class="dq" role="status" aria-live="polite"></div><div id="dt" class="dtp"></div><p class="sr" id="dhow">${bat ? '타석. 방향키로 조준하고 스페이스로 스윙합니다.' : '투구. 방향키로 던질 곳을 정하고 스페이스로 던집니다.'}</p>`;
+    try {
+      const v0 = await card(H); if (!H.abort) {
+        if (D3) H.V = new FC.G3.Duel(G.f, { bat, hot: s.hot }); else { const P = s.p, B = s.b; H.V = new FC.Duel2($('#dc'), { bat, home: g.h.id, away: g.a.id, park: g.park, night: G.tod !== 'day', crowd: G.crowd }); H.V.set({ p: { th: P.th, ang: P.ang || 0, no: P.no, t: g.fld.id }, b: { side: s.side, no: B.no, n: B.n, t: g.bat.id }, top: g.top }); }
+        un = bind(H, st); z = bat ? await batPA(H, v0) : await pitPA(H);
+      }
+    } catch (e) { z = null; if (root.console) console.error(e); }
+    if (un) un(); if (H.V) H.V.stop(); G.du = null; G.hand = 0; if (U.G !== G) return null; const b2 = $('#mov'), s2 = $('#mst'); if (b2) b2.innerHTML = ''; if (s2) s2.classList.remove('hand'); U.ctl(G);
+    if (!z) { z = AB.rest(s); if (G.f && G.f.is3) G.f.busy = false; H.cut = 1; } if (z.np == null) z.np = s.seq.length; return { z, seq: s.seq, skip: H.cut };
   };
-  function bind(H) {
-    const D = H.D, cv = D.cv, pos = e => { const r = cv.getBoundingClientRect(); return D.at(e.clientX - r.left, e.clientY - r.top); };
-    const mv = e => { if (H.ph === 'card') return; if (e.pointerType === 'mouse' || e.buttons) { H.pt = pos(e); if (H.bat) aim(H, H.pt); } };
-    const dn = e => { if (H.ph === 'card' || e.button > 0) return; e.preventDefault(); const p = H.pt = pos(e), t = e.timeStamp > 1e12 ? now() : e.timeStamp || now(); if (H.bat) { aim(H, p); press(H, t, e.pointerType === 'touch'); } else if (H.ph === 'aim') { D.aim = Object.assign(D.aim || {}, p); D.draw(); } else press(H, t, e.pointerType === 'touch'); };
-    const kd = e => { if ($('dialog[open]') || H.ph === 'card') return; const k = e.key, m = { ArrowLeft: [-.17, 0], ArrowRight: [.17, 0], ArrowUp: [0, .15], ArrowDown: [0, -.15] }[k]; if (m) { e.preventDefault(); const a = H.pt || { x: 0, y: 0 }; H.pt = { x: clamp(a.x + m[0], -1.7, 1.7), y: clamp(a.y + m[1], -1.6, 1.6) }; if (H.bat) aim(H, H.pt); else if (H.ph === 'aim') { D.aim = Object.assign(D.aim || {}, H.pt); D.draw(); } } else if (k === ' ' || k === 'Enter') { const a = document.activeElement; if (a && a !== cv && a.closest && a.closest('#mct') && !a.dataset.d) return; e.preventDefault(); if (e.repeat) return; if (!H.bat && H.ph === 'aim') { if (H.res) H.res('throw'); } else press(H, e.timeStamp || now(), false, 1); } };
-    const bt = e => { const b = e.target.closest && e.target.closest('[data-d]'); if (!b) return; e.preventDefault(); if (b.dataset.d === 'sw') press(H, e.timeStamp || now(), e.pointerType === 'touch', 1); else if (H.ph === 'aim') { if (H.res) H.res('throw'); } else press(H, e.timeStamp || now(), e.pointerType === 'touch'); };
-    cv.addEventListener('pointermove', mv); cv.addEventListener('pointerdown', dn); document.addEventListener('keydown', kd); document.addEventListener('pointerdown', bt);
-    return () => { document.removeEventListener('keydown', kd); document.removeEventListener('pointerdown', bt); };
+  function bind(H, st) {
+    const V = H.V, pos = e => V.at(e.clientX, e.clientY), stp = e => e.timeStamp > 1e12 ? now() : e.timeStamp || now();
+    const set = p => { H.pt = { x: p.x, y: p.y }; if (H.bat) { if (V.aim) { V.aim.x = p.x; V.aim.y = p.y; } } else if (H.ph === 'aim') { V.aim = Object.assign(V.aim || {}, H.pt); V.draw(); } };
+    const mv = e => { if (H.ph === 'card' || (e.target.closest && e.target.closest('button'))) return; if (e.pointerType === 'mouse' ? H.bat || e.buttons : e.buttons) { const p = pos(e); if (H.bat || p.in) set(p); } };
+    const dn = e => { if (H.ph === 'card' || e.button > 0 || (e.target.closest && e.target.closest('button'))) return; e.preventDefault(); const p = pos(e), t = stp(e), tc = e.pointerType === 'touch'; if (H.bat) { set(p); press(H, t, tc); } else if (H.ph === 'aim') { if (p.in) set(p); } else press(H, t, tc); };
+    const kd = e => { const dl = $('#dlg'); if ((dl && dl.open) || H.ph === 'card') return; const k = e.key, m = { ArrowLeft: [H.bat || !V.is3 ? -.17 : .17, 0], ArrowRight: [H.bat || !V.is3 ? .17 : -.17, 0], ArrowUp: [0, .15], ArrowDown: [0, -.15] }[k]; if (m) { e.preventDefault(); const a = H.pt || { x: 0, y: H.bat ? 0 : -.3 }; set({ x: clamp(a.x + m[0], -1.7, 1.7), y: clamp(a.y + m[1], -1.6, 1.6) }); } else if (k === ' ' || k === 'Enter') { const a = document.activeElement; if (a && a.closest && a.closest('button') && !a.dataset.d) return; e.preventDefault(); if (e.repeat) return; if (!H.bat && H.ph === 'aim') { if (H.res) H.res('throw'); } else press(H, stp(e), false, 1); } else if (!H.bat && /^[1-9]$/.test(k)) { const b = document.querySelectorAll('.pc3')[+k - 1]; if (b) b.click(); } };
+    const bt = e => { const b = e.target.closest && e.target.closest('[data-d]'); if (!b) return; e.preventDefault(); if (b.dataset.d === 'sw') press(H, stp(e), e.pointerType === 'touch', 1); else if (H.ph === 'aim') { if (H.res) H.res('throw'); } else press(H, stp(e), e.pointerType === 'touch'); };
+    st.addEventListener('pointermove', mv); st.addEventListener('pointerdown', dn); document.addEventListener('keydown', kd); document.addEventListener('pointerdown', bt);
+    return () => { st.removeEventListener('pointermove', mv); st.removeEventListener('pointerdown', dn); document.removeEventListener('keydown', kd); document.removeEventListener('pointerdown', bt); };
   }
-  const lvl = H => H.G.S.ply.cfg.lv;
+  const lvl = H => H.G.S.ply.cfg.lv, winOf = H => AB.win(H.s, { md: H.G.S.ply.cfg.md, lv: lvl(H), touch: H.touch });
   /* 조준 원. 쉬움에서는 위치를 자동으로 맞춘다 */
-  const reach = H => { if (!H.bat) return; const q = H.G.S.ply.cfg, D = H.D; if (q.hit === 1 || q.lv === 0) { D.aim = null; return; } D.aim = Object.assign(D.aim || H.pt || { x: 0, y: 0 }, { r: AB.win(H.s, { md: q.md, lv: q.lv, touch: H.touch }).R, c: { n: '#fff', p: '#FFB28A', c: '#A9E3B4' }[q.md] }); };
-  const aim = (H, p) => { if (H.D.aim) { H.D.aim.x = p.x; H.D.aim.y = p.y; } };
+  const reach = H => { if (!H.bat || !H.V) return; const q = H.G.S.ply.cfg, V = H.V; if (q.hit === 1 || q.lv === 0) { V.aim = null; return; } V.aim = Object.assign(V.aim || H.pt || { x: 0, y: 0 }, { r: winOf(H).R, c: { n: '#FFFFFF', p: '#FF9C73', c: '#9BE3B0' }[q.md] }); };
   const press = (H, t, touch, btn) => { if (touch) H.touch = 1; const f = H.live; if (!f || f.hit) return; f.hit = { t: t - (touch ? 34 : LAG), touch, at: btn && lvl(H) ? H.pt || { x: 0, y: 0 } : H.pt }; f.on(f.hit); };
 
   /* ---------- 타석 시작 전 ---------- */
-  const OUT = n => n ? `${n}사` : '무사', ON = b => { const a = ['1', '2', '3'].filter((_, i) => b[i]); return a.length === 3 ? '만루' : a.length ? a.join(', ') + '루' : '주자 없음'; };
-  const today = (z, b) => b ? `${z.AB}타수 ${z.H}안타${z.HR ? ` ${z.HR}홈런` : ''}` : `${FC.ip(z.O)}이닝 ${z.R}실점 ${z.SO}탈삼진`;
+  const OUT = n => n ? `${n}사` : '무사', ON = b => { const a = ['1', '2', '3'].filter((_, i) => b[i]); return a.length === 3 ? '만루' : a.length ? a.join('·') + '루' : '주자 없음'; };
+  const today = (z, b) => b ? `${z.AB}타수 ${z.H}안타${z.HR ? ` ${z.HR}홈런` : ''}${z.SO ? ` ${z.SO}삼진` : ''}` : `${FC.ip(z.O)}이닝 ${z.R}실점 ${z.SO}탈삼진`;
+  U.hotSvg = (h, w = 74, m) => `<svg width="${w}" height="${Math.round(w * 1.14)}" viewBox="0 0 74 84" role="img" aria-label="강한 코스는 붉은색, 약한 코스는 푸른색">${h.map((v, i) => { const k = clamp(Math.abs(v), 0, 1); return `<rect x="${1 + (m ? 2 - i % 3 : i % 3) * 24}" y="${1 + Math.floor(i / 3) * 27.4}" width="24" height="27.4" fill="${v > 0 ? '#E23E34' : '#286ED6'}" fill-opacity="${k < .12 ? 0 : .12 + k * .6}" stroke="#141A17" stroke-opacity=".25"/>`; }).join('')}<rect x="1" y="1" width="72" height="82" fill="none" stroke="#141A17" stroke-width="2"/></svg>`;
   async function card(H) {
-    const { G, s, bat } = H, g = G.g, q = G.S.ply, e = document.createElement('div'), first = !q.ms['tut' + (bat ? 'B' : 'P')]; e.className = 'dcard' + (bat && s.side === 'L' ? ' l' : '');
+    const { G, s, bat } = H, g = G.g, q = G.S.ply, e = document.createElement('div'), first = !q.ms['tut3' + (bat ? 'B' : 'P')], f = G.f, P = s.p, B = s.b;
     const was = G.sc || [0, 0], got = [[g.a, 0], [g.h, 1]].filter(([x, i]) => x.r > was[i]).map(([x, i]) => `${tn(x.id)} ${x.r - was[i]}점`);
-    const sit = `<p class="sm mut">${g.inn}회${g.top ? '초' : '말'} ${OUT(g.out)} ${ON(g.bs)} · ${tn(g.a.id)} ${g.a.r} : ${g.h.r} ${tn(g.h.id)}${got.length ? `<br>그사이 ${got.join(', ')}` : ''}</p>`;
-    if (bat) { const p = s.p, z = g.fld.pit[p.id] || FC.zp(); e.innerHTML = `${sit}<div class="row sp"><h2>${esc(p.n)}</h2>${U.ov(p.ov)}</div><p class="sm">${['우완', '우완 사이드암', '우완 언더핸드'][p.ang || 0].replace('우완', p.th === 'L' ? '좌완' : '우완')} 투수 · 오늘 ${today(z, 0)}</p><ul class="rp">${Object.entries(p.rep).sort((a, b) => b[1][0] - a[1][0]).slice(0, 5).map(([c, x]) => `<li><i style="background:${FC.PITCH[c].c}"></i><span>${FC.PITCH[c].n}</span><b class="tn">${Math.round(x[1])}km</b><span class="tn mut r">${Math.round(x[0])}%</span></li>`).join('')}</ul>${H.sign ? '<p class="b warn">벤치에서 번트 사인이 나왔습니다.</p>' : first ? '<p class="sm">공이 홈플레이트에 닿는 순간 화면을 누르세요. 노란 원이 작은 원과 겹치는 때입니다.</p>' : ''}<div class="row g8">${H.sign ? '<button class="bt" data-a="dgo" data-v="swing">강공</button><button class="bt p gr" data-a="dgo" data-v="bunt" id="dgo">번트 대기</button>' : `<button class="ib" data-a="dhelp" aria-label="타격 방법">${Art.i('q')}</button><button class="bt p gr" data-a="dgo" id="dgo">타석 시작</button>`}</div>`; }
-    else { const b = s.b, z = g.bat.bat[b.id] || FC.zb(), T = [['컨택', b.a.con], ['파워', b.a.pow], ['선구안', b.a.eye], ['주력', b.a.spd]]; e.innerHTML = `${sit}<div class="row sp"><h2>${esc(b.n)}</h2>${U.ov(b.ov)}</div><p class="sm">${g.bat.idx + 1}번 타자 · ${s.side === 'L' ? '좌타' : '우타'} · ${b.s && b.s.AB ? `${FC.avg3(b.s.H, b.s.AB)} ${b.s.HR}홈런 · ` : ''}오늘 ${today(z, 1)}</p><div class="row sp" style="margin:4px 0">${T.map(([n, v]) => `<span class="c sm">${n}<br>${U.at(v)}</span>`).join('')}</div>${first ? '<p class="sm">구종과 던질 곳을 고르고 던지기를 누르세요. 줄어드는 원이 노란 원과 겹칠 때 한 번 더 누르면 정확히 들어갑니다.</p>' : ''}<div class="row g8"><button class="ib" data-a="dhelp" aria-label="투구 방법">${Art.i('q')}</button><button class="bt p gr" data-a="dgo" id="dgo">승부하기</button></div>`; }
-    $('.du').append(e); const p = ask(H, 'card'), b = $('#dgo'); if (b) b.focus({ preventScroll: true }); const v = await p; e.remove(); q.ms['tut' + (bat ? 'B' : 'P')] = 1; if (!H.abort) $('#dc').focus({ preventScroll: true }); return v;
+    const sit = `<p class="dcd-s"><b>${g.inn}회${g.top ? '초' : '말'} ${OUT(g.out)} ${ON(g.bs)}</b><span>${tn(g.a.id)} ${g.a.r} : ${g.h.r} ${tn(g.h.id)}</span></p>${got.length ? `<p class="sm mut">지난 내 차례 뒤로 ${got.join(', ')}을 냈습니다.</p>` : ''}`;
+    const x = bat ? P : B, sd = bat ? g.fld : g.bat, me = today(g.bat.bat[B.id] || FC.zb(), 1);
+    if (f && f.is3) { f.busy = true; f.hid++; f.sync(); f.busy = true; f.ready(0); const v = bat ? f.vPit() : f.vBat(0); f.st.sp = f.st.slow = f.st.hur = 1; f.st.cut(Object.assign({}, v, { h: v.h * 1.4 })); f.st.go(Object.assign({}, v, { h: v.h * 1.22 }), 6, u => u); }
+    const top = `<div class="dcd-h" style="--c:${T_(sd.id).c}">${Face.html(x, 'b', { w: 84, h: 102, t: sd.id, away: sd === g.a })}<div><h2>${esc(x.n)}</h2><p>${bat ? `${P.th === 'L' ? '좌완' : '우완'}${['', ' 사이드암', ' 언더핸드'][P.ang || 0]} 투수` : `${g.bat.idx + 1}번 타자 · ${s.side === 'L' ? '좌타' : '우타'}`}</p><p class="mut">${U.season(G.S, x)}</p><p>오늘 ${today((bat ? g.fld.pit[P.id] : g.bat.bat[B.id]) || (bat ? FC.zp() : FC.zb()), !bat)}</p></div>${U.ov(x.ov)}</div>`;
+    const mid = bat ? `<ul class="dcd-r">${Object.entries(P.rep).sort((a, b) => b[1][0] - a[1][0]).slice(0, 5).map(([c, r]) => `<li><span><i style="background:${FC.PITCH[c].c}"></i>${FC.PITCH[c].n}</span><u><b style="width:${clamp(r[0], 4, 100)}%"></b></u><em>${Math.round(r[0])}%</em><strong>${Math.round(r[1])}<small>km/h</small></strong></li>`).join('')}</ul>` : `<div class="dcd-z">${U.hotSvg(s.hot, 74, G.f && G.f.is3)}<div><p><i style="background:#E23E34"></i>강한 코스</p><p><i style="background:#286ED6"></i>약한 코스</p><div class="lt-g">${[['정확', B.a.con], ['장타', B.a.pow], ['선구', B.a.eye]].map(([n, v]) => `<div><span>${n}</span><i><u style="width:${clamp(v, 1, 20) * 5}%"></u></i></div>`).join('')}</div></div></div>`;
+    e.className = 'dcd'; e.innerHTML = `${sit}${top}${mid}${H.sign ? '<p class="b warn">벤치에서 번트 사인이 나왔습니다.</p>' : first ? `<p class="sm">${bat ? '노란 원이 줄어들어 흰 원과 겹칠 때 화면을 누르면 스윙합니다.' : '구종과 던질 곳을 고르고 던지기를 누르세요. 줄어드는 원이 검은 원과 겹칠 때 한 번 더 누르면 정확히 들어갑니다.'}</p>` : bat ? `<p class="sm mut">나는 오늘 ${me}</p>` : ''}<div class="row g8"><button class="bt ib2" data-a="dhelp" aria-label="${bat ? '타격' : '투구'} 방법">${Art.i('q')}</button>${H.sign ? '<button class="bt" data-a="dgo" data-v="swing">강공</button><button class="bt p gr" data-a="dgo" data-v="bunt" id="dgo">번트 대기</button>' : `<button class="bt" data-a="drest">자동으로</button><button class="bt p gr" data-a="dgo" id="dgo">${bat ? '타석 시작' : '승부 시작'}</button>`}</div>`;
+    $('#mov').append(e); const p = ask(H, 'card'), b = $('#dgo'); if (b) b.focus({ preventScroll: true }); const v = await p; e.remove(); q.ms['tut3' + (bat ? 'B' : 'P')] = 1; if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); return v;
   }
 
   /* ---------- 공 하나 ---------- */
-  const WIND = 920, SPD = [1.3, 1.06, .86];
-  const windup = async (H, p) => { const D = H.D; D.mitt = D.ball = D.ring = null; D.swg = 0; D.hitAt = null; await D.loop(ms => { const u = ms / WIND; D.wind = Math.min(.86, u * .86); if (!D.bunt) D.swg = clamp((u - .5) / .45, 0, 1); return u >= 1 || H.abort; }); };
-  /* 공이 날아오는 동안. decide(t) 는 'S'|'F'|'X'… 를 돌려준다. o.at: 컴퓨터 타자의 스윙 시각 */
+  const SPD = [1.28, 1, .76], LEAD = .085;
+  const flyT = (p, lv) => 1010 * 140 / p.v * SPD[lv];
+  /* 공이 날아오는 동안. 결과 r 은 'S'|'F'|'X'|'B'|'L'|'H'. o.user: 직접 치기, o.r: 미리 정해진 결과 */
   async function fly(H, p, o) {
-    const D = H.D, q = H.G.S.ply, lv = o.lv == null ? 1 : o.lv, T = 1150 * 140 / p.v * SPD[lv]; let r = null, tS = null, z = null, popped = 0, tE = 0, sw = 0;
-    const settle = x => { r = x; if (r === 'X') z = AB.push(H.s, p, r); };
-    const F = H.live = { T, on: h => { const dt = h.t - (D.t0 + T); if (!o.user || r) return; sw = 1; tS = Math.max(0, h.t - D.t0); const d = lv === 0 || !h.at ? .12 + FC.R.f(0, .22) : Math.hypot(h.at.x - p.x, (h.at.y - p.y) * 1.2); F.dt = dt; F.dl = d; F.at = h.at; settle(H.bunt ? 'X' : p.hbp ? 'S' : AB.swing(H.s, p, { dt, dl: d, md: q.cfg.md, lv, touch: h.touch })); D.hitAt = r === 'S' && lv ? h.at || p : p; Snd.whiff(); } };
-    if (o.r && 'SFX'.includes(o.r)) { sw = 1; tS = T - 75; settle(o.r); D.hitAt = r === 'S' ? { x: p.x + FC.R.f(-.5, .5), y: p.y + FC.R.f(-.7, .7) } : p; } else if (o.r) r = o.r;
-    const h0 = [.34, .54, 2][lv], rb = D.f / 4.64 * .043; let hitP = null, vel = null, tH = 0;
-    await D.loop(ms => {
-      if (H.abort) return true; const u = ms / T; D.wind = Math.min(1.15, .86 + ms / 300 * .29);
-      if (tS != null && ms >= tS && !D.bunt) { const a = ms - tS; D.swg = a < 80 ? lerp(1.2, 3, a / 80) : a < 170 ? lerp(3, 4, (a - 80) / 90) : Math.min(5, 4 + (a - 170) / 130); }
-      const con = r === 'F' || r === 'X';
-      if (con && !tH && ms >= Math.max(tS + 62, T - 40)) { tH = ms; hitP = D.path(p, Math.min(1, u)); D.spark(p, r === 'X' ? 18 : 9); Snd.bat(r === 'X' ? (p.q || 0) * .6 + .2 : -.5); if (r === 'X') { const a = (z.ang || 0) * Math.PI / 180, up = z.bt === 'G' ? -.6 : z.bt === 'L' ? 5 : z.bt === 'P' ? 26 : 17; vel = [Math.sin(a) * 62, Math.cos(a) * 62, up]; } else { const s = FC.R.p(.5) ? 1 : -1; vel = FC.R.p(.55) ? [s * 9, -3.2, 9] : [s * 34, 18, 7]; } }
-      if (tH) { const v = (ms - tH) / 520; D.ball = { p: [hitP[0] + vel[0] * v, Math.max(-3.2, hitP[1] + vel[1] * v), Math.max(.05, hitP[2] + vel[2] * v - (r === 'X' && z.bt !== 'G' ? 3 : 1.6) * v * v)], rot: ms * .03 }; D.ring = null; return ms - tH > (r === 'X' ? 470 : 430); }
-      if (u < 1.05) { D.ball = { p: D.path(p, Math.min(1.02, u)), rot: ms * .025 }; if (o.user && u > h0) { const k = clamp((u - h0) / (1 - h0), 0, 1); D.ring = { x: p.x, y: p.y, r: lerp(D.zw * .66, rb, k), r0: rb }; } return false; }
-      if (o.user && !sw && ms < T + 110) return false;
-      if (!popped) { popped = 1; tE = ms; D.ring = null; D.ball = null; if (r == null) r = AB.take(p); if (r !== 'H') D.mitt = { x: p.x, y: p.y }; Snd.mitt(); }
-      return ms - tE > 240;
+    const V = H.V, q = H.G.S.ply, lv = o.lv == null ? 1 : o.lv, T = flyT(p, lv), ld = V.is3 ? LEAD * 1000 : 0, Tp = T - ld; let r = null, z = null, tS = null, u0 = 0, tc = null, uc = 1, done = null, fb = null;
+    V.fb = null; V.con = false; V.throw(p, T);
+    const settle = x => { r = x; if (r === 'X') z = o.z || AB.push(H.s, p, r); };
+    const swing = (ms, dt, yc) => { tS = Math.max(0, ms); u0 = Math.min(V.endU, tS / T); if (r !== 'S') { tc = tS + ld + (V.is3 ? 0 : 62); uc = clamp(1 - yc / 16.7, .9, 1.06); } V.swing(p, o.md || q.cfg.md, Math.max(.05, ld / 1000)); if (r === 'S') Snd.whiff(); };
+    const F = H.live = { on: h => {
+      if (!o.user || r) return; const ms = V.ms(h.t), dt = ms - Tp, w = AB.win(H.s, { md: q.cfg.md, lv, touch: h.touch }), d = lv === 0 || !h.at ? .12 + FC.R.f(0, .22) : Math.hypot(h.at.x - p.x, (h.at.y - p.y) * 1.2);
+      if (ms < T * .16) return void (F.hit = null); /* 손을 떠나자마자 누른 것은 없던 일로 */ fb = { dt, dl: d, w: w.W, R: w.R, at: lv ? h.at : null }; settle(p.hbp ? 'S' : AB.swing(H.s, p, { dt, dl: d, md: q.cfg.md, lv, touch: h.touch })); V.hitAt = r === 'S' && lv ? h.at || p : p; swing(ms, dt, clamp(-dt / 60, -1, 1) * .45);
+    } };
+    if (o.r) { if ('SFX'.includes(o.r)) { settle(o.r); V.hitAt = p; } else r = o.r; }
+    const pre = o.r && 'SFX'.includes(o.r) ? Tp + (o.r === 'S' ? FC.R.f(-34, 40) : 0) : null, h0 = [.30, .46, 2][lv]; let held = 0;
+    await V.loop(ms => {
+      if (H.abort) return true; if (pre != null && tS == null && ms >= pre) { if (H.bunt) { tS = ms; u0 = tS / T; tc = o.r === 'S' ? null : T; uc = 1; } else swing(pre, 0, 0); }
+      if (tS == null && !held && !H.bunt && ms > T - 45 && (o.r || ms > Tp + 125)) { held = 1; V.pass(p); }
+      const u = tc != null ? lerp(u0, uc, clamp((ms - tS) / Math.max(1, tc - tS), 0, 1)) : ms / T; V.pos(Math.min(u, V.endU));
+      if (o.user && ms / T > h0 && tS == null && ms < Tp + 90) { const k = clamp((ms / Tp - h0) / (1 - h0), 0, 1.12), r0 = .30; V.rg = { x: p.x, y: p.y, r: Math.max(.03, lerp(1.35, r0, k)), r0 }; } else if (o.user) V.rg = null;
+      if (tc != null && ms >= tc) { done = 1; return true; }
+      if (tS == null && o.user && ms < Tp + 125) return false; return u >= V.endU;
     });
-    H.live = null; D.ring = null; return { r, z, dt: F.dt, dl: F.dl, at: F.at };
+    H.live = null; V.rg = null; if (H.abort) return { r: r || 'B', z };
+    if (done) { const g = r === 'X' ? (p.pf ? .95 : clamp(.5 + (p.q || 0) * .4, .2, .84)) : .2; V.contact(p, r, g); if (r === 'X' && V.is3) H.G.nb = 1; Snd.bat(r === 'X' ? (p.q || 0) * .7 + .25 : -.6, r === 'X' && z && z.dist && FC.evOf ? FC.evOf(z, H.s.b.id).v : 0); if (r === 'X') { if (fb && p.pf) { H.pf = 1; if (Snd.perfect) Snd.perfect(); } await V.out(z); } else await V.foul(); }
+    else { if (r == null) r = AB.take(p); if (r === 'H') { V.hbp(); await rest(H, 500); } else { V.grab(p); Snd.mitt(p.v); } }
+    return { r, z, fb };
   }
   const track = (a, v) => { a.push(v ? 1 : 0); if (a.length > 60) a.shift(); }, mean = a => FC.sum(a) / a.length;
-  const nameP = p => `${FC.PITCH[p.c].n} ${p.v}km`;
-  const RT = { B: ['볼', ''], L: ['스트라이크', 'y'], S: ['헛스윙', 'y'], F: ['파울', 'y'], H: ['몸에 맞는 공', ''], X: ['타격', ''] };
-  const step = (H, p, r) => { const { G, s, D } = H; D.marks.push({ x: clamp(p.x, -2.5, 2.5), y: clamp(p.y, -1.65, 1.8), r }); G.seq = s.seq; G.b = Math.min(3, s.B); G.s = Math.min(2, s.S); U.paintC(G); };
+  const nameP = p => `${FC.PITCH[p.c].n} ${p.v}km/h`;
+  const RT = { B: ['볼', 'g'], L: ['스트라이크', 'y'], S: ['헛스윙', 'y'], F: ['파울', 'y'], H: ['몸에 맞는 공', 'g'], X: ['타격', ''] };
+  const step = (H, p, r) => { const { G, s, V } = H; if (r !== 'X' || !V.is3) V.marks.push({ x: clamp(p.x, -2.3, 2.3), y: clamp(p.y, -1.75, 1.9), r }); G.seq = s.seq; G.v.b = Math.min(3, s.B); G.v.s = Math.min(2, s.S); G.v.np = s.np0 + s.seq.length; if (s.S >= 3) G.v.out = Math.min(3, G.v.out + 1); if (r !== 'X' && 'LS'.includes(r)) V.ump(s.S >= 3); if (Snd.call && 'LS'.includes(r)) Snd.call({ r, s: s.S, b: s.B }); if (r === 'F' && Snd.sigh2) Snd.sigh2(); U.paintC(G); V.draw(); };
 
   /* ---------- 타격 ---------- */
-  const early = (H, f) => { const w = AB.win(H.s, { md: H.G.S.ply.cfg.md, lv: lvl(H), touch: H.touch }), a = f.dt / w.W, b = f.dl / w.R; if (Math.abs(a) >= b || lvl(H) === 0) return a < -.8 ? '너무 빨랐습니다' : a < -.3 ? '조금 빨랐습니다' : a > .8 ? '너무 늦었습니다' : a > .3 ? '조금 늦었습니다' : '타이밍이 정확했습니다'; return b > .55 ? '공과 방망이가 떨어져 있었습니다' : '타이밍이 정확했습니다'; };
+  const TT = v => v < -1 ? '너무 빨랐습니다' : v < -.32 ? '조금 빨랐습니다' : v > 1 ? '너무 늦었습니다' : v > .32 ? '조금 늦었습니다' : '타이밍이 정확했습니다';
+  const back = (H, p, f) => { if (!f.fb) return null; const { dt, w, dl, R, at } = f.fb, v = dt / w; if (at) H.V.fb = { at, p, r: R }; const far = lvl(H) > 0 && dl / R > .55 && Math.abs(v) < .62; return { v, t: far ? (at && at.y - p.y > .25 ? '공보다 높게 휘둘렀습니다' : at && at.y - p.y < -.25 ? '공보다 낮게 휘둘렀습니다' : '공에서 옆으로 벗어났습니다') : TT(v) }; };
   const odds = s => { const r = new FC.Rng(77), n = 160; let f = 0; for (let i = 0; i < n; i++) if (AB.fb(Tx.pickPitch(s.p, s.B, s.S, r))) f++; return Math.round(f / n * 100); };
-  async function batPA(H) {
-    const { G, s, D } = H, q = G.S.ply, an = q.shop.an === G.S.y, v0 = await card(H); if (H.sign && v0 === 'bunt') { H.bunt = 1; D.bunt = true; q.tr = clamp(q.tr + .4, 0, 100); } else if (H.sign && v0 === 'swing') q.tr = clamp(q.tr - .8, 0, 100);
-    H.ph = 'live'; reach(H); ctl(H); say('');
+  async function batPA(H, v0) {
+    const { G, s, V } = H, q = G.S.ply, an = q.shop && q.shop.an === G.S.y; if (H.sign && v0 === 'bunt') { H.bunt = 1; V.bunt = true; q.tr = clamp(q.tr + .4, 0, 100); } else if (H.sign && v0 === 'swing') q.tr = clamp(q.tr - .8, 0, 100);
+    H.ph = 'live'; reach(H); ctl(H); say(''); await rest(H, 420);
     while (!H.abort) {
-      let gs = null; if (an) { const f = odds(s); tip(`예상 구종: 빠른 공 ${f}%, 변화구 ${100 - f}%`); }
-      if (q.cfg.hit === 1 && !H.bunt) { gs = await ask(H, 'guess'); if (H.abort) break; if (gs === 'sw' || gs === 'bunt') gs = null; H.ph = 'live'; ctl(H); say(''); }
-      const adj = q.sw.length >= 14 ? clamp((.46 - mean(q.sw)) * .9, -.12, .28) : 0, p = AB.pitch(s, adj); let f;
-      await windup(H, p); if (H.abort) break; say(''); reach(H);
-      if (H.bunt) { const ok = AB.inz(p) || FC.R.p(.35); D.hitAt = p; const x = await fly(H, p, { r: p.hbp ? 'H' : ok ? 'X' : 'B', lv: q.cfg.lv }); if (H.abort) break; if (x.r === 'X') { const z = G.g.bunt(s.b, !G.g.bases), l = s.seq[s.seq.length - 1], ko = z.k === 'K';
-          if (ko && s.S < 2) { l.r = 'F'; l.s = ++s.S; step(H, p, 'F'); say('번트 파울', nameP(p), 'y'); if (s.S === 2) { H.bunt = 0; D.bunt = false; } await rest(H, 640); continue; }
-          l.r = ko ? 'F' : 'X'; z.np = s.seq.length; step(H, p, l.r); return z; } f = x; }
-      else if (gs) { const r = AB.guess(s, p, { t: gs, md: q.cfg.md }); f = await fly(H, p, { r, lv: q.cfg.lv }); }
+      let gs = null; if (an) { const f = odds(s); tip(`전력 분석: 빠른 공 ${f}%, 변화구 ${100 - f}%`); }
+      if (q.cfg.hit === 1 && !H.bunt) { gs = await ask(H, 'guess'); if (H.abort) break; if (gs === 'sw' || gs === 'bunt') gs = null; H.ph = 'live'; ctl(H); }
+      const adj = q.sw.length >= 14 ? clamp((.46 - mean(q.sw)) * .9, -.12, .28) : 0, p = AB.pitch(s, adj); let f; V.fb = null; say('');
+      if (!await V.windup({ wait: FC.R.f(.28, .8) }) || H.abort) break; reach(H);
+      if (H.bunt) {
+        const ok = AB.inz(p) || FC.R.p(.35), bz = G.g.bunt(s.b, !G.g.bases), ko = bz.k === 'K', two = s.S === 2; f = await fly(H, p, { r: p.hbp ? 'H' : !ok ? 'B' : ko ? 'F' : 'X', z: bz, lv: q.cfg.lv }); if (H.abort) break;
+        if (f.r === 'X') { s.seq.push({ c: p.c, v: p.v, x: FC.r2(p.x), y: FC.r2(p.y), r: 'X', b: s.B, s: s.S }); bz.np = s.seq.length; G.seq = s.seq; U.paintC(G); return bz; }
+        if (f.r === 'F' && two) { AB.push(s, p, 'F'); bz.np = s.seq.length; s.S = 3; step(H, p, 'F'); say('번트 파울', '쓰리번트 아웃', 'y'); await rest(H, 900); return bz; } }
+      else if (gs) f = await fly(H, p, { r: AB.guess(s, p, { t: gs, md: q.cfg.md }), lv: q.cfg.lv });
       else f = await fly(H, p, { user: 1, lv: q.cfg.lv });
-      if (H.abort) break; const r = f.r, z = r === 'X' ? f.z : AB.push(s, p, r); track(q.sw, 'SFX'.includes(r)); step(H, p, r);
-      say(RT[r][0], `${nameP(p)}${f.dt != null ? ` · ${early(H, f)}` : r === 'L' || r === 'B' ? '' : ''}`, RT[r][1]); if (z) { await rest(H, r === 'X' ? 120 : 620); return z; }
-      if (H.bunt && s.S === 2) { H.bunt = 0; D.bunt = false; } await rest(H, 640);
+      if (H.abort) break; const r = f.r, z = r === 'X' ? f.z : AB.push(s, p, r), tg = back(H, p, f); track(q.sw, 'SFX'.includes(r)); if (r !== 'X') step(H, p, r); else { G.seq = s.seq; U.paintC(G); }
+      say(r === 'X' && H.pf ? '정타!' : RT[r][0], nameP(p), r === 'X' && H.pf ? 'g' : RT[r][1], tg); if (z) { await rest(H, r === 'X' ? (H.pf ? 260 : 60) : 900); return z; }
+      if (H.bunt && s.S === 2) { H.bunt = 0; V.bunt = false; } await rest(H, tg ? 1150 : 820);
     }
-    return AB.rest(s);
+    return null;
   }
 
   /* ---------- 투구 ---------- */
-  const MT = 950, MW = [430, 310, 225];
+  const MT = .95, FT = .32, MW = [430, 310, 225];
   async function pitPA(H) {
-    const { G, s, D } = H, q = G.S.ply, an = q.shop.an === G.S.y; q.zr = q.zr || []; await card(H); if (H.abort) return AB.rest(s);
-    H.c = Object.entries(s.p.rep).sort((a, b) => b[1][0] - a[1][0])[0][0]; D.aim = { x: 0, y: -.3, r: AB.spread(s), c: '#F4D23E' };
+    const { G, s, V } = H, q = G.S.ply, an = q.shop && q.shop.an === G.S.y; q.zr = q.zr || []; if (H.abort) return null;
+    H.c = Object.entries(s.p.rep).sort((a, b) => b[1][0] - a[1][0])[0][0]; const cold = s.hot.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0])[0][1]; V.aim = { x: (cold % 3 - 1) * .66, y: (1 - Math.floor(cold / 3)) * .66, r: AB.spread(s), c: '#F4D23E' }; H.pt = { x: V.aim.x, y: V.aim.y };
     while (!H.abort) {
-      if (an) { const k = AB.CT[s.B + '' + s.S]; tip(`이 카운트의 스윙 비율 ${Math.round(k[1] * 100)}%`); }
-      D.wind = 0; D.swg = 0; D.ball = null; D.aim.r = AB.spread(s); D.draw(); const v = await ask(H, 'aim'); if (H.abort || !v) break; if (v === 'ibb') return { k: 'IBB', np: 0 };
-      /* 놓는 순간 맞추기 */
-      const lv = q.cfg.lv, r0 = Math.max(9, D.aim.r * D.zw * .42); let err = null; say(''); H.ph = 'mtr'; ctl(H); const T = { x: D.aim.x, y: D.aim.y };
-      H.live = { on: h => { err = clamp((h.t - (D.t0 + MT)) / MW[lv], -1, 1); } };
-      await D.loop(ms => { const u = ms / MT; D.ring = { x: T.x, y: T.y, r: u <= 1 ? lerp(D.zw * 1.15, r0, u) : Math.max(2, r0 * (1 - (u - 1) * 2.4)), r0, c: '#fff' }; return H.abort || err != null || ms > MT + 380; });
-      H.live = null; if (H.abort) break; if (err == null) err = 1; H.ph = 'live'; ctl(H); s.zr = q.zr.length >= 14 ? mean(q.zr) : null;
-      const p = AB.release(s, { c: H.c, x: T.x, y: T.y, err }), a0 = D.aim; D.aim = Object.assign({}, a0, { dash: 1, c: 'rgba(244,210,62,.6)' }); await windup(H, p); if (H.abort) break; track(q.zr, AB.inz(p));
-      const r = AB.batAI(s, p), f = await fly(H, p, { r, lv: 1 }); D.aim = a0; if (H.abort) break; const z = r === 'X' ? f.z : AB.push(s, p, r); step(H, p, r);
-      const ab = Math.abs(err); say(RT[r][0], `${nameP(p)} · ${ab < .16 ? '정확하게 놓았습니다' : ab < .5 ? (err < 0 ? '조금 빨리 놓았습니다' : '조금 늦게 놓았습니다') : err < 0 ? '너무 빨리 놓았습니다' : '너무 늦게 놓았습니다'}`, RT[r][1]); if (z) { await rest(H, r === 'X' ? 120 : 620); return z; } await rest(H, 420);
+      if (an) { const k = AB.CT[s.B + '' + s.S]; tip(`전력 분석: 이 카운트의 스윙 비율 ${Math.round(k[1] * 100)}%`); }
+      V.aim.r = AB.spread(s); V.aim.dash = 0; V.draw(); const v = await ask(H, 'aim'); if (H.abort || !v) break; if (v === 'ibb') return { k: 'IBB', np: 0 };
+      /* 투구 동작이 이어지는 동안 놓는 순간을 맞춘다 */
+      const lv = q.cfg.lv, r0 = Math.max(.16, V.aim.r * .42), X = { x: V.aim.x, y: V.aim.y }; let err = null, ideal = 0; say(''); H.ph = 'mtr'; ctl(H); V.fb = null;
+      const go = new Promise(res => { V.windup({ wait: V.is3 && G.g.bases ? .5 : .16, on: rel => { ideal = rel - FT; } }).then(res); }), st0 = now(); let base = null; H.live = { on: h => { if (base == null) { H.live && (H.live.hit = null); return; } err = clamp((V.ms(h.t) - base - ideal * 1000) / MW[lv], -1, 1); if (Snd.tick) Snd.tick(1 - Math.abs(err)); V.rg = null; } };
+      void st0; const ring = V.is3 ? V.loop(ms => { if (!ideal) return H.abort; if (base == null) base = ms; const t = (ms - base) / 1000, u = t / ideal; if (err == null && t > ideal + FT) { err = clamp(FT * 1000 / MW[lv], 0, 1); return true; } if (err == null) V.rg = { x: X.x, y: X.y, r: u <= 1 ? lerp(1.5, r0, u) : Math.max(.03, r0 * (1 - (u - 1) * 1.6)), r0 }; return H.abort || err != null; }) : null;
+      if (!V.is3) { base = 0; ideal = .92 - FT + .16; H.live.on = h => { err = clamp((V.ms(h.t) - ideal * 1000) / MW[lv], -1, 1); V.rg = null; }; const tk = setInterval(() => { if (err != null || V.dead) return clearInterval(tk); const t = V.ms(now()) / 1000, u = t / ideal; V.rg = { x: X.x, y: X.y, r: u <= 1 ? lerp(1.5, r0, u) : Math.max(.03, r0 * (1 - (u - 1) * 1.6)), r0, c: '#fff' }; }, 16); go.then(() => clearInterval(tk)); }
+      const ok = await go; if (ring) await ring; H.live = null; V.rg = null; if (!ok || H.abort) break; if (err == null) err = clamp(FT * 1000 / MW[lv], 0, 1);
+      H.ph = 'live'; ctl(H); s.zr = q.zr.length >= 14 ? mean(q.zr) : null; const p = AB.release(s, { c: H.c, x: X.x, y: X.y, err }); V.aim.dash = 1; track(q.zr, AB.inz(p));
+      const r = AB.batAI(s, p), f = await fly(H, p, { r, lv: 0, md: s.b.a.pow > 13 ? 'p' : 'n' }); V.aim.dash = 0; if (H.abort) break; const z = r === 'X' ? f.z : AB.push(s, p, r); step(H, p, r);
+      const t = err < -.5 ? '너무 빨리 놓았습니다' : err < -.16 ? '조금 빨리 놓았습니다' : err > .5 ? '너무 늦게 놓았습니다' : err > .16 ? '조금 늦게 놓았습니다' : '정확하게 놓았습니다'; say(RT[r][0], nameP(p), RT[r][1], { v: err * 1.2, t }); if (z) { await rest(H, r === 'X' ? 60 : 900); return z; } await rest(H, 760);
     }
-    return AB.rest(s);
+    return null;
   }
 })(typeof window !== 'undefined' ? window : globalThis);

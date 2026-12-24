@@ -12,10 +12,19 @@
   AB.fb = FB;
   AB.inz = q => Math.abs(q.x) <= 1.04 && Math.abs(q.y) <= 1.04;
 
+  /* 타자가 강한 코스와 약한 코스. 아홉 칸(위에서 아래로, 포수가 보는 왼쪽에서 오른쪽으로) -1~1, 평균 0 */
+  const HZ = new Map();
+  AB.hot = (b, side) => {
+    const k = b.id + side; let z = HZ.get(k); if (z) return z; const h = i => FC.hash(k + 'z' + i) % 1000 / 1000 - .5, o = side === 'R' ? 1 : -1, pull = (b.a.pow - b.a.con) * .035, low = h('l') * .9; z = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const x = (c - 1) * o; z.push((r === 1 && c === 1 ? .55 : r === 1 || c === 1 ? .12 : -.22) - x * (pull + h('p') * .5) + (r - 1) * low + h(r * 3 + c) * .75); }
+    const m = z.reduce((a, v) => a + v, 0) / 9; z = z.map(v => clamp(r2(v - m), -1, 1)); if (HZ.size > 400) HZ.clear(); HZ.set(k, z); return z;
+  };
+  const hz = (s, q) => AB.inz(q) ? s.hot[clamp(Math.floor((1 - q.y) * 1.5), 0, 2) * 3 + clamp(Math.floor((q.x + 1) * 1.5), 0, 2)] : 0;
+
   /* 타석 시작. out: 타자 바깥쪽 방향 */
   AB.begin = g => {
     const b = g.batter, p = g.pitcher, c = g.ctx(b, p), st = g.fld.pst;
-    return { g, b, p, c, side: c.side, out: c.side === 'R' ? 1 : -1, B: 0, S: 0, seq: [], np0: st.np, lim: st.lim, kL: logit(c.k) - logit(.1944), bL: logit(c.bb) - logit(.0935), last: null };
+    return { g, b, p, c, side: c.side, out: c.side === 'R' ? 1 : -1, B: 0, S: 0, seq: [], np0: st.np, lim: st.lim, hot: AB.hot(b, c.side), kL: logit(c.k) - logit(.1944), bL: logit(c.bb) - logit(.0935), last: null };
   };
   const tired = s => Math.max(0, (s.np0 + s.seq.length) / s.lim - .8) * 6;
 
@@ -41,7 +50,7 @@
     const r = s.g.r, u = e / .62; q.e = e;
     if (e > 1) return 'S';
     if (r.next() < (u > 1 ? .8 : .1 + .12 * u)) return 'F';
-    q.q = clamp((u > 1 ? -.85 : 1.05 - 1.8 * u * u) - (AB.inz(q) ? 0 : .22), -1, 1); q.dir = clamp(dir, -1, 1);
+    q.q = clamp((u > 1 ? -.85 : 1.05 - 1.8 * u * u) - (AB.inz(q) ? 0 : .22) + hz(s, q) * .08, -1, 1); q.pf = u < .36 ? 1 : 0; q.dir = clamp(dir, -1, 1);
     if (md === 'p') q.hm = 1.55; else if (md === 'c') { q.hm = .55; q.ha = .05; }
     return 'X';
   };
@@ -80,9 +89,9 @@
     const dv = pr ? Math.abs(pr.v - q.v) : 0, same = pr && pr.c === q.c && Math.hypot(pr.x - q.x, pr.y - q.y) < .55;
     const zr = s.zr == null ? 0 : clamp(s.zr - .5, -.1, .3), ls = inz ? ZIN + SW[cn] + (dx < .55 ? .3 : -.12) + zr * 2.4 : ZOUT + SW[cn] + 1.05 - far * 2.75 - s.bL * .5 + (!fb && q.y < -1 ? .2 : 0);
     if (r.next() >= sig(ls)) return inz ? 'L' : 'B';
-    const rp = (s.p.rep[q.c] || [0, 0, 10])[2], w = sig(logit(inz ? .128 : .378) - .42 + s.kL * .8 + (rp - (s.p.a.stf + s.p.a.brk) / 2) * .035 + (ql - .6) * .85 + (dv >= 12 ? .26 : 0) - (same ? .34 : 0) + (dx > .75 ? .16 : -.16) + (fb && q.y > .6 ? .15 : 0));
+    const rp = (s.p.rep[q.c] || [0, 0, 10])[2], w = sig(logit(inz ? .128 : .378) - .42 + s.kL * .8 + (rp - (s.p.a.stf + s.p.a.brk) / 2) * .035 + (ql - .6) * .85 + (dv >= 12 ? .26 : 0) - (same ? .34 : 0) + (dx > .75 ? .16 : -.16) + (fb && q.y > .6 ? .15 : 0) - hz(s, q) * .30);
     const x = r.next(); if (x < w) return 'S'; if (x < w + (1 - w) * (inz ? .46 : .56)) return 'F';
-    q.q = clamp(r.g(.05 + (dx < .45 ? .34 : dx > .75 ? -.2 : 0) - (inz ? 0 : .3) - (ql - .6) * .35 + (same ? .1 : 0) - (dv >= 12 ? .06 : 0), .42), -1, 1);
+    q.q = clamp(r.g(.05 + (dx < .45 ? .34 : dx > .75 ? -.2 : 0) - (inz ? 0 : .3) - (ql - .6) * .35 + (same ? .1 : 0) - (dv >= 12 ? .06 : 0) + hz(s, q) * .17, .42), -1, 1);
     q.dir = clamp(r.g(q.x * s.out * .35 + (fb ? .12 : -.2), .5), -1, 1);
     return 'X';
   };

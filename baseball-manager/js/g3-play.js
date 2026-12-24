@@ -94,7 +94,7 @@
     hold(m, h) { this.ball('hand', { man: m, h: h === 'g' ? m.a.gh : m.a.thr }); }
     get bp() { return this.st.ball.p; }
 
-    tick(dt) { if (this.dead) return; const st = this.st; for (const m of this.live) { m.tick(dt); m.a.root.visible = st.sees(m.x, m.y, 1); } this.moveBall(dt); if (this.pd) this.propTick(dt); }
+    tick(dt) { if (this.dead) return; const st = this.st; for (const m of this.live) { m.tick(dt); m.a.root.visible = !m.off && st.sees(m.x, m.y, 1); } this.moveBall(dt); if (this.pd) this.propTick(dt); }
 
     /* 놓은 방망이 */
     drop(m, v = [0, 0, 0], sp = 4) { const a = m.a; if (!a.bat || a.batFree) return; if (!this.prop) { this.prop = new T.Mesh(G3.geo.bat(), G3.batMat(a.look.bat)); this.prop.castShadow = true; this.st.sc.add(this.prop); } const p = this.prop; p.material = G3.batMat(a.look.bat); a.root.updateMatrixWorld(true); a.bat.updateWorldMatrix(true, false); p.position.setFromMatrixPosition(a.bat.matrixWorld); p.quaternion.setFromRotationMatrix(a.bat.matrixWorld); p.scale.setScalar(a.sc); p.visible = true; a.batFree = true; a.bat.visible = false; this.pd = { v: v.slice(), w: sp, ax: new V3(Math.random() - .5, .4, Math.random() - .5).normalize(), t: 0 }; }
