@@ -40,19 +40,22 @@
       if (dome) { sk.addColorStop(0, '#3B4147'); sk.addColorStop(1, '#596067'); } else if (night) { sk.addColorStop(0, '#0E1B2E'); sk.addColorStop(.7, '#23395A'); sk.addColorStop(1, '#4A5C78'); } else { sk.addColorStop(0, '#4FA3DE'); sk.addColorStop(1, '#BFE3F5'); }
       g.fillStyle = sk; g.fillRect(0, 0, W, H);
       if (!dome && !night) { g.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 4; i++) { const x = R.f(0, W), y = R.f(4, H * .1), s = R.f(16, 34); g.beginPath(); g.ellipse(x, y, s * 1.6, s * .42, 0, 0, 7); g.ellipse(x + s * .6, y - s * .25, s * .8, s * .42, 0, 0, 7); g.fill(); } }
-      /* 관중석: 담장 뒤 2단 */
-      const ring = (r0, z0, r1, z1, a0, a1, col) => { const p = []; for (let a = a0; a <= a1; a += 3) { const f = this.fence(clamp(a, -45, 45)); p.push([...this.pol(a, f + r0), z0]); } for (let a = a1; a >= a0; a -= 3) { const f = this.fence(clamp(a, -45, 45)); p.push([...this.pol(a, f + r1), z1]); } path(p); g.fillStyle = col; g.fill(); };
+      /* 관중석: 담장 뒤 2단. 파울 지역 쪽은 넓게 물러나며 옆으로 이어진다 */
+      const rim = a => lerp(this.fence(clamp(a, -45, 45)), 128, clamp((Math.abs(a) - 52) / 10, 0, 1)), SA = 99;
+      const ring = (r0, z0, r1, z1, a0, a1, col) => { const p = []; for (let a = a0; a <= a1; a += 3) p.push([...this.pol(a, rim(a) + r0), z0]); for (let a = a1; a >= a0; a -= 3) p.push([...this.pol(a, rim(a) + r1), z1]); path(p); g.fillStyle = col; g.fill(); };
       const st = night ? ['#2A3038', '#343B45', '#20252C'] : ['#8D959C', '#A9B0B6', '#6F777E'];
-      ring(1, 2, 34, 17, -60, 60, st[0]); ring(34, 17, 36, 21, -60, 60, st[2]); ring(36, 21, 62, 36, -60, 60, st[1]);
+      ring(1, 2, 34, 17, -SA, SA, st[0]); ring(34, 17, 36, 21, -SA, SA, st[2]); ring(36, 21, 62, 36, -SA, SA, st[1]);
       /* 관중 */
       const crowd = [t.c, t.c, '#F2F3F4', this.away.c, '#E9C9A8', '#C9CED4', t.c2]; const full = this.o.crowd == null ? .8 : this.o.crowd;
       const cs = this.o.eye ? .5 : .85, cn = this.o.eye ? 1.6 : 1;
-      for (const [r0, z0, r1, z1, n] of [[2, 3, 33, 16.5, Math.round(9 * cn)], [37, 22, 61, 35, 7]]) for (let k = n - 1; k >= 0; k--) for (let a = -58; a <= 58; a += cs) { if (!R.p(full)) continue; const u = (k + R.f(.2, .8)) / n, f = this.fence(clamp(a, -45, 45)), [x, y] = this.pol(a + R.f(-.3, .3), f + lerp(r0, r1, u)), q = this.pr(x, y, lerp(z0, z1, u) + 1); if (q[1] < 0 || q[0] < 0 || q[0] > W) continue; g.fillStyle = R.pick(crowd); g.globalAlpha = night ? .78 : .95; const s = Math.max(1.1, q[2] * .62); if (s < 5) g.fillRect(q[0], q[1], s, s * 1.25); else { g.beginPath(); g.ellipse(q[0], q[1] + s * .55, s * .5, s * .62, 0, 0, 7); g.fill(); g.fillStyle = SKIN[(a * 20 + k * 7 | 0) & 3]; g.beginPath(); g.arc(q[0], q[1] - s * .22, s * .3, 0, 7); g.fill(); } } g.globalAlpha = 1;
+      for (const [r0, z0, r1, z1, n] of [[2, 3, 33, 16.5, Math.round(9 * cn)], [37, 22, 61, 35, 7]]) for (let k = n - 1; k >= 0; k--) for (let a = 2 - SA; a <= SA - 2; a += cs) { if (!R.p(full)) continue; const u = (k + R.f(.2, .8)) / n, f = rim(a), [x, y] = this.pol(a + R.f(-.3, .3), f + lerp(r0, r1, u)), q = this.pr(x, y, lerp(z0, z1, u) + 1); if (q[1] < 0 || q[0] < 0 || q[0] > W) continue; g.fillStyle = R.pick(crowd); g.globalAlpha = night ? .78 : .95; const s = Math.max(1.1, q[2] * .62); if (s < 5) g.fillRect(q[0], q[1], s, s * 1.25); else { g.beginPath(); g.ellipse(q[0], q[1] + s * .55, s * .5, s * .62, 0, 0, 7); g.fill(); g.fillStyle = SKIN[(a * 20 + k * 7 | 0) & 3]; g.beginPath(); g.arc(q[0], q[1] - s * .22, s * .3, 0, 7); g.fill(); } } g.globalAlpha = 1;
       /* 타석 화면: 공이 잘 보이도록 가운데 담장 뒤에 짙은 벽을 세운다 */
       if (this.o.eye) { const p = []; for (let a = -7; a <= 7; a += 1) p.push([...this.pol(a, this.fence(a) + 6), 2]); for (let a = 7; a >= -7; a -= 1) p.push([...this.pol(a, this.fence(a) + 6), 12.5]); path(p); g.fillStyle = dome ? '#25352C' : night ? '#1B3427' : '#2C5540'; g.fill(); }
       /* 파울 지역 바닥, 외야 잔디 */
       const gr = night ? ['#2F7A3D', '#36874A', '#2A6E37'] : ['#4FA24A', '#5BB155', '#459441'];
-      path([[-150, -40], [150, -40], [110, 78], [72, 74], [0, 60], [-72, 74], [-110, 78]]); g.fillStyle = gr[2]; g.fill();
+      path([[-150, -40], [150, -40], [112, 70], [77, 62], [0, 60], [-77, 62], [-112, 70]]); g.fillStyle = gr[2]; g.fill();
+      /* 파울 지역을 두르는 담장 */
+      for (const s of [-1, 1]) { const e = this.pol(51, this.fence(45)), P = [e, [112, 70], [150, -40]]; for (let i = 0; i < 2; i++) { const n = i ? 24 : 7; for (let k = 0; k < n; k++) { const q = u => [s * lerp(P[i][0], P[i + 1][0], u), lerp(P[i][1], P[i + 1][1], u)], A = q(k / n), B = q((k + 1) / n), h = lerp(this.park.w || 3, 2, i ? 1 : k / n), h2 = lerp(this.park.w || 3, 2, i ? 1 : (k + 1) / n); path([[...A, 0], [...B, 0], [...B, h2], [...A, h]]); g.fillStyle = sh(t.c, (k + i) % 2 ? -.12 : -.2); g.fill(); } } }
       const wed = (a0, a1, r0, r1, col) => { const p = []; for (let a = a0; a <= a1 + .01; a += 1.5) p.push(this.pol(a, typeof r1 === 'function' ? r1(a) : r1)); for (let a = a1; a >= a0 - .01; a -= 1.5) p.push(this.pol(a, r0)); path(p); g.fillStyle = col; g.fill(); };
       wed(-51, 51, 0, a => this.fence(clamp(a, -45, 45)), gr[0]);
       for (let i = 0; i < 17; i++) if (i % 2) wed(-51 + i * 6, -45 + i * 6, 30, a => this.fence(clamp(a, -45, 45)), gr[1]);
