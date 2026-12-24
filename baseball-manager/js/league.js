@@ -6,7 +6,8 @@
   const TID = FC.TID, DP = (S, k) => FC.Dp ? FC.Dp.pk(S, k) : 0;
   Object.assign(FC.TEAMS, {
     DR: { id: 'DR', n: '드림', full: '드림 올스타', nick: '', city: '', cap: 'D', c: '#2B4C9B', c2: '#F3F5F8', ink: '#FFFFFF', al: '#2B4C9B', ad: '#8FB2FF', park: 'JAM' },
-    NA: { id: 'NA', n: '나눔', full: '나눔 올스타', nick: '', city: '', cap: 'N', c: '#B3202C', c2: '#F3F5F8', ink: '#FFFFFF', al: '#B3202C', ad: '#FF8B8F', park: 'JAM' }
+    NA: { id: 'NA', n: '나눔', full: '나눔 올스타', nick: '', city: '', cap: 'N', c: '#B3202C', c2: '#F3F5F8', ink: '#FFFFFF', al: '#B3202C', ad: '#FF8B8F', park: 'JAM' },
+    MY: { id: 'MY', n: '드림팀', full: '드림팀', nick: '', city: '', cap: 'D', c: '#0B5A45', c2: '#F4EFDF', ink: '#FFFFFF', al: '#0B5A45', ad: '#5CC7A4', park: 'JAM', sup: 150, fan: 90, exp: 1 }
   });
   L.tn = id => (FC.TEAMS[id] || FC.TEAMS.FA).n;
 
@@ -31,6 +32,11 @@
   L.addMlb = (S, ids) => {
     const on = new Set(ids); for (const r of root.FC_MLB || []) if (on.has(r.t)) { const p = S.pl[r.id] = Rt.hydrate(r); fresh(p); }
     for (const id of ids) { S.T[id] = L.newClub(S, id); S.st[id] = zst(); L.aiRoster(S, id, true); }
+  };
+  /* 여러 구단에서 뽑은 선수로 만든 구단(도장깨기). tm: {자리: 선수}, up: 능력치를 고치는 함수 */
+  L.addDream = (S, id, tm, up) => {
+    const lost = new Set(), a = []; for (const x of Object.values(tm)) { if (!S.pl[x]) { const r = (root.FC_MLB || []).find(q => q.id === x); if (!r) continue; fresh(S.pl[x] = Rt.hydrate(r)); } const p = S.pl[x]; lost.add(p.t); p.t = id; p.inj = null; p.srv = 0; a.push(x); if (up) up(p); }
+    for (const t of lost) if (S.T[t]) L.aiRoster(S, t, true); const T = S.T[id] = L.newClub(S, id); S.st[id] = zst(); T.act = a; T.rot = [tm.SP]; T.nsp = tm.SP; T.role = { [tm.CP]: 'CP' }; return T;
   };
   L.isM = id => !!(FC.TEAMS[id] && FC.TEAMS[id].lg === 'M');
   L.newClub = (S, id) => {

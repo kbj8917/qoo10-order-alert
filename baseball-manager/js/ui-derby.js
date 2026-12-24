@@ -56,7 +56,7 @@
   const FOE = [[10, 20, .365, 3], [3, 10, .335, 4], [0, 3, .305, 5]];
   A.dbgo = async () => {
     const { M, p } = Q(), S = P0(), r = new FC.Rng((Date.now() ^ FC.hash(p.id)) >>> 0), a = powers(M).filter(x => x.id !== p.id), pk = parkOf(p.t), lv = U.dq(null).cfg.lv, foes = FOE.map(([x, y, s, m0]) => { const b = a[Math.min(a.length - 1, x + Math.floor(r.next() * (y - x)))], z = [1, 2, 3].map(() => Db.sim(b, side(b), pk, s * [1, 1.1, 1.18][lv], r)).sort((m, n) => m.hr - n.hr)[1]; return { p: b, hr: FC.clamp(z.hr, m0, m0 + 4), best: Math.max(116, z.best) }; });
-    U.close(); Snd.wake(); U.sndOpt(); Snd.prep([p.n]); U.DB = { S, p, sd: side(p), t: p.t, pk, rd: 0, foes, r, lv, tot: 0, far: 0, L: [], A: [], end: 0, rs: [] }; U.go('dbs');
+    U.close(); Snd.wake(); U.sndOpt(); Snd.prep([p.n], [p.t]); U.DB = { S, p, sd: side(p), t: p.t, pk, rd: 0, foes, r, lv, tot: 0, far: 0, L: [], A: [], end: 0, rs: [] }; U.go('dbs');
   };
 
   /* ---------- 경기 화면 ---------- */

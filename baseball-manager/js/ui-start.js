@@ -78,7 +78,7 @@
   };
   U.after.pre = S => { if (U.v !== 'pre') return U.after.home(S); const m = U.myG(S); if (m) { U.bg('#hbg', U.sceneOf(m), 'gate', 1200, 620); U.presnd(U.preG.a, U.preG.h); } };
   /* 경기에 들어가기 전에 소리 묶음을 미리 받아 둔다 */
-  U.presnd = (...g) => { clearTimeout(U._ps); U._ps = setTimeout(() => { if (navigator.connection && navigator.connection.saveData) return; U.sndOpt(); Snd.prep(g.flatMap(t => t.order.map(x => t.pl[x.id].n))); }, 1000); };
+  U.presnd = (...g) => { clearTimeout(U._ps); U._ps = setTimeout(() => { if (navigator.connection && navigator.connection.saveData) return; U.sndOpt(); Snd.prep(g.flatMap(t => t.order.map(x => t.pl[x.id].n)), g.map(t => t.id)); }, 1000); };
   A.kick = () => { const S = U.S, m = U.myG(S), t = L.team(S), g = U.preG; if (!m || !g) return; if (S.me && m.k !== 2 && L.check(S, t).length) return U.toast('엔트리를 먼저 채워 주세요.'); U.play(S, m, g, m.k === 2 ? (S.hero ? (g.h.id === FC.Cr.today(S).s ? 'h' : 'a') : null) : m.h === t ? 'h' : 'a'); };
   void Sq; void clamp; void josa; void Snd; void pg;
 })(typeof window !== 'undefined' ? window : globalThis);

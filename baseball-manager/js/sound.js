@@ -8,8 +8,10 @@
   const N = FC.Snd = { on: true, vo: true, cr: 1, x: null };
   /* 묶음마다 [표본율, 프레임 표본 수, 프레임 바이트] */
   const RF = [32000, 1152, 288], RV = [24000, 576, 120], fmt = f => f === 'fx' ? RF : RV;
-  const D = {}, NF = new Map();
-  for (const f in VC) { D[f] = new Map(VC[f].split('|').map(s => { const [k, a, n] = s.split(' '); return [k, [+a, +n]]; })); if (f[0] === 'n') for (const k of D[f].keys()) if (!NF.has(k)) NF.set(k, f); }
+  const D = {}, NF = new Map(); let PF = new Set();
+  for (const f in VC) { D[f] = new Map(VC[f].split('|').map(s => { const [k, a, n] = s.split(' '); return [k, [+a, +n]]; })); if (f[0] === 'n') for (const k of D[f].keys()) { const l = NF.get(k); if (l) l.push(f); else NF.set(k, [f]); } }
+  /* 이름이 여러 구단 묶음에 있으면 지금 경기하는 구단의 것을 쓴다 */
+  const nf = k => { const l = NF.get(k); return l && (l.find(f => PF.has(f)) || l[0]); };
   const LOCAL = root.location && root.location.protocol === 'file:', key = N.key = x => x.replace(/[\s.,?]/g, ''), rnd = (a, b) => a + Math.random() * (b - a), one = a => a[Math.floor(Math.random() * a.length)];
   const secs = (f, k) => { const e = D[f] && D[f].get(k), [r, n] = fmt(f); return e ? e[1] * n / r : 0; };
 
@@ -80,7 +82,7 @@
   const DR = [[0, 1, 2, 2.5, 3], [0, .5, 1, 2, 2.5, 3], [2, 2.5, 3]], CY = [['d0', 'n', '', '', 'd0', ''], ['d0', 'n', 'd0', 'h', 'd0', 'n', '', ''], ['d1', 'n', 'd1', 'h', 'd1', 'n', 'd1', 'h2']];
   N.rally = o => {
     if (!o) { rl = null; clearInterval(rt); rt = 0; return; } if (LOCAL || !live()) return; const same = rl && rl.home === o.home;
-    const nm = '@' + (o.n || ''), f = NF.get(nm); rl = Object.assign({ i: 0, t: same ? rl.t : X.currentTime + .25 }, o, { f }); if (f) clip(f, nm); clip('g', '@안타'); if (!rt) rt = setInterval(beat, 150); beat();
+    const nm = '@' + (o.n || ''), f = nf(nm); rl = Object.assign({ i: 0, t: same ? rl.t : X.currentTime + .25 }, o, { f }); if (f) clip(f, nm); clip('g', '@안타'); if (!rt) rt = setInterval(beat, 150); beat();
   };
   async function shout(f, k, at, g, p) { const c = await clip(f, k); if (c && rl) play(c, { at: Math.max(at, X.currentTime + .01), g, p, bus: 'duck' }); }
   function beat() {
@@ -93,12 +95,12 @@
   /* ---------- 중계 ---------- */
   let cur = null, sn = 0;
   const LEAD = new Set(['타석에', '이번타자는', '마운드에']);
-  const name = k => { const b = k.replace('!', ''), f = NF.get(k) || NF.get(b); if (f) return [[f, NF.has(k) ? k : b]]; for (const n of [1, 2]) { const a = '_' + b.slice(0, n), c = '=' + b.slice(n); if (NF.has(a) && NF.has(c)) return [[NF.get(a), a], [NF.get(c), c]]; } return null; };
+  const name = k => { const b = k.replace('!', ''), f = nf(k) || nf(b); if (f) return [[f, NF.has(k) ? k : b]]; for (const n of [1, 2]) { const a = '_' + b.slice(0, n), c = '=' + b.slice(n); if (NF.has(a) && NF.has(c)) return [[nf(a), a], [nf(c), c]]; } return null; };
   N.has = n => !!name(n);
   /* 문장 → [묶음, 열쇠, 뒤에 쉬는 시간] 목록 */
   const parts = x => {
     const f = x[0] ? 'a' : 'c', r = []; if (!D[f]) return r;
-    for (const s of x[1].split('¦')) { const k = key(s), e = s.trim().slice(-1), w = e === ',' ? .07 : /[.!?]/.test(e) ? .16 : .02, L = D[f].has(k) ? [[f, k]] : /^[가-힣]{1,7}!?$/.test(k) ? name(k) : null; if (!L) { const p = r[r.length - 1]; if (p && LEAD.has(p[1])) r.pop(); continue; } L.forEach((q, i) => r.push([q[0], q[1], i < L.length - 1 ? -.03 : w])); }
+    for (const s of x[1].split('¦')) { const k = key(s), e = s.trim().slice(-1), w = e === ',' ? .07 : /[.!?]/.test(e) ? .16 : .02, L = D[f].has(k) ? [[f, k]] : NF.has(k) ? [[nf(k), k]] : /^[가-힣]{1,9}!?$/.test(k) ? name(k) : null; if (!L) { const p = r[r.length - 1]; if (p && LEAD.has(p[1])) r.pop(); continue; } L.forEach((q, i) => r.push([q[0], q[1], i < L.length - 1 ? -.03 : w])); }
     return r;
   };
   N.parts = parts; N.dur = x => N.on && N.vo && (X || LOCAL) && x ? parts(x).reduce((a, p) => a + secs(p[0], p[1]) + p[2], 0) : 0;
@@ -116,8 +118,8 @@
     const old = cur; cur = me; const C = await Promise.all(P.map(p => clip(p[0], p[1]))); if (my !== sn || !live()) { if (cur === me) cur = old; return; }
     let t = Math.max(st + .08, X.currentTime + .02); duck(1); C.forEach((c, i) => { if (!c) return; const s = play(c, { at: t, g: 1, bus: 'voice' }); if (s) { me.src.push(s); t = s.end + P[i][2]; } }); me.end = t; setTimeout(() => { if (cur === me) { cur = null; duck(0); } }, Math.max(0, t - X.currentTime) * 1000 + 60);
   };
-  /* 경기에 쓸 묶음을 미리 받는다. L: 부를 이름들 */
-  N.prep = async L => { if (LOCAL && N.on) return lprep(['fx', 'g', 'c', 'a', ...new Set((L || []).flatMap(n => (name(n) || []).map(q => q[0])))].slice(0, 9)); if (LOCAL || !N.on || !root.fetch) return; await load('fx'); if (!N.vo) return; await load('g'); await load('c'); const F = new Map(); for (const n of L || []) for (const q of name(n) || []) F.set(q[0], (F.get(q[0]) || 0) + 1); for (const [f] of [...F].sort((a, b) => b[1] - a[1]).slice(0, 5)) await load(f); await load('a'); };
+  /* 경기에 쓸 묶음을 미리 받는다. L: 부를 이름들, M: 경기하는 구단 */
+  N.prep = async (L, M) => { if (M) PF = new Set(M.map(t => 'n-' + t)); if (LOCAL && N.on) return lprep(['fx', 'g', 'c', 'a', ...new Set((L || []).flatMap(n => (name(n) || []).map(q => q[0])))].slice(0, 9)); if (LOCAL || !N.on || !root.fetch) return; await load('fx'); if (!N.vo) return; await load('g'); await load('c'); const F = new Map(); for (const n of L || []) for (const q of name(n) || []) F.set(q[0], (F.get(q[0]) || 0) + 1); for (const [f] of [...F].sort((a, b) => b[1] - a[1]).slice(0, 5)) await load(f); await load('a'); };
 
   /* ---------- 파일로 바로 연 경우: 브라우저가 묶음을 읽지 못하게 막으므로 audio 요소로 자리를 찾아 튼다 ---------- */
   const els = {}; let ln = 0, lb = null;

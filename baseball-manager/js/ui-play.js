@@ -94,11 +94,12 @@
   /* ---------- 도전 목록 화면 ---------- */
   const LV = [['0', '쉬움'], ['1', '보통'], ['2', '어려움']];
   V.chal = () => {
-    const R = U.rec, me = R.t || 'HT', q = U.dq(null), tot = CH.reduce((a, c) => a + ((R.ch[c.id] || {}).s || 0), 0); U.theme(me);
+    const R = U.rec, me = R.t || 'HT', q = U.dq(null), tot = CH.reduce((a, c) => a + ((R.ch[c.id] || {}).s || 0), 0), op0 = !!U.p.tp; U.theme(me);
     const card = c => { const r = R.ch[c.id] || {}, op = foe(c, me), h = !c.b === !!c.top ? me : op, sd = sideOf(c); void h; return `<li><button class="chc" data-a="chgo" data-v="${c.id}"><span class="chc-s"><b>${INN(c)}</b>${U.dia3(c.bs, 54)}<i>${OUT(c.out)}</i></span><span class="chc-b"><b>${c.n}</b><span>${c.x}</span><small>${sd === 'h' ? '홈' : '원정'} · 상대 ${tn(op)} · ${DIF(c.d)}</small></span>${U.stars3(r.s || 0, 20)}</button></li>`; };
-    return `${U.top('명장면 도전', `별 ${tot}개 / ${CH.length * 3}개`)}<main class="nwx"><div class="row wrap g8 chl"><b>내 팀</b>${U.lgSeg('ch', me, 'chlg')}<span class="gr"></span><b>난이도</b>${U.seg('chlv', String(q.cfg.lv), LV)}</div>${U.capAll(me, 'cht', '내 팀')}<section><h2 class="chh">치기</h2><ul class="chg">${CH.filter(c => c.b).map(card).join('')}</ul></section><section><h2 class="chh">던지기</h2><ul class="chg">${CH.filter(c => !c.b).map(card).join('')}</ul></section></main>`;
+    return `${U.top('명장면 도전', `별 ${tot}개 / ${CH.length * 3}개`)}<main class="nwx"><div class="chl"><button class="chm" data-a="chpk" aria-expanded="${op0}">${Art.cap(me, 44)}<span><small>내 팀</small><b>${tn(me)}</b></span><i>${op0 ? '닫기' : '바꾸기'}</i></button><div class="chl-l"><b>난이도</b>${U.seg('chlv', String(q.cfg.lv), LV)}</div></div>${op0 ? `<div class="chp">${U.lgSeg('ch', me, 'chlg')}${U.capAll(me, 'cht', '내 팀')}</div>` : ''}<section><h2 class="chh">치기</h2><ul class="chg">${CH.filter(c => c.b).map(card).join('')}</ul></section><section><h2 class="chh">던지기</h2><ul class="chg">${CH.filter(c => !c.b).map(card).join('')}</ul></section></main>`;
   };
-  A.chlg = v => { const me = U.rec.t || 'HT'; if (L.isM(me) !== (v === 'M')) A.cht(U.lgOf(v, '')); };
-  A.cht = v => { U.rec.t = v; U.saveRec(); U.render(); }; A.chlv = v => { const q = U.dq(null); q.cfg.lv = +v; U.setOpt('dq', q); U.render(); };
+  A.chpk = () => { U.p.tp = !U.p.tp; U.render(); };
+  A.chlg = v => { const me = U.rec.t || 'HT'; if (L.isM(me) !== (v === 'M')) { U.rec.t = U.lgOf(v, ''); U.saveRec(); U.render(); } };
+  A.cht = v => { U.rec.t = v; U.saveRec(); U.p.tp = 0; U.render(); }; A.chlv = v => { const q = U.dq(null); q.cfg.lv = +v; U.setOpt('dq', q); U.render(); };
   void Face; void josa;
 })(typeof window !== 'undefined' ? window : globalThis);

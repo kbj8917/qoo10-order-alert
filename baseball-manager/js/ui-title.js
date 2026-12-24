@@ -11,7 +11,7 @@
     ['fr', '친선 경기', '두 팀을 골라 직접 뛰거나 지휘'],
     ['derby', '홈런 더비', '아웃 일곱 개 전에 담장 넘기기', R.derby.best ? `최고 ${R.derby.best}개` : ''],
     ['chal', '명장면 도전', '승부가 갈리는 열다섯 장면', st ? `별 ${st}/${U.CH.length * 3}` : ''],
-    ['run', '도장깨기', '드림팀을 뽑아 열 구단 차례로 꺾기', R.run.best ? `최고 ${R.run.best}승` : '']
+    ['run', '도장깨기', '드림팀을 뽑아 여덟 구단 꺾기', R.run.best ? `최고 ${R.run.best}승` : '']
   ].filter(m => !/derby|run/.test(m[0]) || V[m[0]]); };
   const row = (m, on) => `<button class="tm-b k-${m[0]}${on ? ' on' : ''}" data-a="tt" data-v="${m[0]}" data-k="${m[0]}"><b>${m[1]}</b><span>${m[2]}</span>${m[3] ? `<em>${m[3]}</em>` : ''}</button>`;
   const cont = () => { const m = FC.Sv.metas[0]; return m ? `<button class="tm-b go on" style="--c:${T_(m.t).c}" data-a="load" data-v="${esc(m.id)}" data-k="mgr">${Art.cap(m.t || 'FA', 44)}<b>이어하기</b><span>${esc(m.nm)}, ${m.mode === 'ply' ? '선수 모드' : '감독 모드'}<br>${U.svT(m)}</span></button>` : ''; };
