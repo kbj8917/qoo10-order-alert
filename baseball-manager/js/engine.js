@@ -3,7 +3,7 @@
    선수 모드는 decide() 대신 사람이 만든 결과를 apply() 에 넘긴다. */
 (function (root) {
   'use strict';
-  const FC = root.FC, Rt = FC.Rt, { clamp, logit, sig, sum } = FC;
+  const FC = root.FC, Rt = FC.Rt, Tr = FC.Tr, { clamp, logit, sig, sum } = FC;
   const LG = Rt.LG, L = Rt.L, KS = Rt.KS;
 
   FC.BS = ['G', 'PA', 'AB', 'R', 'H', 'D', 'T', 'HR', 'RBI', 'BB', 'IB', 'HB', 'SO', 'SB', 'CS', 'SH', 'SF', 'GD', 'E'];
@@ -13,7 +13,7 @@
   FC.zb = zb; FC.zp = zp;
 
   /* 리그 평균(2026)에 맞춘 보정값: tools/sim-check.js 로 맞춘다 */
-  const CAL = FC.CAL = { K: -.022, BB: .052, HR: 0, HIT: .053, XB: .032 };
+  const CAL = FC.CAL = { K: -.022, BB: .112, HR: -.018, HIT: .036, XB: .052 };
 
   /* 투구 수 분포(2026 실측) */
   const NPK = [[3, .176], [4, .282], [5, .253], [6, .173], [7, .071], [8, .029], [9, .011], [10, .005]];
@@ -34,9 +34,11 @@
   const ERRW = { P: 1, C: .8, '1B': .5, '2B': .85, '3B': 1.25, SS: 1.15, LF: .9, CF: .7, RF: .8 };
 
   /* 컨디션·피로·사기를 반영한 경기용 능력치 */
-  FC.effOf = p => {
+  /* add: 팀에 더해지는 능력치, men: 팀에 더해지는 멘탈(감독의 지도력) */
+  FC.effOf = (p, add, men) => {
     const a = Object.assign({}, p.a);
-    const d = (p.cond || 0) * .5 - Math.max(0, (p.k === 'P' ? 0 : p.fat || 0) - 45) * .03 + ((p.mor == null ? 60 : p.mor) - 60) * .008 + (p.adj || 0);
+    const d = (p.cond || 0) * .5 - Math.max(0, (p.k === 'P' ? 0 : p.fat || 0) - 45) * .03 + ((p.mor == null ? 60 : p.mor) - 60) * .008 + (p.adj || 0) + (add || 0);
+    if (men) a.men += men;
     if (p.k === 'P') { a.stf += d; a.brk += d; a.ctl += d; a.mov += d * .5; }
     else { a.con += d; a.hit += d; a.pow += d * .8; a.eye += d * .6; }
     a.kx = Rt.kidx(a);
@@ -75,14 +77,14 @@
     get pitcher() { return this.pl(this.fld, this.fld.P); }
     get bases() { return (this.bs[0] ? 1 : 0) + (this.bs[1] ? 2 : 0) + (this.bs[2] ? 4 : 0); }
     pl(s, id) { return s.pl[id]; }
-    ef(s, id) { return this.eff[id] || (this.eff[id] = FC.effOf(s.pl[id])); }
+    ef(s, id) { return this.eff[id] || (this.eff[id] = FC.effOf(s.pl[id], s.adj, s.men)); }
     enterB(s, id) { if (!s.bat[id]) { s.bat[id] = zb(); s.bat[id].G = 1; s.ent.push(id); } s.used[id] = 1; }
     enterP(s, id, start) {
       if (!s.pit[id]) { s.pit[id] = zp(); s.pit[id].G = 1; }
       if (start) s.pit[id].GS = 1;
       s.used[id] = 1; s.P = id; s.porder.push(id); s.def.P = id;
       const p = s.pl[id], a = p.a, sp = start || p.ps[0] === 'SP';
-      const lim = (sp ? 61.5 + a.sta * 2.65 : 11 + a.sta * 3.1) - (p.fat || 0) * (sp ? .35 : .18);
+      const lim = (sp ? 61.5 + a.sta * 2.65 + 5 * Tr.lv(p, 'sta') : 11 + a.sta * 3.1) - (p.fat || 0) * (sp ? .35 : .18);
       const lead = s.r - (s.opp ? s.opp.r : 0);
       s.pst = { np: 0, lim: Math.max(8, lim), out0: 0, r: 0, start: !!start, enter: lead, runners: this.bs.filter(Boolean).length, inn: this.inn, bf: 0, tto: {} };
       s.pinfo = s.pinfo || {}; s.pinfo[id] = s.pst;
@@ -93,7 +95,7 @@
       const p = s.pl[id];
       if (pos === 'P') return p.a.fld;
       const k = id + pos; s._f = s._f || {};
-      return s._f[k] != null ? s._f[k] : (s._f[k] = Rt.fldAt(p, pos));
+      return s._f[k] != null ? s._f[k] : (s._f[k] = Rt.fldAt(p, pos) + (p.ps[0] === pos ? .7 * Tr.lv(p, 'gld') : 0));
     }
 
     /* ---------- 확률 계산 ---------- */
@@ -123,6 +125,8 @@
       if (o.def === 'atk') { bb -= .30; hr += .09; hit += .03; } else if (o.def === 'cau') { bb += .34; hr -= .17; k += .05; hit -= .035; }
       if (o.inf === 'in') hit += .10;
       if (o.off === 'hnr') { k -= .10; hr -= .35; hit += .10; }
+      /* 특수능력 */
+      const q = Tr.ctx(this, b, p, side, t); k += q.k; bb += q.bb; hr += q.hr; hit += q.hit;
       return { B, P, side, k: sig(k), bb: sig(bb), hb: LG.HBP * (B.hb || 1) * Math.exp(-.04 * (P.ctl - 10)), hr: Math.exp(hr), hit };
     }
     /* 상황 중요도(대략적인 레버리지) */
@@ -142,7 +146,7 @@
       if (x < c.k) return { k: 'K', look: r.p(.24), np: r.w(NPK) };
       if (x < c.k + c.bb) return { k: 'BB', np: r.w(NPB) };
       if (x < c.k + c.bb + c.hb) return { k: 'HBP', np: r.w(NPH) };
-      const z = this.contact(c); z.np = r.w(NPI) + (o.off === 'agg' && r.p(.4) ? -1 : 0); if (z.np < 1) z.np = 1;
+      const z = this.contact(c); z.np = r.w(NPI) + (o.off === 'agg' && r.p(.4) ? -1 : 0) + (Tr.lv(b, 'grd') && r.p(.35) ? 1 : 0) - (Tr.lv(p, 'atk') && r.p(.3) ? 1 : 0); if (z.np < 1) z.np = 1;
       return z;
     }
     /* 배트에 맞은 타구. c.q(-1~1)는 선수 모드의 타격 질 보정 */
@@ -165,7 +169,7 @@
       const fv = this.fr(s, f), of = f === 'LF' || f === 'CF' || f === 'RF';
       let dv = fv - AVGF[f];
       if (of) dv = dv * .62 + (s.pl[s.def[f]] ? s.pl[s.def[f]].a.spd - 12 : 0) * .3;
-      const ph = sig(logit(base) + c.hit + q * .55 - dv * (bt === 'G' ? .040 : bt === 'F' ? .055 : .018) + (bt === 'G' ? (B.spd - 11) * .018 : 0));
+      const fast = bt === 'G' && !of ? .10 * Tr.lv(this.batter, 'inf') : 0, ph = sig(logit(base) + c.hit + fast + q * .55 - dv * (bt === 'G' ? .040 : bt === 'F' ? .055 : .018) + (bt === 'G' ? (B.spd - 11) * .018 : 0));
       if (r.next() < ph) {
         /* 안타: 몇 루타인지 */
         const px = bt === 'G' ? .052 : bt === 'L' ? .238 : bt === 'F' ? .53 : .1;
@@ -176,7 +180,7 @@
           const a2 = of ? ang + (r.p(.5) ? 1 : -1) * r.f(3, 11) : ang < 0 ? -41 : 41;
           return { k, bt, ang: clamp(a2, -44, 44), f: of2, dist: Math.round(bt === 'G' ? r.f(70, 95) : r.f(82, this.fence(ang) - 2)) };
         }
-        if (bt === 'G' && !of && r.next() < .15 + (B.spd - 11) * .014) return { k: '1B', inf: 1, bt, ang, f, dist: Math.round(r.f(18, 34)) };
+        if (bt === 'G' && !of && r.next() < .15 + (B.spd - 11) * .014 + .08 * Tr.lv(this.batter, 'inf')) return { k: '1B', inf: 1, bt, ang, f, dist: Math.round(r.f(18, 34)) };
         const of1 = of ? f : ang < -12 ? 'LF' : ang > 12 ? 'RF' : 'CF';
         return { k: '1B', bt, ang: of ? ang : clamp(ang + r.g(0, 4), -43, 43), f: of1, dist: Math.round(bt === 'G' ? r.f(58, 74) : bt === 'P' ? r.f(42, 55) : r.f(56, 80)) };
       }
@@ -190,9 +194,9 @@
 
     bunt(b, safety) {
       const r = this.r, a = this.ef(this.bat, b.id), np = r.w(NPS), n = this.bs.filter(Boolean).length;
-      const g = clamp(.60 + (a.bnt - 9) * .026 - (n > 1 ? .07 : 0), .3, .92), f = r.w([['P', .4], ['3B', .25], ['1B', .22], ['C', .13]]);
+      const bq = Tr.lv(b, 'bnt'), g = clamp(.60 + .07 * bq + (a.bnt - 9) * .026 - (n > 1 ? .07 : 0), .3, .92), f = r.w([['P', .4], ['3B', .25], ['1B', .22], ['C', .13]]);
       const ang = ANG[f] * .8 + r.g(0, 6), dist = f === 'C' ? 4 : r.i(8, 17), x = r.next();
-      const ph = (safety ? .20 : .055) + Math.max(0, a.spd - 10) * (safety ? .022 : .008) + (a.bnt - 10) * .006;
+      const ph = (safety ? .20 : .055) + Math.max(0, a.spd - 10) * (safety ? .022 : .008) + (a.bnt - 10) * .006 + .03 * bq;
       if (x < ph) return { k: '1B', inf: 1, bnt: 1, bt: 'G', ang, f, dist, np };
       if (r.next() < g) return { k: 'SH', bt: 'G', ang, f, dist, np };
       return r.w([[{ k: 'FCB', bt: 'G', ang, f, dist, np }, .5], [{ k: 'O', bt: 'P', bnt: 1, ang, f, dist, np }, .27], [{ k: 'K', bnt: 1, np: 3 }, .23]]);
@@ -206,12 +210,12 @@
       const P = this.ef(f, f.P), c = f.pl[f.def.C], carm = c ? c.a.arm : 11, tac = s.tac || {};
       /* 도루 */
       const tryAt = (i, force) => {
-        const u = bs[i], a = s.pl[u.id].a;
+        const u = bs[i], a = s.pl[u.id].a, hq = Tr.lv(this.pl(f, f.P), 'hld'), sq = Tr.lv(s.pl[u.id], 'stl'), cq = c ? Tr.lv(c, 'arm') : 0;
         let pr = i === 0 ? .078 * Math.exp(.128 * (a.stl - 9)) : .014 * Math.exp(.16 * (a.stl - 10));
         const d = this.bat.r - this.fld.r;
-        pr *= [.25, .6, 1, 1.5, 2.1][tac.steal == null ? 2 : tac.steal] * (Math.abs(d) >= 6 ? .25 : 1) * (this.out === 2 ? 1.1 : 1) * Math.exp(-.05 * (carm - 11.5) - .04 * (P.hld - 10));
+        pr *= (1 + .10 * sq - .12 * hq - .06 * cq) * [.25, .6, 1, 1.5, 2.1][tac.steal == null ? 2 : tac.steal] * (Math.abs(d) >= 6 ? .25 : 1) * (this.out === 2 ? 1.1 : 1) * Math.exp(-.05 * (carm - 11.5) - .04 * (P.hld - 10));
         if (!force && (o.off === 'nosteal' || r.next() >= pr)) return false;
-        const ok = clamp(.715 + .021 * (a.stl - 12) - .0125 * (carm - 11.5) - .012 * (P.hld - 10) + (this.pl(f, f.P).th === 'L' && i === 0 ? -.02 : .01) - (i === 1 ? .05 : 0) - (force && a.stl < 9 ? .06 : 0), .25, .95);
+        const ok = clamp(.715 + (s.run || 0) + .025 * sq - .035 * hq - .03 * cq + .021 * (a.stl - 12) - .0125 * (carm - 11.5) - .012 * (P.hld - 10) + (this.pl(f, f.P).th === 'L' && i === 0 ? -.02 : .01) - (i === 1 ? .05 : 0) - (force && a.stl < 9 ? .06 : 0), .25, .95);
         const st = s.bat[u.id];
         if (r.next() < ok) { st.SB++; bs[i + 1] = u; bs[i] = null; ev.push({ t: 'sb', id: u.id, to: i + 2 }); return true; }
         st.CS++; bs[i] = null; this.out++; this.rec++; f.pit[f.P].O++; ev.push({ t: 'cs', id: u.id, to: i + 2 }); return true;
@@ -270,7 +274,7 @@
       else if (k === 'HR') { S.AB++; S.H++; S.HR++; Q.H++; Q.HR++; s.hits++; for (let i = 2; i >= 0; i--) if (bs[i]) { home(bs[i], i + 1, true); bs[i] = null; } home(me, 0, true); }
       else if (k === '1B' || k === '2B' || k === '3B') {
         S.AB++; S.H++; Q.H++; s.hits++; if (k === '2B') S.D++; else if (k === '3B') S.T++;
-        const arm = f.pl[f.def[z.f]] ? f.pl[f.def[z.f]].a.arm : 11, two = out0 === 2, hnr = o.off === 'hnr' ? .3 : 0;
+        const af = f.pl[f.def[z.f]], arm = af ? af.a.arm + 1.5 * Tr.lv(af, 'arm') : 11, two = out0 === 2, hnr = o.off === 'hnr' ? .3 : 0;
         const adv = (u, pr) => r.next() < clamp(pr + (spd(u) - 11) * .022 - (arm - 11) * .014, .03, .99);
         if (k === '3B') { for (let i = 2; i >= 0; i--) if (bs[i]) { home(bs[i], i + 1, true); bs[i] = null; if (walkoff()) break; } bs[2] = me; mv(me, 0, 3); }
         else if (k === '2B') {
@@ -325,8 +329,8 @@
       }
       else if (z.bt === 'G') {
         S.AB++;
-        const df = f.pl[f.def['2B']], ds = f.pl[f.def.SS], piv = ((df ? df.a.fld : 11) + (ds ? ds.a.fld : 12)) / 2;
-        if (bs[0] && out0 < 2 && !z.bnt && o.off !== 'hnr' && r.next() < clamp(.455 - (this.ef(s, b.id).spd - 11) * .013 + (piv - 11.9) * .012 + (z.f === 'P' ? -.12 : z.f === '1B' ? -.16 : 0) - (o.inf === 'in' ? .08 : 0), .08, .75)) {
+        const gq = Tr.lv(p, 'gbr'), df = f.pl[f.def['2B']], ds = f.pl[f.def.SS], piv = ((df ? df.a.fld : 11) + (ds ? ds.a.fld : 12)) / 2;
+        if (bs[0] && out0 < 2 && !z.bnt && o.off !== 'hnr' && r.next() < clamp(.455 + .05 * gq - (this.ef(s, b.id).spd - 11) * .013 + (piv - 11.9) * .012 + (z.f === 'P' ? -.12 : z.f === '1B' ? -.16 : 0) - (o.inf === 'in' ? .08 : 0), .08, .75)) {
           /* 병살 */
           S.GD++; ev.dp = 1; const u = bs[0]; bs[0] = null; mv(u, 1, 2, true); mv(me, 0, 1, true);
           const r3 = bs[2], r2 = bs[1]; bs[1] = bs[2] = null; outs(2);

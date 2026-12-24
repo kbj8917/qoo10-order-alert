@@ -2,7 +2,7 @@
    실행: node tools/sim-check.js [시즌 수] */
 globalThis.window = globalThis;
 const J = __dirname + '/../js/';
-for (const f of ['util', 'data-teams', 'data-players', 'ratings', 'engine', 'squad']) require(J + f + '.js');
+for (const f of ['util', 'data-teams', 'data-players', 'data-splits', 'ratings', 'atbat', 'traits', 'engine', 'squad']) require(J + f + '.js');
 const N = +process.argv[2] || 3;
 FC.R = new FC.Rng(20270320);
 const pl = {}; FC_PLAYERS.map(FC.Rt.hydrate).forEach(p => pl[p.id] = p);

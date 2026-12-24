@@ -89,14 +89,14 @@
   C.after = (S, g, farm) => {
     const p = C.me(S), q = S.ply, z = clamp(C.score(p, g), -1.7, 2.4), po = S.ph === 'post' ? 1.5 : 1, t0 = q.tr; tr(S, (z > 0 ? z * 1.5 * (1 - q.tr / 125) : z * 1.2 * (q.tr / 75)) * po * (farm ? 1.1 : 1));
     if (!farm) q.pop = clamp(q.pop + (Math.max(0, z) * .32 * (1 - q.pop / 112) + (p.k === 'B' ? g[4] * .25 : 0)) * po, 0, 100);
-    p.mor = clamp(p.mor + z * (q.shop.mt === S.y && z < 0 ? .4 : .9), 0, 100); C.xp(S, z, g); q.lz = z; q.ld = r1(q.tr - t0); return z;
+    p.mor = clamp(p.mor + z * (q.shop.mt === S.y && z < 0 ? .4 : .9), 0, 100); C.xp(S, z, g); q.sp = r1((q.sp || 0) + clamp(.12 + z * .12, .03, .5) * (farm ? .8 : po)); q.lz = z; q.ld = r1(q.tr - t0); return z;
   };
   C.tot = (S, p) => { const B = p.k === 'B', o = { G: 0, H: 0, HR: 0, RBI: 0, SB: 0, AB: 0, PA: 0, W: 0, SV: 0, HD: 0, SO: 0, O: 0, ER: 0, L: 0, D: 0, R: 0 }, s = p.s || {}; for (const x of p.h) if (B) { o.G += x[2]; o.PA += x[3]; o.AB += x[4]; o.R += x[5]; o.H += x[6]; o.D += x[7]; o.HR += x[9]; o.RBI += x[10]; o.SB += x[14] || 0; } else { o.G += x[2]; o.W += x[4]; o.L += x[5]; o.SV += x[6]; o.HD += x[7]; o.O += x[8]; o.SO += x[13]; o.ER += x[15]; } if (S.ph !== 'off') for (const k in o) if (s[k] && !(k === 'SO' && B)) o[k] += s[k]; return o; };
   const MS = { B: [['H', [1, 100, 500, 1000, 1500, 2000, 2500], '안타'], ['HR', [1, 50, 100, 200, 300, 400], '홈런'], ['SB', [1, 100, 200, 300], '도루'], ['RBI', [500, 1000, 1500], '타점']], P: [['SO', [1, 100, 500, 1000, 1500, 2000], '탈삼진'], ['W', [1, 50, 100, 150, 200], '승'], ['SV', [1, 50, 100, 200, 300], '세이브'], ['HD', [1, 50, 100, 200], '홀드']] };
   C.miles = (S, p) => {
     const q = S.ply; if (!q.own) return; const t = C.tot(S, p);
     if (!q.ms.dbt) { q.ms.dbt = S.day; C.logT(S, `1군 데뷔 (${tn(p.t)})`); L.news(S, 'ms', `${tn(p.t)} ${p.n}, 1군 데뷔`, { t: p.t, p: p.id }); q.pop += 2; }
-    for (const [k, ls, n] of MS[p.k]) for (const v of ls) if (t[k] >= v && !q.ms[k + v]) { q.ms[k + v] = S.day; const x = v === 1 ? `프로 첫 ${n}` : `통산 ${v}${n}`; C.logT(S, x); q.pop = clamp(q.pop + (v === 1 ? 1 : 3), 0, 100); L.news(S, 'ms', `${tn(p.t)} ${p.n}, ${x}`, { t: p.t, p: p.id }); q.nm = x; }
+    for (const [k, ls, n] of MS[p.k]) for (const v of ls) if (t[k] >= v && !q.ms[k + v]) { q.ms[k + v] = S.day; const x = v === 1 ? `프로 첫 ${n}` : `통산 ${v}${n}`; q.sp = r1((q.sp || 0) + (v === 1 ? 1 : 3)); C.logT(S, x); q.pop = clamp(q.pop + (v === 1 ? 1 : 3), 0, 100); L.news(S, 'ms', `${tn(p.t)} ${p.n}, ${x}`, { t: p.t, p: p.id }); q.nm = x; }
   };
 
   /* 이미 넘긴 기록은 다시 알리지 않는다 */
@@ -171,7 +171,7 @@
     const p = C.me(S), q = S.ply, R = FC.R, age = S.y + 1 - p.by, ask = (t, x, os) => { q.ev = { d, t, x, o: os }; out.push({ k: 'hero' }); };
     if (d === S.off.d0 + 1 && q.rv !== S.y) {
       q.rv = S.y; const w = L.war(S, p); q.war = r1(q.war + w); q.cash = r1(q.cash + p.ct.s * .55); const ok = q.goals.filter(g => C.gok(S, g)), aw = (p.aw || []).filter(x => x[0] === S.y).map(x => x[1]); q.done = { y: S.y, n: ok.length, w, aw, rk: S.rk ? S.rk.indexOf(p.t) + 1 : 0 };
-      if (ok.length) { q.pop = clamp(q.pop + ok.length * 3, 0, 100); q.cash = r1(q.cash + ok.length * .2); if (S.y - p.by <= 27) p.pot = Math.min(99, p.pot + ok.length); }
+      if (ok.length) { q.sp = r1((q.sp || 0) + ok.length * 3); q.pop = clamp(q.pop + ok.length * 3, 0, 100); q.cash = r1(q.cash + ok.length * .2); if (S.y - p.by <= 27) p.pot = Math.min(99, p.pot + ok.length); }
       for (const x of aw) C.logT(S, x); if (S.rk && S.rk[0] === p.t && C.act(S)) { C.logT(S, '한국시리즈 우승'); q.ch = (q.ch || 0) + 1; }
       q.fa = p.ct.y <= 0 && !p.srv && !p.fr && p.svc >= 7.6 ? 1 : 0; q.ng = p.ct.y <= 0 && !p.fr && !p.srv ? 1 : 0;
       if (!p.srv) L.mail(S, '구단 사무국', `${S.y} 시즌 결산`, `${p.k === 'B' ? `${p.s.G}경기 타율 ${FC.avg3(p.s.H, p.s.AB)}, ${p.s.HR}홈런, ${p.s.RBI}타점` : `${p.s.G}경기 ${p.s.W}승 ${p.s.L}패 ${p.s.SV}세이브 ${p.s.HD}홀드, 평균자책 ${FC.era(p.s.ER, p.s.O)}`}, WAR ${w.toFixed(1)}. 시즌 목표는 3개 중 ${ok.length}개를 이뤘습니다.${aw.length ? ` 수상: ${aw.join(', ')}.` : ''}`, { imp: 1 });

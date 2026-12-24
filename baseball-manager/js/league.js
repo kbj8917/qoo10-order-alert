@@ -1,9 +1,9 @@
 /* 리그 진행: 새 게임, 일정, 하루 단위 진행, 기록·순위, 성장·부상, 포스트시즌, 시상 */
 (function (root) {
   'use strict';
-  const FC = root.FC, { Rt, Sq, D, clamp, by, josa } = FC;
+  const FC = root.FC, { Rt, Tr, Sq, D, clamp, by, josa } = FC;
   const L = FC.L = {};
-  const TID = FC.TID;
+  const TID = FC.TID, DP = (S, k) => FC.Dp ? FC.Dp.pk(S, k) : 0;
   Object.assign(FC.TEAMS, {
     DR: { id: 'DR', n: '드림', full: '드림 올스타', nick: '', city: '', cap: 'D', c: '#2B4C9B', c2: '#F3F5F8', ink: '#FFFFFF', al: '#2B4C9B', ad: '#8FB2FF', park: 'JAM' },
     NA: { id: 'NA', n: '나눔', full: '나눔 올스타', nick: '', city: '', cap: 'N', c: '#B3202C', c2: '#F3F5F8', ink: '#FFFFFF', al: '#B3202C', ad: '#FF8B8F', park: 'JAM' }
@@ -133,12 +133,12 @@
     return e;
   };
   L.sp = (S, id) => { const T = S.T[id]; if (T.nsp && S.pl[T.nsp] && Sq.ok(S.pl[T.nsp], S.day) && T.act.includes(T.nsp)) return T.nsp; return Sq.nextSP(T, S.pl, S.day); };
-  L.side = (S, id, oppSp) => {
+  L.side = (S, id, oppSp, m) => {
     const T = S.T[id], th = oppSp && S.pl[oppSp] ? S.pl[oppSp].th : 'R', o = { th, sp: L.sp(S, id) };
     if (id === S.me && !T.auto.lu) o.order = Sq.patch(T.lu[th] || T.lu.R || T.lu.L, T.act.map(x => S.pl[x]).filter(p => p && p.k === 'B' && Sq.ok(p, S.day)), S.day, th);
     if (S.hero && S.pl[S.hero].t === id && FC.Cr) o.bonus = FC.Cr.lineupBonus(S);
     const sh = Sq.sheet(T, S.pl, S.day, o); if (id === S.me && !T.auto.pen) sh.role = Object.assign(sh.role, T.role); else sh.role = Object.assign(Sq.roles(sh.pen.map(x => S.pl[x])), S.hero && T.role[S.hero] ? { [S.hero]: T.role[S.hero] } : {});
-    return FC.mkSide(id, S.pl, sh, T.tac);
+    const sd = FC.mkSide(id, S.pl, sh, T.tac); if (FC.Dp) FC.Dp.side(S, sd, m); return sd;
   };
   /* 지명 라인업에서 빠진 선수를 가장 알맞은 벤치 선수로 메운다 */
   Sq.patch = (ord, bats, day, th) => {
@@ -181,7 +181,7 @@
   };
   L.mkGame = (S, m, live) => {
     if (m.k === 2) return L.asGame(S, m, live);
-    const hs = L.sp(S, m.h), as = L.sp(S, m.a), H = L.side(S, m.h, as), A = L.side(S, m.a, hs);
+    const hs = L.sp(S, m.h), as = L.sp(S, m.a), H = L.side(S, m.h, as, m), A = L.side(S, m.a, hs, m);
     return new FC.Game({ home: H, away: A, park: FC.TEAMS[m.h].park, max: m.k === 1 ? 15 : 11, post: m.k === 1, wind: m.wd || 0, live });
   };
   L.sim = (S, m) => { const g = L.mkGame(S, m).run(); L.record(S, m, g); return g; };
@@ -208,7 +208,7 @@
     for (const s of [g.h, g.a]) {
       const win = s.r > s.opp.r, T = S.T[s.id];
       if (T) { const i = T.rot.indexOf(s.sp); if (i >= 0) T.ri = (i + 1) % T.rot.length; T.nsp = null; }
-      const med = T ? 1.24 - T.lv.med * .08 : 1;
+      const med = (T ? 1.24 - T.lv.med * .08 : 1) * (T && s.id === S.me ? 1 - .15 * DP(S, 'rhb') : 1), rel = s.id === S.me ? 1 - .12 * DP(S, 'pen') : 1;
       for (const id in s.bat) {
         const p = S.pl[id], q = s.bat[id]; if (!p) continue;
         if (reg) add(p.s, q, FC.BS); else if (po) { p.po = p.po || FC.zb(); add(p.po, q, FC.BS); }
@@ -221,7 +221,7 @@
         const p = S.pl[id], q = s.pit[id], st = s.pinfo[id]; if (!p) continue;
         if (reg) add(p.s, q, FC.PS); else if (po) { p.po = p.po || FC.zp(); add(p.po, q, FC.PS); }
         const gs = L.gsP(q);
-        if (m.k !== 2) { p.fat = clamp((p.fat || 0) + (st.start ? q.NP * 1.02 : 16 + q.NP * 1.15), 0, 120); p.frm = clamp(p.frm * .82 + gs * (st.start ? .16 : .24), -2, 2); p.mo = (p.mo || 0) + gs; }
+        if (m.k !== 2) { p.fat = clamp((p.fat || 0) + (st.start ? q.NP * 1.02 : (16 + q.NP * 1.15) * rel * (Tr.lv(p, 'rec') ? .86 : 1)), 0, 120); p.frm = clamp(p.frm * .82 + gs * (st.start ? .16 : .24), -2, 2); p.mo = (p.mo || 0) + gs; }
         if (reg || po) { p.gl.push([m.d, s === g.h ? s.opp.id : '@' + s.opp.id, q.O, q.H, q.R, q.ER, q.BB, q.SO, q.NP, q.W ? 'W' : q.L ? 'L' : q.SV ? 'S' : q.HD ? 'H' : '']); if (p.gl.length > 12 && id !== S.hero) p.gl.shift(); }
         const v = gs * .95 + (win ? 1 : 0); if (v > sv) { sv = v; star = id; }
         if (m.k !== 2 && R.p((st.start ? .0125 : .0042) * med * (1 + Math.max(0, p.fat - 85) / 40))) L.hurt(S, p);
@@ -231,6 +231,7 @@
     S.box[m.i] = L.boxOf(g, m); if (!my) S.boxq = (S.boxq || []).concat(m.i); while (S.boxq && S.boxq.length > 45) delete S.box[S.boxq.shift()];
     if (my) { S.boxm = (S.boxm || []).concat(m.i); while (S.boxm.length > 60) delete S.box[S.boxm.shift()]; }
     if (m.k !== 2) L.gameNews(S, m, g);
+    if (FC.Dp) FC.Dp.game(S, m, g);
     L.afterMoney(S, m, g);
     if (po) L.poResult(S, m, g);
     if (my && S.me && m.k !== 2) { const T = S.T[S.me], me = m.h === S.me ? g.h : g.a, d = me.r - me.opp.r, e = S.st[me.opp.id]; T.conf = clamp(T.conf + (po ? (d > 0 ? 1.6 : -1) : (d > 0 ? .42 : d < 0 ? -.42 : 0) + (T.goal - 5.5) * .012 * (d > 0 ? 1 : d < 0 ? .4 : 0)), 0, 100); }
@@ -290,7 +291,7 @@
   };
   L.afterMoney = (S, m, g) => {
     m.att = m.k === 2 ? FC.PARKS.JAM.cap : L.att(S, m); const T = S.T[m.h]; if (!T) return;
-    const gate = m.att * (m.k ? 3.2 : 1.7) / 10000, md = m.att * .75 / 10000; const f = T.fin;
+    const fk = m.h === S.me ? 1 + .1 * DP(S, 'fan') : 1, gate = m.att * (m.k ? 3.2 : 1.7) / 10000 * fk, md = m.att * .75 / 10000 * fk; const f = T.fin;
     f.in.gate = (f.in.gate || 0) + gate; f.in.md = (f.in.md || 0) + md; T.cash += (gate + md) * .09;
   };
 
@@ -315,9 +316,9 @@
     let g = age <= 19 ? .19 : age <= 21 ? .24 : age <= 23 ? .26 : age <= 25 ? .24 : age <= 27 ? .18 : age <= 29 ? .09 : .03;
     let k = 1; const foc = (T && T.ind[p.id]) || 'bal', tf = T ? T.trn.f : 'bal', it = T ? T.trn.i : 2;
     if (T) { k *= .78 + (P ? T.lv.pit : T.lv.bat) * .055 + (T.act.includes(p.id) ? 0 : T.lv.dev * .045 - .06); k *= [.55, .8, 1, 1.14, 1.25][it]; if (tf === 'bat') k *= P ? .85 : 1.3; if (tf === 'pit') k *= P ? 1.3 : .85; if (tf === 'rest') k *= .55; }
-    k *= (o.play == null ? .85 : o.play) * (p.inj ? .15 : 1) * (.86 + p.mor * .0023) * (o.k || 1);
+    k *= (o.play == null ? .85 : o.play) * (p.inj ? .15 : 1) * (.86 + p.mor * .0023) * (o.k || 1); if (p.t === S.me && age <= 24) k *= 1 + .12 * DP(S, 'yng');
     const up = room * g / 5.5 / 40 * w * k * clamp(R.g(1, .55), -.4, 2.6);
-    const dn = age >= 31 ? (Math.pow(age - 30, 1.16) * .40 / 5.5 / 40) * w * clamp(R.g(1, .5), 0, 2.5) : 0;
+    const dn = age >= 31 ? (Math.pow(age - 30, 1.16) * .40 / 5.5 / 40) * w * clamp(R.g(1, .5), 0, 2.5) * (p.t === S.me && age >= 32 ? 1 - .2 * DP(S, 'vet') : 1) : 0;
     const base = P ? CP : CB, F = (L.FOC[p.k][foc] || L.FOC[p.k].bal)[1]; let tot = 0; const wt = {};
     for (const x in base) { wt[x] = base[x] * (F[x] || (foc === 'bal' ? 1 : .72)); if (tf === 'def' && ['fld', 'arm', 'spd', 'stl'].includes(x)) wt[x] *= 1.6; tot += wt[x]; }
     const nm = (P ? 4 : 5) / tot * (P ? 1.1 : 1.05);
@@ -353,6 +354,7 @@
     if (D.d(d + 1) === 1 && S.ph === 'reg') L.monthly(S);
     if (FC.Mk) FC.Mk.daily(S, out);
     if (FC.Cr && S.hero) FC.Cr.daily(S, out);
+    if (FC.Dp && S.me) FC.Dp.daily(S);
     S.day = d + 1;
     L.phase(S, out);
     if (S.ph !== 'over') L.openDay(S);
@@ -367,8 +369,8 @@
       if (p.id !== S.hero) L.grow(S, p, w, { play: S.ph === 'camp' ? 1 : pl });
       if (reg && T && !act && !p.inj && p.id !== S.hero) L.farm(S, p);
       p.tr = FC.r2(clamp((p.tr || 0) * .985 + (p.frm || 0) * .09, -5, 6));
-      if (reg && T && act && p.t === S.me && p.k === 'B' && n === 0 && p.ov >= 66) p.mor = clamp(p.mor - 2.2, 0, 100);
-      if (reg && T && !act && p.t === S.me && p.ov >= 68 && !p.inj) p.mor = clamp(p.mor - 2.5, 0, 100);
+      if (reg && T && act && p.t === S.me && p.k === 'B' && n === 0 && p.ov >= 66) p.mor = clamp(p.mor - 2.2 * (1 - .25 * DP(S, 'cha')), 0, 100);
+      if (reg && T && !act && p.t === S.me && p.ov >= 68 && !p.inj) p.mor = clamp(p.mor - 2.5 * (1 - .25 * DP(S, 'cha')), 0, 100);
     }
     if (reg || S.ph === 'camp') for (const id of TID) if (id !== S.me || S.T[id].auto.act) { const r = L.aiRoster(S, id, S.ph === 'camp'); if (id === L.team(S) && S.ph === 'reg' && (r.up.length || r.dn.length) && r.up.length < 12) L.mail(S, '운영팀', '1군 엔트리 변동', `등록: ${r.up.map(x => S.pl[x].n).join(', ') || '없음'} / 말소: ${r.dn.map(x => S.pl[x] ? S.pl[x].n : '').filter(Boolean).join(', ') || '없음'}`, { lo: 1 }); }
     for (const id of TID) { const T = S.T[id], pay = (L.payroll(S, id) + L.payF(S, id)) / 43, f = T.fin; if (reg) { f.out.pay = (f.out.pay || 0) + pay; f.in.tv = (f.in.tv || 0) + 2.9; f.in.sup = (f.in.sup || 0) + FC.TEAMS[id].sup / 30; f.out.op = (f.out.op || 0) + 7.6; } const rk = L.rank(S, id); if (reg) T.fan = clamp(T.fan + (5.5 - rk) * .035 + (S.st[id].sk > 4 ? .2 : 0) + (FC.TEAMS[id].fan - T.fan) * .015, 20, 100); }
@@ -450,6 +452,17 @@
     const df = L.LEAD[kind].find(x => x[0] === k), f = k === 'WAR' ? p => L.war(S, p) : L.rate[k] ? p => L.rate[k](p.s) : p => p.s[k];
     return Object.values(S.pl).filter(p => p.k === kind && p.t && S.st[p.t] && (!team || p.t === team) && (df && df[2] ? L.qual(S, p, k) : f(p) > 0)).map(p => ({ p, v: f(p) })).sort((a, b) => df && df[3] ? a.v - b.v : b.v - a.v).slice(0, n);
   };
+  /* 세부 지표. 리그 평균(현재 시즌)을 기준으로 삼는다 */
+  L.adv = (S, p, s) => {
+    s = s || p.s; const g = L.lg(S), pk = p.t && FC.TEAMS[p.t] && FC.TEAMS[p.t].park ? FC.PARKS[FC.TEAMS[p.t].park] : null;
+    if (p.k === 'B') {
+      if (!s || !s.PA) return null; const n = s.PA - s.SH, H1 = s.H - s.D - s.T - s.HR, w = (s.BB * .69 + s.HB * .72 + H1 * .89 + s.D * 1.27 + s.T * 1.62 + s.HR * 2.05) / Math.max(1, n), rv = L.rvOf(s) / s.PA, pf = pk ? 1 + ((pk.hr - 1) * .13 + (pk.h - 1) * .9) / 2 : 1, bip = s.AB - s.SO - s.HR + s.SF;
+      return { wOBA: w, WRC: Math.round((rv / (g.rv * pf) - 1) * 270 + 100), BABIP: bip > 0 ? (s.H - s.HR) / bip : 0, ISO: s.AB ? (s.D + 2 * s.T + 3 * s.HR) / s.AB : 0, KP: s.SO / s.PA, BP: s.BB / s.PA, BK: s.SO ? s.BB / s.SO : s.BB, SBP: s.SB + s.CS ? s.SB / (s.SB + s.CS) : null };
+    }
+    if (!s || !s.O) return null; const ip = s.O / 3, bip = s.BF - s.SO - s.BB - s.HB - s.HR, era = s.ER * 27 / s.O;
+    return { FIP: L.rate.FIP(s), ERAP: era > 0 ? Math.min(999, Math.round(g.era / era * 100)) : 999, K9: s.SO / ip * 9, B9: s.BB / ip * 9, H9: s.HR / ip * 9, KP: s.SO / Math.max(1, s.BF), BP: s.BB / Math.max(1, s.BF), BABIP: bip > 0 ? (s.H - s.HR) / bip : 0, WHIP: L.rate.WHIP(s), PIP: s.NP / ip };
+  };
+  L.ADVN = { wOBA: ['wOBA', '출루와 장타를 한 숫자로 묶은 타격 지표'], WRC: ['wRC+', '리그 평균을 100으로 본 타격 생산력'], BABIP: ['BABIP', '인플레이 타구가 안타가 된 비율'], ISO: ['순장타율', '장타율에서 타율을 뺀 값'], KP: ['삼진율', '타석에서 삼진이 차지한 비율'], BP: ['볼넷율', '타석에서 볼넷이 차지한 비율'], FIP: ['FIP', '홈런, 볼넷, 삼진만으로 계산한 평균자책'], ERAP: ['ERA+', '리그 평균을 100으로 본 평균자책'], K9: ['K/9', '9이닝당 탈삼진'], B9: ['BB/9', '9이닝당 볼넷'], H9: ['HR/9', '9이닝당 피홈런'], WHIP: ['WHIP', '이닝당 내보낸 주자'] };
   L.fmt = (k, v) => k === 'ERA' || k === 'WHIP' || k === 'K9' ? v.toFixed(2) : ['AVG', 'OBP', 'SLG', 'OPS', 'WPCT'].includes(k) ? FC.f3(v) : k === 'WAR' ? v.toFixed(1) : k === 'O' ? FC.ip(v) : String(v);
 
   /* ---------- 정규시즌 종료·포스트시즌 ---------- */
@@ -498,6 +511,7 @@
     for (const p of Object.values(S.pl)) if (p.s && (p.s.G || p.s.PA)) { const s = p.s, t = p.t || 'FA'; if (p.k === 'B') p.h.push([S.y, t, s.G, s.PA, s.AB, s.R, s.H, s.D, s.T, s.HR, s.RBI, s.BB, s.HB, s.SO, s.SB]); else p.h.push([S.y, t, s.G, s.GS, s.W, s.L, s.SV, s.HD, s.O, s.H, s.HR, s.BB, s.HB, s.SO, s.R, s.ER]); p.svc = FC.r1(p.svc + (p.k === 'P' ? clamp(s.G / 38 + s.GS / 16, 0, 1) : clamp(s.G / 80, 0, 1))); }
     L.news(S, 'aw', `한국시리즈 MVP ${L.tn(ch)} ${S.pl[S.ksmvp].n}`, { t: ch, p: S.ksmvp });
     if (S.me) { const T = S.T[S.me], r = S.rk.indexOf(S.me) + 1; T.conf = clamp(T.conf + (T.goal - r) * 3.2 + (r === 1 ? 26 : r === 2 ? 10 : 0), 0, 100); }
+    if (S.me && FC.Dp) { const r = S.rk.indexOf(S.me) + 1; FC.Dp.xp(S, r === 1 ? 420 : r === 2 ? 220 : r <= 5 ? 120 : r <= S.T[S.me].goal ? 90 : 30); }
     S.off = { d0: S.day, st: 0 }; out.push({ k: 'champ' });
   };
   L.ref = (S, id) => { const p = S.pl[id]; return p ? [id, p.n, p.t] : [null, '-', null]; };

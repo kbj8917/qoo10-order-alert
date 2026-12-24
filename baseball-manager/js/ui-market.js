@@ -5,7 +5,7 @@
   const T_ = id => FC.TEAMS[id] || FC.TEAMS.FA, live = p => !p.srv;
 
   /* 스카우트가 본 능력치: 신인·외국인 후보는 오차가 있다 */
-  U.seenA = (S, p, k) => { const T = S.me ? S.T[S.me] : null, e = T ? (6 - T.lv.sct) * .42 : 1.3, r = new FC.Rng(FC.hash(p.id + k)); return clamp(p.a[k] + r.g(0, 1) * e, 1, 20); };
+  U.seenA = (S, p, k) => { const T = S.me ? S.T[S.me] : null, e = (T ? (6 - T.lv.sct) * .42 : 1.3) * (FC.Dp && S.me ? (p.sch && p.dy > S.y ? FC.Dp.drErr(S) : FC.Dp.err(S, p)) : 1), r = new FC.Rng(FC.hash(p.id + k)); return clamp(p.a[k] + r.g(0, 1) * e, 1, 20); };
 
   /* ---------- 훈련 ---------- */
   V.train = S => {

@@ -81,7 +81,7 @@
   };
 
   /* ---------- 다년 계약 ---------- */
-  M.askExt = (S, p, y) => { const v = Rt.value(p, S.y + 1), b = Rt.preSalary(p, S.y), k = clamp(((p.svc || 0) + y - 2) / 8, .1, 1); let s = FC.lerp(b, v, k) * (p.mor < 45 ? 1.18 : p.mor > 75 ? .94 : 1); if (y >= 4 && S.y - p.by >= 32) s *= .95; if (S.y - p.by <= 26 && y >= 4) s *= 1.06; return FC.r2(Math.max(.33, s)); };
+  M.askExt = (S, p, y) => { const v = Rt.value(p, S.y + 1), b = Rt.preSalary(p, S.y), k = clamp(((p.svc || 0) + y - 2) / 8, .1, 1); let s = FC.lerp(b, v, k) * (p.mor < 45 ? 1.18 : p.mor > 75 ? .94 : 1); if (y >= 4 && S.y - p.by >= 32) s *= .95; if (S.y - p.by <= 26 && y >= 4) s *= 1.06; if (p.t === S.me && FC.Dp) s *= 1 - .05 * FC.Dp.pk(S, 'neg'); return FC.r2(Math.max(.33, s)); };
   M.maxYears = (S, p) => clamp(40 - (S.y - p.by), 1, 6);
   M.extend = (S, id, s, y) => { const p = S.pl[id], ask = M.askExt(S, p, y), T = S.T[p.t]; if (s < ask * .97) { p.nego = S.day + 14; p.mor = clamp(p.mor - (s < ask * .7 ? 6 : 1.5), 0, 100); return { ok: false, ask }; } p.ct = { s: FC.r2(s), y: y + (S.ph === 'off' ? 0 : 1), m: 1 }; if (S.ph !== 'off') p.ct.y = y; p.mor = clamp(p.mor + 9, 0, 100); L.news(S, 'tx', `${tn(p.t)} ${p.n}, ${y}년 총액 ${FC.wonS(s * y)} 다년 계약`, { t: p.t, p: id }); M.tx(S, p.t, '계약', `${p.n} ${y}년 ${FC.wonS(s * y)}`, id); return { ok: true }; };
 
@@ -174,7 +174,7 @@
   M.offseason = (S, out) => {
     const d = S.day, o = M.offDates(S), R = FC.R, all = Object.values(S.pl);
     if (d === S.off.d0 + 1) { for (const p of all) { if (p.fr) continue; p.ct.y -= 1; } out.push({ k: 'review' }); }
-    if (d === o.win) { const dr = L.drift(S); for (const p of Object.values(S.pl)) if (p.id !== S.hero) L.winter(S, p, dr[p.k]); const r = M.retire(S).filter(p => p.t === S.me); if (r.length && S.me) L.mail(S, '운영팀', '은퇴 선수 안내', r.map(p => p.n).join(', ') + ' 선수가 유니폼을 벗습니다.', {}); for (const t of TID) S.T[t].bud = Math.round(Math.max(L.budget(S, t), clamp(L.CAP(S.y + 1) * (.44 + FC.TEAMS[t].sup / 400) + (6 - (S.rk.indexOf(t) + 1)) * 1.5, 78, L.CAP(S.y + 1)))); for (const t of TID) S.T[t].cash = FC.r1(S.T[t].cash * .65 + 12 + (FC.TEAMS[t].sup - 110) * .12 + (S.rk[0] === t ? 20 : S.rk.indexOf(t) < 5 ? 7 : 0)); }
+    if (d === o.win) { const dr = L.drift(S); for (const p of Object.values(S.pl)) if (p.id !== S.hero) { L.winter(S, p, dr[p.k]); const g = FC.Tr.winter(S, p, R); if (g && S.me && p.t === S.me) L.mail(S, '코치진', `${p.n}: 특수능력 변화`, g[1] > 0 ? `${josa(p.n, '이/가')} 겨울 훈련에서 '${FC.Tr.name(g[0], 1)}' 능력을 얻었습니다.` : g[1] < 0 ? `${josa(p.n, '은/는')} 나이가 들면서 '${FC.Tr.name(g[0], 1)}' 능력이 무뎌졌습니다.` : `${josa(p.n, '이/가')} 약점이던 '${FC.Tr.name(g[0], -1)}'을 고쳤습니다.`, { p: p.id }); } const r = M.retire(S).filter(p => p.t === S.me); if (r.length && S.me) L.mail(S, '운영팀', '은퇴 선수 안내', r.map(p => p.n).join(', ') + ' 선수가 유니폼을 벗습니다.', {}); for (const t of TID) S.T[t].bud = Math.round(Math.max(L.budget(S, t), clamp(L.CAP(S.y + 1) * (.44 + FC.TEAMS[t].sup / 400) + (6 - (S.rk.indexOf(t) + 1)) * 1.5, 78, L.CAP(S.y + 1)))); for (const t of TID) S.T[t].cash = FC.r1(S.T[t].cash * .65 + 12 + (FC.TEAMS[t].sup - 110) * .12 + (S.rk[0] === t ? 20 : S.rk.indexOf(t) < 5 ? 7 : 0)); }
     if (d === o.fa) { M.openFA(S); if (S.me) L.mail(S, '운영팀', 'FA 시장이 열렸습니다', `이번 시장에는 ${S.fa.length}명이 나왔습니다. 우리 구단에서는 ${S.fa.filter(f => f.from === S.me).map(f => S.pl[f.id].n).join(', ') || '나온 선수가 없습니다'}${S.fa.some(f => f.from === S.me) ? ' 선수가 권리를 행사했습니다' : ''}. 연봉 예산 여유는 ${FC.won(M.space(S, S.me))}입니다.`, { imp: 1, go: 'market' }); out.push({ k: 'fa' }); }
     if (d > o.fa && d <= o.nego && S.fa) M.faDay(S);
     if (S.comp) S.comp = S.comp.filter(c => { if (c.exp > d) return true; M.takeComp(S, c, S.me, null); return false; });
@@ -226,7 +226,7 @@
   M.upCost = lv => [0, 5, 9, 15, 24][lv] || 0;
   M.upgrade = (S, t, k) => { const T = S.T[t], c = M.upCost(T.lv[k]); if (T.lv[k] >= 5 || T.cash < c) return false; T.cash -= c; T.lv[k]++; M.tx(S, t, '투자', `${M.LV[k][0]} ${T.lv[k]}단계`); return true; };
   /* 스카우트 오차를 반영한 잠재력(별점) */
-  M.seenPot = (S, p) => { const T = S.me ? S.T[S.me] : null; if (!T || S.y - p.by >= 30) return p.pot; const e = (p.t === S.me ? 1.6 : 4.4) * (5.6 - T.lv.sct) / 2.6, r = new FC.Rng(FC.hash(p.id + S.id)); return Math.round(clamp(p.pot + r.g(0, 1) * e, p.ov, 99)); };
+  M.seenPot = (S, p) => { const T = S.me ? S.T[S.me] : null; if (!T || S.y - p.by >= 30) return p.pot; const e = (p.t === S.me ? 1.6 : 4.4) * (5.6 - T.lv.sct) / 2.6 * (p.t !== S.me && FC.Dp ? FC.Dp.err(S, p) : 1), r = new FC.Rng(FC.hash(p.id + S.id)); return Math.round(clamp(p.pot + r.g(0, 1) * e, p.ov, 99)); };
   /* 감독 새 직장 */
   M.jobs = S => { const v = TID.filter(t => t !== S.me).map(t => [t, L.rank(S, t) - S.T[t].goal + FC.R.f(0, 3)]).sort((a, b) => b[1] - a[1]); return v.slice(0, 3).map(x => x[0]); };
   M.takeJob = (S, t) => { const o = S.me; if (o) { const T = S.T[o]; T.auto = { act: 1, lu: 1, rot: 1, pen: 1 }; T.lu = { R: null, L: null }; } S.me = t; S.fired = 0; const T = S.T[t]; T.conf = 62; T.prot = null; L.mail(S, '구단주', `${FC.TEAMS[t].full} 감독으로 취임했습니다`, `구단 목표는 ${L.goalText(T.goal)}입니다. 새 팀에서 좋은 야구를 보여 주시기 바랍니다.`, { imp: 1 }); };

@@ -12,10 +12,11 @@
   AB.fb = FB;
   AB.inz = q => Math.abs(q.x) <= 1.04 && Math.abs(q.y) <= 1.04;
 
-  /* 타자가 강한 코스와 약한 코스. 아홉 칸(위에서 아래로, 포수가 보는 왼쪽에서 오른쪽으로) -1~1, 평균 0 */
-  const HZ = new Map();
+  /* 타자가 강한 코스와 약한 코스. 아홉 칸(위에서 아래로, 포수가 보는 왼쪽에서 오른쪽으로) -1~1, 평균 0.
+     실제 투구 자료가 충분한 선수는 그 값을 쓰고, 나머지는 능력치와 선수 번호로 정한다 */
+  const HZ = new Map(), REAL = b => FC.Tr && FC.Tr.raw(b.id);
   AB.hot = (b, side) => {
-    const k = b.id + side; let z = HZ.get(k); if (z) return z; const h = i => FC.hash(k + 'z' + i) % 1000 / 1000 - .5, o = side === 'R' ? 1 : -1, pull = (b.a.pow - b.a.con) * .035, low = h('l') * .9; z = [];
+    const k = b.id + side; let z = HZ.get(k); if (z) return z; const w = REAL(b); if (w && w.hot[side]) { HZ.set(k, w.hot[side]); return w.hot[side]; } const h = i => FC.hash(k + 'z' + i) % 1000 / 1000 - .5, o = side === 'R' ? 1 : -1, pull = (b.a.pow - b.a.con) * .035, low = h('l') * .9; z = [];
     for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const x = (c - 1) * o; z.push((r === 1 && c === 1 ? .55 : r === 1 || c === 1 ? .12 : -.22) - x * (pull + h('p') * .5) + (r - 1) * low + h(r * 3 + c) * .75); }
     const m = z.reduce((a, v) => a + v, 0) / 9; z = z.map(v => clamp(r2(v - m), -1, 1)); if (HZ.size > 400) HZ.clear(); HZ.set(k, z); return z;
   };
