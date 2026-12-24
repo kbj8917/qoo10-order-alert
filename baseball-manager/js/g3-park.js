@@ -25,8 +25,8 @@
   /* ---------- 시간대 ---------- */
   const ENV = G3.ENV = {
     day: { top: '#3E8FD6', hor: '#CFE6F4', gnd: '#8AA06E', sun: '#FFF1D6', si: 3.3, sd: [46, 74, 38], hs: '#D6E9FF', hg: '#7C8A5C', hi: 1.45, ex: 1.0, fog: '#CFE1EE', cr: 1.0, em: .10, rim: .20, st: 1, win: 0, clouds: 1 },
-    dusk: { top: '#2C4B80', hor: '#F2A86C', gnd: '#6A6A55', sun: '#FFE2BD', si: 2.6, sd: [-52, 62, 30], hs: '#B9C6E6', hg: '#5E6A4A', hi: 1.35, ex: 1.05, fog: '#C99C86', cr: .82, em: .75, rim: .24, st: .72, win: .6, clouds: .8 },
-    night: { top: '#060B18', hor: '#24385C', gnd: '#1C2622', sun: '#F4F6FF', si: 2.75, sd: [-38, 80, 26], hs: '#C3D2EE', hg: '#4C5E3C', hi: 1.25, ex: 1.05, fog: '#1B2A44', cr: .62, em: 1, rim: .28, st: .42, win: 1, clouds: 0 },
+    dusk: { top: '#2C4B80', hor: '#F2A86C', gnd: '#6A6A55', sun: '#FFE2BD', si: 2.6, sd: [-52, 62, 30], hs: '#B9C6E6', hg: '#5E6A4A', hi: 1.35, ex: 1.05, fog: '#C99C86', cr: .92, em: .75, rim: .24, st: .72, win: .6, clouds: .8 },
+    night: { top: '#060B18', hor: '#24385C', gnd: '#1C2622', sun: '#F4F6FF', si: 2.75, sd: [-38, 80, 26], hs: '#C3D2EE', hg: '#4C5E3C', hi: 1.25, ex: 1.05, fog: '#1B2A44', cr: .80, em: 1, rim: .28, st: .42, win: 1, clouds: 0 },
     dome: { top: '#2B3038', hor: '#474E57', gnd: '#2B3038', sun: '#FFFFFF', si: 2.3, sd: [-20, 90, 24], hs: '#E3EAF4', hg: '#5E6A4A', hi: 1.55, ex: 1.0, fog: '#3A414A', cr: .74, em: 1, rim: .2, st: .55, win: 0, clouds: 0 }
   };
 
@@ -69,7 +69,7 @@ float ln(float d, float w){ float f = max(fwidth(d), 1e-4), h = w * .5, e = max(
 float ed(float d, float s){ float f = max(fwidth(d), s); return 1. - smoothstep(-f, f, d); }
 float bx(vec2 p, vec2 b){ vec2 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, q.y), 0.); }
 vec3 field(out float rough){
-  vec2 p = vec2(vW.x, -vW.z); float r = length(p), a = atan(p.x, p.y), u = (p.x + p.y) * .70710678, v = (p.y - p.x) * .70710678; vec2 m = p - vec2(0., 18.44); float cd = distance(cameraPosition, vW);
+  vec2 p = vec2(vW.x, -vW.z); float r = length(p), a = atan(p.x, p.y), u = (p.x + p.y) * .70710678, v = (p.y - p.x) * .70710678; vec2 m = p - vec2(0., 17.94); float cd = distance(cameraPosition, vW);
   vec4 n1 = texture2D(uNz, p / 41.), n2 = texture2D(uNz, p / 6.3), n3 = texture2D(uNz, p * .83); float near = 1. - smoothstep(8., 46., cd), wob = (n2.r - .5) * .34;
   /* 잔디: 깎은 결 */
   float s0 = uPat < .5 ? sin(p.x * .4488) : uPat < 1.5 ? sin(u * .4488) * sin(v * .4488) : uPat < 2.5 ? sin(r * .392) : sin(p.x * .37) * sin(p.y * .37); float w0 = max(fwidth(s0), .05), st = smoothstep(-w0, w0, s0);
@@ -101,7 +101,7 @@ vec3 field(out float rough){
     m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uOD; uniform vec3 uAs;\n' + GLSL).replace('#include <map_fragment>', 'float fRough; diffuseColor.rgb *= field(fRough);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;'); };
     m.customProgramCacheKey = () => 'g3field'; m.userData.U = U; return m;
   };
-  G3.gh = (x, y) => { const d = Math.hypot(x, y - 18.44); return d >= 2.74 ? 0 : d < .9 ? .254 : .254 * (1 - Math.pow((d - .9) / 1.84, 1.15)); };
+  G3.gh = (x, y) => { const d = Math.hypot(x, y - 17.94); return d >= 2.74 ? 0 : d < .9 ? .254 : .254 * (1 - Math.pow((d - .9) / 1.84, 1.15)); };
 
   /* ---------- 담장 광고(모두 지어낸 이름) ---------- */
   const ADS = [['한입치킨', '#F2B71B', '#3A1B05'], ['별빛은행', '#0E3E7A', '#FFFFFF'], ['솔잎생수', '#E9F6F2', '#0B6A54'], ['달려라 택배', '#E8501E', '#FFFFFF'], ['바른정형외과', '#FFFFFF', '#1D5FA8'], ['남도김치', '#B3202B', '#FFF3DC'], ['푸른바다 리조트', '#0C7CA8', '#FFFFFF'], ['든든보험', '#1E7A3C', '#FFFFFF'], ['고래전자', '#17181C', '#FFFFFF'], ['새벽우유', '#EAF1FA', '#1D3C8A'], ['백두타이어', '#20242A', '#F6D21F'], ['한아름마트', '#D9202E', '#FFFFFF']];
@@ -165,7 +165,7 @@ void main(){ vec3 d = normalize(vP); float h = clamp(d.y, 0., 1.); vec3 c = mix(
     ground() {
       const { p, k, E } = this, m = this.gm = groundMat(p, k, E); const g = new T.PlaneGeometry(330, 330, 1, 1); g.rotateX(-Math.PI / 2); g.translate(0, 0, -50); this.add(g, m, { rs: 1 });
       /* 마운드 */
-      const b = new MB(), rows = []; for (let i = 0; i <= 14; i++) { const r = 2.78 * (1 - i / 14), row = []; for (let j = 0; j <= 40; j++) { const a = j / 40 * Math.PI * 2, x = Math.cos(a) * r, y = 18.44 + Math.sin(a) * r; row.push([x, y, G3.gh(x, y) + (i ? .003 : -.004)]); } rows.push(row); } b.grid(rows, () => [0, 0], null, true); const mg = b.geo(); mg.computeVertexNormals(); this.add(mg, m, { rs: 1 });
+      const b = new MB(), rows = []; for (let i = 0; i <= 14; i++) { const r = 2.78 * (1 - i / 14), row = []; for (let j = 0; j <= 40; j++) { const a = j / 40 * Math.PI * 2, x = Math.cos(a) * r, y = 17.94 + Math.sin(a) * r; row.push([x, y, G3.gh(x, y) + (i ? .003 : -.004)]); } rows.push(row); } b.grid(rows, () => [0, 0], null, true); const mg = b.geo(); mg.computeVertexNormals(); this.add(mg, m, { rs: 1 });
     }
     walls(L) {
       const { p, E } = this, w = [], n = L.length, of = L.filter(q => q.z === 'o'), len = of[of.length - 1].d, dAt = a => { const i = Math.max(1, of.findIndex(q => q.a >= a - .01)), A = of[i - 1], B = of[i]; return lerp(A.d, B.d, clamp((a - A.a) / (B.a - A.a), 0, 1)) / len * 4096; }, wt = this.keep(wallTex(p, len, this.home.c, this.seed, [-44, -22, 0, 22, 44].map(dAt))), wm = new T.MeshStandardMaterial({ map: wt, roughness: .85, vertexColors: true, emissive: '#ffffff', emissiveMap: wt, emissiveIntensity: E.k === 'day' ? 0 : .07 }), b = new MB();
@@ -180,7 +180,7 @@ void main(){ vec3 d = normalize(vP); float h = clamp(d.y, 0., 1.); vec3 c = mix(
       for (const s of [-1, 1]) { const q0 = 13, q1 = 30, nn = 8, P = []; for (let i = 0; i <= nn; i++) { const ss = lerp(q0, q1, i / nn), o = FO(ss) - .1; P.push([s * (RT * ss + RT * o), RT * ss - RT * o]); } const nx = s * RT, ny = -RT, R = (z, r) => P.map(q => [q[0] + nx * r, q[1] + ny * r, z]); c.grid([R(.02, -.05), R(.95, -.05)], () => [0, 0], rgb('#20242A'), s > 0); c.grid([R(.95, -.02), R(2.25, .02)], () => [0, 0], [.012, .014, .018], s > 0); c.grid([R(2.2, -.35), R(2.42, -.35), R(2.42, 1.7)], () => [0, 0], rgb(dk(this.home.c, .06)), s > 0); }
       this.add(c.geo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: T.DoubleSide }), { rs: 1 });
       /* 거리 표시 */
-      for (const a of [-44, -22, 0, 22, 44]) { const r = fence(p, a), q = a * Math.PI / 180, t = this.keep(numTex(Math.round(r))), g = new T.PlaneGeometry(4.4, 1.65), m = new T.Mesh(g, new T.MeshBasicMaterial({ map: t, transparent: true, color: new T.Color(E.k === 'day' ? 1 : .8, E.k === 'day' ? 1 : .8, E.k === 'day' ? 1 : .8) })); const h = wallH(p, a); m.position.set(Math.sin(q) * (r - .16), Math.min(h - .8, 1.9), -Math.cos(q) * (r - .16)); m.rotation.y = -q; this.g.add(m); }
+      for (const a of [-44, -22, 0, 22, 44]) { const r = fence(p, a), q = a * Math.PI / 180, t = this.keep(numTex(Math.round(r))), g = new T.PlaneGeometry(4.4, 1.65), m = new T.Mesh(g, new T.MeshBasicMaterial({ map: t, transparent: true, color: new T.Color(E.k === 'day' ? 1 : .8, E.k === 'day' ? 1 : .8, E.k === 'day' ? 1 : .8) })); const h = wallH(p, a); { const F = z => { const w = z * Math.PI / 180, o = fence(p, z); return [Math.sin(w) * o, Math.cos(w) * o]; }, A = F(a - 1), B = F(a + 1), l = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = -(B[1] - A[1]) / l, ny = (B[0] - A[0]) / l, c = F(a), k = nx * c[0] + ny * c[1] > 0 ? -.22 : .22; m.position.set(c[0] + nx * k, Math.min(h - .8, 1.9), -(c[1] + ny * k)); m.rotation.y = Math.atan2(nx * Math.sign(k), -ny * Math.sign(k)); } this.g.add(m); }
     }
     /* 관중석: 아래층, 유리 벽과 전광 띠, 위층, 지붕, 외야석 */
     stands(L) {

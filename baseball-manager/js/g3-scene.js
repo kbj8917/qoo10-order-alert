@@ -1,0 +1,125 @@
+/* 3D 무대: 렌더러, 카메라, 빛과 그림자, 공, 효과, 화질 조절.
+   경기 좌표 (x 1루 쪽, y 외야 쪽, z 높이). 화면마다 새로 만들지 않고 무대 하나를 옮겨 쓴다 */
+(function (root) {
+  'use strict';
+  const FC = root.FC, T = root.THREE, G3 = FC.G3;
+  if (!T || !G3) return;
+  const { clamp, lerp } = FC, V3 = T.Vector3, { cvs, tex } = G3;
+
+  /* 3D 를 쓸 수 있는 기기인지 */
+  let OK = null;
+  G3.ok = () => { if (OK != null) return OK; try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); OK = !!g; const e = g && g.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); } catch (e) { OK = false; } return OK; };
+  G3.small = () => Math.min(root.innerWidth || 999, root.innerHeight || 999) < 560 || (root.navigator && root.navigator.hardwareConcurrency && root.navigator.hardwareConcurrency <= 4);
+
+  /* 야구공 */
+  const ballTex = () => { const [c, g] = cvs(256, 128); g.fillStyle = '#FBFAF5'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#C8232C'; g.lineWidth = 5; const f = x => 64 + Math.sin(x / 256 * Math.PI * 4) * 34; g.beginPath(); for (let x = 0; x <= 256; x += 4) x ? g.lineTo(x, f(x)) : g.moveTo(x, f(x)); g.stroke(); g.lineWidth = 2.4; for (let x = 0; x < 256; x += 9) { g.beginPath(); g.moveTo(x - 5, f(x) - 9); g.lineTo(x + 3, f(x)); g.lineTo(x - 5, f(x) + 9); g.stroke(); } return tex(c, { rep: 1 }); };
+  const soft = () => { const [c, g] = cvs(64, 64), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.55, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return tex(c, { raw: 1 }); };
+
+  class Ball {
+    constructor(st) {
+      this.st = st; const m = this.m = new T.Mesh(new T.SphereGeometry(.0375, 18, 12), new T.MeshStandardMaterial({ map: ballTex(), roughness: .55, emissive: '#ffffff', emissiveIntensity: .16 })); m.castShadow = false; m.visible = false; st.sc.add(m);
+      const s = this.s = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: soft(), color: '#000', transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); s.rotation.x = -Math.PI / 2; s.visible = false; s.renderOrder = 2; st.sc.add(s);
+      const N = this.N = 46, g = this.g = new T.BufferGeometry(); this.tp = new Float32Array(N * 6); this.ta = new Float32Array(N * 2); g.setAttribute('position', new T.BufferAttribute(this.tp, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('al', new T.BufferAttribute(this.ta, 1).setUsage(T.DynamicDrawUsage)); const ix = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } g.setIndex(ix);
+      this.tm = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color('#fff') }, o: { value: 0 } }, vertexShader: 'attribute float al; varying float vA; void main(){ vA = al; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 c; uniform float o; varying float vA; void main(){ gl_FragColor = vec4(c, vA * o); }' }); const t = this.tr = new T.Mesh(g, this.tm); t.frustumCulled = false; t.renderOrder = 6; st.sc.add(t);
+      this.h = []; this.p = [0, 0, -9]; this.vis = false; this.sz = 1;
+    }
+    show(v) { this.vis = this.m.visible = v; this.s.visible = v; if (!v) { this.h.length = 0; this.tm.uniforms.o.value = 0; } }
+    /* 꼬리: c 색, o 진하기, w 굵기, k 남는 시간(초) */
+    tail(c, o = .5, w = 1, k = .28) { this.tm.uniforms.c.value.set(c || '#fff'); this.to = c ? o : 0; this.tw = w; this.tk = k; if (!c) this.h.length = 0; }
+    at(x, y, z) { this.p[0] = x; this.p[1] = y; this.p[2] = z; }
+    tick(dt) {
+      if (!this.vis) return; const [x, y, z] = this.p, c = this.st.cam, H = this.st.H || 400, d = Math.max(.4, c.position.distanceTo(this.m.position.set(x, z, -y))), px = 2 * d * Math.tan(c.fov * Math.PI / 360) / H, r = Math.max(.0375 * this.sz, px * (this.min || 1.9)); this.m.scale.setScalar(r / .0375); this.m.rotation.x -= dt * 26; this.m.rotation.y += dt * 3;
+      const gz = G3.gh(x, y), hh = Math.max(0, z - gz), sr = Math.max(r * 2.3, .10) * (1 + hh * .05); this.s.visible = hh < 40; this.s.position.set(x, gz + .014, -y); this.s.scale.set(sr * 2, sr * 2, 1); this.s.material.opacity = .62 / (1 + hh * .10);
+      /* 꼬리 */
+      const h = this.h; if (this.to) { const l = h[0]; if (!l || Math.hypot(l[0] - x, l[1] - y, l[2] - z) > .02) h.unshift([x, y, z, 0]); for (const q of h) q[3] += dt; while (h.length && (h.length > this.N || h[h.length - 1][3] > this.tk)) h.pop(); }
+      const u = this.tm.uniforms.o; u.value = lerp(u.value, h.length > 1 ? this.to : 0, .3); const A = _a, B = _b, C = _c, n = h.length; for (let i = 0; i < this.N; i++) { const q = h[Math.min(i, n - 1)] || [x, y, z, 9], k = h[Math.min(i + 1, n - 1)] || q, j = h[Math.max(0, Math.min(i, n - 1) - 1)] || q; A.set(q[0], q[2], -q[1]); B.set(j[0] - k[0], j[2] - k[2], -(j[1] - k[1])); C.copy(c.position).sub(A); B.cross(C); if (B.lengthSq() < 1e-9) B.set(0, 1, 0); B.normalize(); const f = clamp(1 - q[3] / this.tk, 0, 1) * (i < n ? 1 : 0), w = r * (this.tw || 1) * (.25 + .75 * f); this.tp.set([A.x + B.x * w, A.y + B.y * w, A.z + B.z * w, A.x - B.x * w, A.y - B.y * w, A.z - B.z * w], i * 6); this.ta[i * 2] = this.ta[i * 2 + 1] = f * f; } this.g.attributes.position.needsUpdate = this.g.attributes.al.needsUpdate = true;
+    }
+  }
+  const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3();
+
+  /* 먼지, 꽃가루, 불꽃 */
+  class Fx {
+    constructor(st) {
+      this.st = st; this.L = [this.mk(420, T.NormalBlending), this.mk(700, T.AdditiveBlending)];
+    }
+    mk(n, bl) { const g = new T.BufferGeometry(), p = new Float32Array(n * 3), c = new Float32Array(n * 4), s = new Float32Array(n * 2); p.fill(-999); g.setAttribute('position', new T.BufferAttribute(p, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('co', new T.BufferAttribute(c, 4).setUsage(T.DynamicDrawUsage)); g.setAttribute('sz', new T.BufferAttribute(s, 2).setUsage(T.DynamicDrawUsage)); const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: bl, uniforms: { k: { value: 500 } }, vertexShader: 'attribute vec4 co; attribute vec2 sz; uniform float k; varying vec4 vC; varying float vS; void main(){ vC = co; vS = sz.y; vec4 q = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * q; gl_PointSize = clamp(sz.x * k / max(.1, -q.z), 0., 220.); }', fragmentShader: 'varying vec4 vC; varying float vS; void main(){ vec2 p = gl_PointCoord * 2. - 1.; float a; if (vS > .5) { float t = vS * 7., s = sin(t), c = cos(t); p = vec2(p.x * c - p.y * s, p.x * s + p.y * c); a = step(abs(p.x), .72) * step(abs(p.y), .40); } else a = pow(max(0., 1. - dot(p, p)), 1.6); if (a * vC.a < .004) discard; gl_FragColor = vec4(vC.rgb, vC.a * a); }' }); const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 5; o.visible = false; this.st.sc.add(o); return { n, o, g, p, c, s, q: [], i: 0 }; }
+    /* q: {x,y,z,vx,vy,vz,g 중력,d 저항,l 수명,s 크기,s1 끝 크기,c [r,g,b],a 진하기,f 1 이면 종잇조각} */
+    add(add, q) { const L = this.L[add ? 1 : 0]; q.t = 0; if (L.q.length >= L.n) L.q.shift(); L.q.push(q); L.o.visible = true; }
+    dust(x, y, z = .05, n = 14, c = [.72, .52, .36], k = 1) { for (let i = 0; i < n; i++) this.add(0, { x: x + R(.2), y: y + R(.2), z: z + Math.random() * .1, vx: R(1.5 * k), vy: R(1.5 * k), vz: Math.random() * 1.3 * k, g: -1.2, d: 2.4, l: .5 + Math.random() * .7, s: .18 * k, s1: .75 * k, c, a: .34 }); }
+    confetti(T0, x = 0, y = 20, w = 30, n = 170) { const C = [T0.c, T0.c2, '#ffffff', '#F4D23E'].map(rgb); for (let i = 0; i < n; i++) this.add(0, { x: x + R(w), y: y + R(w), z: 12 + Math.random() * 16, vx: R(1.6), vy: R(1.6), vz: -Math.random(), g: -2.6, d: 1.1, l: 4 + Math.random() * 3, s: .30, s1: .30, c: C[i % 4], a: .95, f: 1 + Math.random() }); }
+    boom(x, y, z, c = '#FFD45A', n = 70, v = 11) { const C = rgb(c); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, b = Math.acos(R(1)), s = v * (.75 + Math.random() * .3); this.add(1, { x, y, z, vx: Math.sin(b) * Math.cos(a) * s, vy: Math.sin(b) * Math.sin(a) * s, vz: Math.cos(b) * s, g: -4.5, d: 1.25, l: .9 + Math.random() * .8, s: .75, s1: .2, c: C, a: .95 }); } this.add(1, { x, y, z, vx: 0, vy: 0, vz: 0, g: 0, d: 0, l: .22, s: 7, s1: 10, c: [1, .95, .8], a: .55 }); }
+    spark(x, y, z, c = '#ffffff', n = 14) { const C = rgb(c); for (let i = 0; i < n; i++) this.add(1, { x, y, z, vx: R(5), vy: R(5), vz: R(5), g: -5, d: 3, l: .16 + Math.random() * .2, s: .055, s1: .01, c: C, a: 1 }); }
+    clear() { for (const L of this.L) L.q.length = 0; }
+    tick(dt) { const k = this.st.H * this.st.pr * .5 / Math.tan(this.st.cam.fov * Math.PI / 360); for (const L of this.L) { if (!L.o.visible) continue; L.o.material.uniforms.k.value = k; const q = L.q = L.q.filter(a => (a.t += dt) < a.l); if (!q.length) L.o.visible = false; for (let i = 0; i < L.n; i++) { const a = q[i]; if (!a) { L.p[i * 3 + 1] = -999; L.s[i * 2] = 0; continue; } const e = Math.exp(-a.d * dt); a.vx *= e; a.vy *= e; a.vz = a.vz * e + a.g * dt; if (a.f && a.vz < -1.5) a.vz = -1.5; a.x += a.vx * dt; a.y += a.vy * dt; a.z = Math.max(.03, a.z + a.vz * dt); const u = a.t / a.l; L.p[i * 3] = a.x; L.p[i * 3 + 1] = a.z; L.p[i * 3 + 2] = -a.y; L.c[i * 4] = a.c[0]; L.c[i * 4 + 1] = a.c[1]; L.c[i * 4 + 2] = a.c[2]; L.c[i * 4 + 3] = a.a * (a.f ? Math.min(1, (1 - u) * 5) : (1 - u) * Math.min(1, u * 12 + .2)); L.s[i * 2] = lerp(a.s, a.s1, Math.sqrt(u)); L.s[i * 2 + 1] = a.f ? a.f + a.t * .4 : 0; } L.g.attributes.position.needsUpdate = L.g.attributes.co.needsUpdate = L.g.attributes.sz.needsUpdate = true; } }
+  }
+  const R = k => (Math.random() * 2 - 1) * k, rgb = c => { const n = new T.Color(c); return [Math.pow(n.r, .4545), Math.pow(n.g, .4545), Math.pow(n.b, .4545)]; };
+
+  /* ================= 무대 ================= */
+  class Stage {
+    constructor() {
+      const cv = this.cv = document.createElement('canvas'); cv.className = 'g3c'; const r = this.r = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.info.autoReset = true;
+      this.ov = document.createElement('canvas'); this.ov.className = 'g3o'; this.o2 = this.ov.getContext('2d');
+      const sc = this.sc = new T.Scene(); this.hemi = new T.HemisphereLight(); this.sun = new T.DirectionalLight(); sc.add(this.hemi, this.sun, this.sun.target); this.sun.castShadow = true; this.sun.shadow.bias = -.0007; this.sun.shadow.normalBias = .035; sc.fog = new T.Fog('#fff', 170, 1000);
+      this.cam = new T.PerspectiveCamera(30, 1.6, .25, 2400); this.v = { p: [0, -30, 14], t: [0, 20, 0], h: 10, w: 16, s: 40 }; this.fn = null; this.k = 6; this.shk = 0; this.tm = []; this.ev = new Set(); this.sp = 1; this.slow = 1; this.hur = 1; this.time = 0; this.on = false; this.q = 2; this.pr = 1; this.W = 640; this.H = 400; this.sd = new V3(.4, .8, .3);
+      this.ball = new Ball(this); this.fx = new Fx(this); this.ms = []; this.bad = 0; this.setQ();
+      cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; if (this.onlost) this.onlost(); }); this.ro = new ResizeObserver(() => this.fit());
+    }
+    /* 화질: 0 가볍게, 1 보통, 2 좋게. 자동이면 기기에 맞춰 시작하고 느리면 내린다 */
+    setQ(m) { this.mode = m == null ? (this.mode == null ? 'auto' : this.mode) : m; const q = this.mode === 'auto' ? (G3.small() ? 1 : 2) : +this.mode; this.useQ(q); }
+    useQ(q) { this.q = q; const d = root.devicePixelRatio || 1; this.pr = q === 2 ? Math.min(2, d) : q === 1 ? Math.min(1.6, d) : Math.min(1, d); const s = q === 2 ? 2048 : 1024, sh = this.sun.shadow; if (sh.mapSize.x !== s) { sh.mapSize.set(s, s); if (sh.map) { sh.map.dispose(); sh.map = null; } } const on = q > 0; if (this.sun.castShadow !== on) this.sun.castShadow = on; if (this.park) this.park.dens(q === 2 ? 1 : q === 1 ? .7 : .4); this.fit(); }
+    mount(el) { this.el = el; el.append(this.cv, this.ov); this.ro.disconnect(); this.ro.observe(el); this.fit(); this.start(); }
+    unmount() { this.stop(); this.ro.disconnect(); this.cv.remove(); this.ov.remove(); this.el = null; this.ev.clear(); this.fn = null; const t = this.tm; this.tm = []; t.forEach(x => x.f()); this.ball.show(false); this.fx.clear(); this.fx.tick(0); this.clearOv(); this.slow = this.hur = 1; this.post = null; }
+    fit() { if (!this.el) return; const b = this.el.getBoundingClientRect(), w = Math.max(200, Math.round(b.width)), h = Math.max(150, Math.round(b.height)); this.W = w; this.H = h; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; const d = Math.min(2, root.devicePixelRatio || 1); this.ov.width = Math.round(w * d); this.ov.height = Math.round(h * d); this.o2.setTransform(d, 0, 0, d, 0, 0); if (this.onfit) this.onfit(w, h); if (this.on) this.render(0); }
+    clearOv() { this.o2.save(); this.o2.setTransform(1, 0, 0, 1, 0, 0); this.o2.clearRect(0, 0, this.ov.width, this.ov.height); this.o2.restore(); }
+
+    /* 구장 바꾸기. 같은 구장이면 그대로 쓴다 */
+    setPark(o) {
+      const k = [o.park.id, o.home, o.away, o.time, o.crowd].join('|'); if (k !== this.pk) { if (this.park) this.park.dispose(); this.park = new G3.Park(Object.assign({ q: this.q }, o)); this.sc.add(this.park.g); this.pk = k; }
+      const E = this.park.E; this.hemi.color.set(E.hs); this.hemi.groundColor.set(E.hg); this.hemi.intensity = E.hi; this.sun.color.set(E.sun); this.sun.intensity = E.si; this.r.toneMappingExposure = E.ex; this.sc.fog.color.set(E.fog); this.r.setClearColor(E.fog); G3.U.rim.value = E.rim; this.sd = new V3(...E.sd).normalize(); return this.park;
+    }
+
+    /* ---------- 시간 ---------- */
+    start() { if (this.on) return; this.on = true; this.last = 0; const f = t => { if (!this.on) return; this.raf = requestAnimationFrame(f); const ms = this.last ? t - this.last : 16; this.last = t; this.step(Math.min(.05, ms / 1000)); this.meter(ms); }; this.raf = requestAnimationFrame(f); }
+    stop() { this.on = false; cancelAnimationFrame(this.raf); }
+    /* 경기 속도로 s 초 기다리기 */
+    wait(s) { return new Promise(f => { if (!this.on || s <= 0) return f(); this.tm.push({ t: s, f }); }); }
+    until(fn) { return new Promise(f => { if (!this.on) return f(); this.tm.push({ t: 1e9, f, fn }); }); }
+    every(f) { this.ev.add(f); return () => this.ev.delete(f); }
+    step(real) {
+      const dt = real * this.sp * this.slow * this.hur, n = Math.max(1, Math.ceil(dt / .034)); this.real = real;
+      for (let i = 0; i < n; i++) { const d = dt / n; this.time += d; for (const f of this.ev) f(d); if (this.tm.length) { const go = []; this.tm = this.tm.filter(x => { x.t -= d; if (x.t <= 1e-6 || (x.fn && x.fn())) { go.push(x); return false; } return true; }); go.forEach(x => x.f()); } }
+      if (this.park) this.park.tick(real); this.camera(real * Math.min(2.2, Math.max(1, this.sp * this.hur)) * (this.slow < 1 ? .6 : 1)); this.ball.tick(dt); this.fx.tick(dt); this.render();
+    }
+    render() { if (!this.park || this.lost) return; this.r.render(this.sc, this.cam); if (this.post) this.post(this.o2, this.W, this.H); }
+    /* 느리면 화질을 한 단계씩 낮춘다 */
+    meter(ms) { if (document.hidden || ms > 400) return; const a = this.ms; a.push(ms); if (a.length < 50) return; a.sort((x, y) => x - y); const m = a[30]; a.length = 0; if (this.mode !== 'auto') return; if (m > 27) this.bad++; else this.bad = Math.max(0, this.bad - .5); if (this.bad >= 2) { this.bad = 0; if (this.pr > 1.3) { this.pr = Math.max(1, this.pr * .75); this.fit(); } else if (this.q > 0) this.useQ(this.q - 1); else if (this.pr > .7) { this.pr = Math.max(.65, this.pr * .8); this.fit(); } } }
+
+    /* ---------- 카메라 ----------
+       보기: {p 위치, t 바라보는 곳, w/h 그 거리에서 보여야 할 반너비·반높이(m), s 그림자 반경} */
+    cut(v) { this.fn = null; this.tw = null; this.use(v); }
+    use(v) { this.v = { p: v.p.slice(), t: v.t.slice(), h: v.h || 1, w: v.w || (v.h || 1) * 1.3, s: v.s || 0, r: v.r || 0 }; }
+    /* 부드럽게 옮기기 */
+    go(v, dur = 1, e) { this.fn = null; return new Promise(f => { this.tw = { a: this.v, b: Object.assign({ w: (v.h || 1) * 1.3, s: 0, r: 0 }, v), t: 0, d: dur, e: e || (u => u * u * (3 - 2 * u)), f }; }); }
+    /* 계속 따라가기: fn() 이 돌려주는 보기로 다가간다 */
+    follow(fn, k = 6, cut = true) { this.tw = null; this.fn = fn; this.k = k; if (cut) { const v = fn(0); if (v) this.use(v); } }
+    camera(dt) {
+      if (this.tw) { const w = this.tw; w.t += dt; const u = clamp(w.t / w.d, 0, 1), e = w.e(u), L = (a, b) => a.map((x, i) => lerp(x, b[i], e)), a = w.a, b = w.b; this.v = { p: L(a.p, b.p), t: L(a.t, b.t), h: lerp(a.h, b.h, e), w: lerp(a.w, b.w, e), s: lerp(a.s || 0, b.s || 0, e), r: lerp(a.r || 0, b.r || 0, e) }; if (u >= 1) { this.tw = null; w.f(); } }
+      else if (this.fn) { const v = this.fn(dt); if (v) { const q = this.v, e = 1 - Math.exp(-this.k * dt), kp = v.kp == null ? e : 1 - Math.exp(-v.kp * dt); for (let i = 0; i < 3; i++) { q.p[i] = lerp(q.p[i], v.p[i], kp); q.t[i] = lerp(q.t[i], v.t[i], e); } q.h = lerp(q.h, v.h || 1, e); q.w = lerp(q.w, v.w || (v.h || 1) * 1.3, e); q.s = lerp(q.s, v.s || 0, e); q.r = lerp(q.r || 0, v.r || 0, e); } }
+      const v = this.v, c = this.cam, t = this.real ? (this.ct = (this.ct || 0) + dt) : 0, n = .0009 * (this.calm ? 0 : 1), d = Math.hypot(v.p[0] - v.t[0], v.p[1] - v.t[1], v.p[2] - v.t[2]), hx = (Math.sin(t * .9) + Math.sin(t * 2.3 + 1)) * n * d, hy = (Math.sin(t * .7 + 2) + Math.sin(t * 1.9)) * n * d; let sx = 0, sy = 0; if (this.shk > .001) { sx = R(this.shk) * d * .01; sy = R(this.shk) * d * .01; this.shk *= Math.exp(-dt * 7); }
+      c.position.set(v.p[0], v.p[2], -v.p[1]); c.up.set(Math.sin(v.r || 0), Math.cos(v.r || 0), 0); c.lookAt(v.t[0] + hx + sx, v.t[2] + hy + sy, -v.t[1]); c.fov = clamp(2 * Math.atan(Math.max(v.h / d, v.w / d / c.aspect)) * 57.2958, 2, 86); c.updateProjectionMatrix();
+      /* 그림자는 보고 있는 곳 둘레에만 그린다 */
+      if (this.sun.castShadow || !this.sun.position.y) { const s = clamp(v.s || Math.max(v.w, v.h) * 1.5, 5, 62), S = this.sun, k = s * 2 / S.shadow.mapSize.x * 8, x = Math.round(v.t[0] / k) * k, y = Math.round(v.t[1] / k) * k, sc = S.shadow.camera; S.position.set(x + this.sd.x * 110, this.sd.y * 110, -y + this.sd.z * 110); S.target.position.set(x, 0, -y); if (Math.abs(sc.right - s) > .01) { sc.left = -s; sc.right = s; sc.top = s; sc.bottom = -s; sc.near = 20; sc.far = 210; sc.updateProjectionMatrix(); } }
+      this.r.shadowMap.autoUpdate = true;
+    }
+    shake(k = 1) { this.shk = Math.max(this.shk, k); }
+    /* 경기 좌표 → 화면 px (z 는 카메라 앞이면 양수) */
+    pr2(x, y, z) { _d.set(x, z, -y).project(this.cam); return [(_d.x * .5 + .5) * this.W, (-_d.y * .5 + .5) * this.H, 1 - _d.z]; }
+    /* 화면 px → 홈플레이트 면(y = py)의 (x, z) */
+    un(px, sy, py = 0) { _d.set(px / this.W * 2 - 1, -(sy / this.H * 2 - 1), .5).unproject(this.cam).sub(this.cam.position); const c = this.cam.position, k = (-py - c.z) / _d.z; return [c.x + _d.x * k, c.y + _d.y * k]; }
+    sees(x, y, z, r = 1.6) { const c = this.cam; _d.set(x, z, -y).applyMatrix4(c.matrixWorldInverse); const d = -_d.z; if (d < -r) return false; const t = Math.tan(c.fov * Math.PI / 360) * Math.max(d, .1); return Math.abs(_d.y) < t + r * 1.4 && Math.abs(_d.x) < t * c.aspect + r * 1.4; }
+  }
+  let ONE = null;
+  G3.stage = () => { if (ONE && ONE.lost) ONE = null; return ONE || (ONE = new Stage()); };
+  G3.has = () => !!ONE;
+  G3.Stage = Stage;
+})(typeof window !== 'undefined' ? window : globalThis);
