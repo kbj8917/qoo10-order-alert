@@ -251,7 +251,7 @@
   }
   async function fin(G) {
     const { g, m, S } = G, d = g.h.r - g.a.r, w = d > 0 ? g.h : d < 0 ? g.a : null; push(G, { h: `경기 종료. ${nm(g.a)} ${g.a.r} : ${g.h.r} ${nm(g.h)}` }); const was = G.skip; G.skip = null; rush(G, 1); G.wait = null; lower(G);
-    if (m.k === 9) { m.r = [g.a.r, g.h.r]; m.s = 1; m.w = g.res.win; m.l = g.res.lose; m.v = g.res.sv; let bs = -99; for (const s of [g.h, g.a]) { for (const id in s.bat) { const v = L.gsB(s.bat[id]) + (s === w ? 1 : 0); if (v > bs) { bs = v; m.mvp = id; } } for (const id in s.pit) { const v = L.gsP(s.pit[id]) * .95 + (s === w ? 1 : 0); if (v > bs) { bs = v; m.mvp = id; } } } } else if (m.k === 3) FC.Cr.recFarm(S, m, g, 1); else L.record(S, m, g);
+    if (m.k === 9) { m.r = [g.a.r, g.h.r]; m.s = 1; m.w = g.res.win; m.l = g.res.lose; m.v = g.res.sv; let bs = -99; for (const s of [g.h, g.a]) { for (const id in s.bat) { const v = L.gsB(s.bat[id]) + (s === w ? 60 : 0); if (v > bs) { bs = v; m.mvp = id; } } for (const id in s.pit) { const v = L.gsP(s.pit[id]) * .95 + (s === w ? 60 : 0); if (v > bs) { bs = v; m.mvp = id; } } } } else if (m.k === 3) FC.Cr.recFarm(S, m, g, 1); else L.record(S, m, g);
     G.end = 1; G.seq = []; G.E = null; snap(G); if (is3(G)) { G.f.busy = false; G.f.st.sp = 1; } scene(G); paint(G);
     say(G, [0, w ? Cast.pick('end', { w: nm(w), x: Math.max(g.a.r, g.h.r), y: Math.min(g.a.r, g.h.r) }) : Cast.pick('tie', { x: g.a.r, y: g.h.r }), 1], 5);
     if (w) { Snd.cheer(1.4); const t = T_(w.id); if (is3(G)) { G.f.party(t); if (w === g.fld) G.f.win(g.top); else G.f.idle(); } else if (G.f.party) G.f.party(t); if (!was) flash(G, `${nm(w)} 승리`, w.id, { big: 1, s: 2 }); } else { flash(G, '무승부', '#141815', { big: 1, s: 1.8 }); if (is3(G)) G.f.idle(); }

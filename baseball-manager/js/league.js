@@ -214,7 +214,7 @@
         if (reg) add(p.s, q, FC.BS); else if (po) { p.po = p.po || FC.zb(); add(p.po, q, FC.BS); }
         const gs = L.gsB(q); if (m.k !== 2) { p.fat = clamp((p.fat || 0) + (s.def.C === id ? 7.4 : 4.4) * (q.PA >= 3 ? 1 : .5) * (1.36 - .03 * p.a.sta), 0, 100); p.frm = clamp(p.frm * .9 + gs * .085, -2, 2); p.mo = (p.mo || 0) + gs; }
         if (reg || po) { p.gl.push([m.d, s === g.h ? s.opp.id : '@' + s.opp.id, q.AB, q.H, q.HR, q.RBI, q.R, q.BB + q.HB, q.SO, q.SB]); if (p.gl.length > 12 && id !== S.hero) p.gl.shift(); }
-        const v = gs + (win ? 1 : 0); if (v > sv) { sv = v; star = id; }
+        const v = gs + (win ? 60 : 0); if (v > sv) { sv = v; star = id; } /* 수훈 선수는 이긴 팀에서 고른다 */
         if (m.k !== 2 && R.p(.0040 * med * (1 + Math.max(0, p.fat - 50) / 40) * (1 + Math.max(0, S.y - p.by - 30) * .04))) L.hurt(S, p);
       }
       for (const id in s.pit) {
@@ -223,7 +223,7 @@
         const gs = L.gsP(q);
         if (m.k !== 2) { p.fat = clamp((p.fat || 0) + (st.start ? q.NP * 1.02 : (16 + q.NP * 1.15) * rel * (Tr.lv(p, 'rec') ? .86 : 1)), 0, 120); p.frm = clamp(p.frm * .82 + gs * (st.start ? .16 : .24), -2, 2); p.mo = (p.mo || 0) + gs; }
         if (reg || po) { p.gl.push([m.d, s === g.h ? s.opp.id : '@' + s.opp.id, q.O, q.H, q.R, q.ER, q.BB, q.SO, q.NP, q.W ? 'W' : q.L ? 'L' : q.SV ? 'S' : q.HD ? 'H' : '']); if (p.gl.length > 12 && id !== S.hero) p.gl.shift(); }
-        const v = gs * .95 + (win ? 1 : 0); if (v > sv) { sv = v; star = id; }
+        const v = gs * .95 + (win ? 60 : 0); if (v > sv) { sv = v; star = id; }
         if (m.k !== 2 && R.p((st.start ? .0125 : .0042) * med * (1 + Math.max(0, p.fat - 85) / 40))) L.hurt(S, p);
       }
     }

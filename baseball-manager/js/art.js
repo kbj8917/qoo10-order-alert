@@ -7,7 +7,7 @@
 
   A.cap = (id, s = 36) => {
     const t = T(id), d = A.shade(t.c, -.28), l = A.shade(t.c, .16);
-    return `<svg class="cap" width="${s}" height="${Math.round(s * .82)}" viewBox="0 0 50 41" aria-hidden="true"><path d="M7 28C6 12 14 3 25 3s19 9 18 25z" fill="${t.c}"/><path d="M25 3c11 0 19 9 18 25h-9C35 15 31 6 25 3z" fill="${d}"/><path d="M13 10c3-4 7-6 11-6-5 3-8 8-9 14z" fill="${l}" opacity=".55"/><path d="M6.5 27c7-3.5 30-3.5 37 0 3.5 6-5 12-18.5 12S3 33 6.5 27z" fill="${t.c2}"/><path d="M5.8 31c5 5.5 33 5.5 38.4 0-1 5-8.5 8-19.2 8S6.8 36 5.8 31z" fill="${A.shade(t.c2, -.32)}"/><circle cx="25" cy="3.4" r="1.7" fill="${t.c2}"/><text x="25" y="24" text-anchor="middle" font-family="Graduate,Georgia,serif" font-size="17" fill="#fff" stroke="${d}" stroke-width=".6">${t.cap}</text></svg>`;
+    return `<svg class="cap" width="${s}" height="${Math.round(s * .82)}" viewBox="0 0 50 41" aria-hidden="true"><path d="M7 28C6 12 14 3 25 3s19 9 18 25z" fill="${t.c}" stroke="#fff" stroke-opacity=".34" stroke-width="1.2"/><path d="M25 3c11 0 19 9 18 25h-9C35 15 31 6 25 3z" fill="${d}"/><path d="M13 10c3-4 7-6 11-6-5 3-8 8-9 14z" fill="${l}" opacity=".55"/><path d="M6.5 27c7-3.5 30-3.5 37 0 3.5 6-5 12-18.5 12S3 33 6.5 27z" fill="${t.c2}"/><path d="M5.8 31c5 5.5 33 5.5 38.4 0-1 5-8.5 8-19.2 8S6.8 36 5.8 31z" fill="${A.shade(t.c2, -.32)}"/><circle cx="25" cy="3.4" r="1.7" fill="${t.c2}"/><text x="24.6" y="24.2" text-anchor="middle" font-family="Graduate,Georgia,serif" font-size="19" fill="#fff" stroke="#fff" stroke-width="1.1" stroke-linejoin="round">${t.cap}</text></svg>`;
   };
   /* 뒷모습 초상: 모자, 유니폼, 이름, 등번호 */
   A.back = (p, s = 120, o = {}) => {

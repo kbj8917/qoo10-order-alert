@@ -34,6 +34,8 @@
     return h;
   };
 
+  U.abil = (S, p) => abil(S, p, false, true, Tr.list(p));
+
   /* ---------- 기록 ---------- */
   U.hist = (S, p) => {
     const B = p.k === 'B', cur = p.s && (B ? p.s.PA : p.s.O || p.s.BF), rows = p.h.slice(); let h = '';

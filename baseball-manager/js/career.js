@@ -28,7 +28,7 @@
     S.ply = { own: o.own ? 1 : 0, y0: S.y, tr: lv ? lv[3] : clamp(50 + (p.ov - 64) * 1.6, 28, 92), pop: lv ? [16, 8, 3][o.lv] : clamp((p.ov - 52) * 2.1, 5, 96), cash: lv ? lv[4] : r1(Math.max(.3, p.ct.s * .8)), plan: C.dflt(p), goals: [], log: [], ev: null, evd: S.day + 6, y: S.y, shop: {}, ms: {}, wk: null, fl: [], sw: [], war: 0, cfg: { hit: 0, lv: 0, md: 'n', pit: 0, only: 1 } };
     if (lv) C.logT(S, p.dr ? `${FC.TEAMS[p.t].full} 입단. ${p.dr[0]} 신인 드래프트 ${p.dr[1]}라운드` : `${FC.TEAMS[p.t].full} 육성선수로 입단`);
     else C.logT(S, `${FC.TEAMS[p.t].full}에서 ${S.y} 시즌 시작`);
-    S.mail = []; C.miles0(S, p); C.mkGoals(S); for (const t of TID) L.aiRoster(S, t, true); S.ply.in = C.act(S);
+    S.mail = []; C.miles0(S, p); C.mkGoals(S); for (const t of TID) L.aiRoster(S, t, true); S.ply.in = C.act(S); C.snap(S);
     L.mail(S, '구단 사무국', `${p.n} 선수, 반갑습니다`, `스프링캠프가 시작됐습니다. 훈련 화면에서 이번 주 훈련을 정하면 월요일마다 능력이 오릅니다. ${lv ? '감독의 신뢰가 쌓이면 1군에 오르고 더 많은 기회를 받습니다.' : '감독의 신뢰를 지켜야 주전 자리를 유지합니다.'}`, { rd: 0, go: 'plan' });
     return p;
   };
@@ -76,9 +76,11 @@
     if (reg && !act && !p.inj && !p.srv && !(q.fd > S.day - 6)) { const f0 = p.f ? Object.assign({}, p.f) : null; L.farm(S, p); const z = clamp(C.fz(p, f0), -1.6, 2); tr(S, z * 2.6 * (z > 0 ? 1 - q.tr / 120 : .7)); C.xp(S, z); }
     if (!p.srv) { const b = clamp(50 + (p.ov - 65) * 1.7, 12, 92); q.tr = clamp(q.tr + (b - q.tr) * .03 + (n >= 4 ? .35 : 0), 0, 100); }
     q.pop = clamp(q.pop + ((act ? clamp((p.ov - 55) * 1.8, 5, 95) : 5) - q.pop) * .008, 0, 100);
-    const g = {}; for (const k in p.a) { const d = p.a[k] - o0[k]; if (Math.abs(d) >= .005 && k !== 'gb' && k !== 'hb' && k !== 'vmx') g[k] = r2(d); } q.wk = { d: S.day, g, ov: p.ov - v0, ov1: p.ov };
+    const g = {}; for (const k in p.a) { const d = p.a[k] - o0[k]; if (Math.abs(d) >= .005 && k !== 'gb' && k !== 'hb' && k !== 'vmx') g[k] = r2(d); } q.wk = { d: S.day, g, ov: p.ov - v0, ov1: p.ov }; C.snap(S);
   };
   C.NEWP = 14; C.NEWQ = 16;
+  /* 종합 능력의 변화를 매주 한 점씩 남긴다. 길어지면 오래된 쪽을 성기게 줄인다 */
+  C.snap = S => { const p = C.me(S), q = S.ply, g = q.gw = q.gw || []; g.push([S.y, S.day, r1(Rt.ovRaw(p, p.ps[0]))]); if (g.length > 150) q.gw = g.filter((x, i) => i % 2 === 0 || i > g.length - 30); };
   /* 2군 요약 기록의 한 주 성적 점수 */
   C.fz = (p, a) => { const b = p.f, d = k => b[k] - (a ? a[k] : 0); if (p.k === 'P') { const o = d('O') || 1; return (4.6 - d('ER') * 27 / o) * .32 + (d('SO') - d('BB')) * .05; } const pa = d('PA') || 1; return ((d('H') + d('BB')) / pa - .35) * 6 + (d('H') + d('D') + 3 * d('HR')) / Math.max(1, d('AB')) * 1.6 - .7; };
 
