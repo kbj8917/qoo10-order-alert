@@ -15,7 +15,7 @@
   U.svT = svT;
   A.svs = () => U.modal(`<h2>저장한 게임</h2><ul class="li">${FC.Sv.metas.map(m => `<li>${m.t ? Art.cap(m.t, 40) : ''}<button class="gr" style="min-height:48px" data-a="load" data-v="${esc(m.id)}"><b>${esc(m.nm)}</b> <span class="mut sm">${m.mode === 'ply' ? '선수 모드' : '감독 모드'}</span><br><span class="sm mut">${svT(m)} · ${when(m.at)}</span></button><button class="ib" data-a="delsv" data-v="${esc(m.id)}" aria-label="${esc(m.nm)} 저장 지우기">${Art.i('x', 18)}</button><button class="bt s p" data-a="load" data-v="${esc(m.id)}">계속</button></li>`).join('')}</ul>`, { cls: 'sm1' });
   A.about = () => U.modal(`<div class="stk"><h2>자료와 고지</h2>${U.srcs}</div>`, { cls: 'sm1' });
-  U.open = S => { U.S = S; FC.Sv.boot(S); if (S.hero) FC.Cr.clean(S); U.theme(L.team(S)); U.hs = []; U.mem = {}; U.go('home'); };
+  U.open = S => { U.S = S; U.pend = null; FC.Sv.boot(S); if (S.hero) FC.Cr.clean(S); U.theme(L.team(S)); U.hs = []; U.mem = {}; U.go('home'); };
   A.load = async id => { try { U.close(); const S = await U.busy('불러오는 중', () => FC.Sv.load(id)); U.open(S); } catch (e) { U.toast(e.message || '불러오지 못했습니다.'); } };
   A.delsv = async id => { const m = FC.Sv.metas.find(x => x.id === id); if (!m) return; if (await U.ask('저장을 지울까요?', `${esc(m.nm)} 기록이 사라지며 되돌릴 수 없습니다.`, [['취소', 0], ['지우기', 1, 'd']])) { await FC.Sv.del(id); U.toast('지웠습니다.'); } FC.Sv.on(); if (FC.Sv.metas.length) A.svs(); };
   A.codein = () => U.modal(`<div class="stk"><h2>저장 코드로 불러오기</h2><label class="f">저장 코드<textarea id="ci" rows="6" placeholder="여기에 붙여 넣으세요"></textarea></label><p class="bad" id="cie" role="alert"></p><button class="bt p" data-a="codego">불러오기</button></div>`, { cls: 'sm1' });

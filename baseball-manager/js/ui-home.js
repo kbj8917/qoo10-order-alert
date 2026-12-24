@@ -23,13 +23,13 @@
 <main class="mn" id="main">${body}</main><nav class="dock" aria-label="메뉴">${it(dk[0])}${it(dk[1])}<button class="kk" data-a="next"><span>${a}</span>${b ? `<small class="el">${b}</small>` : ''}</button>${it([dk[2][0], '기록', dk[2][2]])}<button data-a="menu">${Art.i('menu')}<span>메뉴</span>${n ? `<span class="cnt">${n}</span>` : ''}</button></nav></div>`;
   };
   A.menu = () => { const S = U.S, n = U.unread(S); U.modal(`<h2>메뉴</h2><div class="mnu">${U.MENU[S.mode].map(([k, x, i]) => `<button data-a="go" data-v="${k}" ${U.v === k ? 'aria-current="page"' : ''}>${Art.i(i, 24)}<b>${x}</b>${k === 'mail' && n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}<button data-a="title">${Art.i('back', 24)}<b>처음으로</b></button></div>`, { cls: 'sm1' }); };
-  A.title = async () => { U.close(); if (U.S) { U.toast('저장하고 있습니다.'); await FC.Sv.save(U.S, true); } U.S = null; U.go('title'); };
+  A.title = async () => { U.close(); if (U.S) { U.toast('저장하고 있습니다.'); await FC.Sv.save(U.S, true); } U.S = null; U.pend = null; U.go('title'); };
   const pg = (h, sub, x) => `<div class="hd"><h1>${h}</h1>${sub ? `<p>${sub}</p>` : ''}${x ? `<div class="rt">${x}</div>` : ''}</div>`; U.pg = pg;
 
   /* ---------- 진행 ---------- */
   U.auto = S => { if (S && S.mode !== 'fr') FC.Sv.save(S).then(() => { const e = $('#svst'); if (e) e.textContent = '저장됨'; }); };
   A.next = async () => {
-    const S = U.S; if (!S) return; if (U.v === 'pre' && U.myG(S)) return A.kick(); if (S.mode === 'ply') return U.heroNext(); if (S.fired) return U.jobs(); if (L.my(S)) return U.go('pre'); if (S.draft && !S.draft.done && S.me) return U.go('draft');
+    const S = U.S; if (!S) return; /* 경기 뒤에 이어질 우승·드래프트 화면을 위쪽 단추로도 놓치지 않게 */ if (U.pend && U.pend.some(x => /champ|fired|draft/.test(x.k))) return A.postgo(); if (U.v === 'pre' && U.myG(S)) return A.kick(); if (S.mode === 'ply') return U.heroNext(); if (S.fired) return U.jobs(); if (L.my(S)) return U.go('pre'); if (S.draft && !S.draft.done && S.me) return U.go('draft');
     await U.adv(S.ph === 'camp' ? 'week' : S.ph === 'off' ? 'event' : 'day');
   };
   /* mode: day, week, game(다음 경기일), mine(내가 나갈 경기), month, event(다음 일정), open, end, year, srv(전역일) */
