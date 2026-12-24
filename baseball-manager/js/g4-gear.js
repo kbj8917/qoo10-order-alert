@@ -9,10 +9,16 @@
     tube([[-.0112, 1.689, .1262], [-.005, 1.6915, .1280], [.005, 1.6915, .1280], [.0112, 1.689, .1262]], .0013, 0);
     D.spec0P = Int16Array.from(P); D.spec0N = Int8Array.from(N); D.spec0C = Uint8Array.from(C); D.spec0F = Uint16Array.from(F);
   }
+  /* 가슴 보호대: 가장 가까운 유니폼 정점의 부풀기와 접히기를 물려받아 옷이 뚫고 나오지 않게 한다 */
+  let JV = null;
+  const wrap = (P, v, m, DD, DB, DX) => {
+    if (!JV) { const g = G.kitGeo(0, 'cap').attributes, L = []; for (let i = 0; i < g.position.count; i++) if (g.aM.getZ(i) * 255 < 1.5 && Math.abs(g.position.getX(i)) < .22) L.push(i); JV = { g, L }; }
+    const { g, L } = JV; for (let j = v; j < v + m; j++) { const x = P[j * 3], y = P[j * 3 + 1], z = P[j * 3 + 2]; let b = -1, bd = 9; for (const i of L) { const dx = g.position.getX(i) - x, dy = g.position.getY(i) - y, dz = g.position.getZ(i) - z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; b = i; } } if (b < 0) continue; const f = g.aM.getX(b); DD.set([g.aD.getX(b), g.aD.getY(b), g.aD.getZ(b)], j * 3); DB.set([g.aB.getX(b), g.aB.getY(b), g.aB.getZ(b), g.aB.getW(b)], j * 4); DX.set([g.normal.getX(b) * f, g.normal.getY(b) * f, g.normal.getZ(b) * f], j * 3); }
+  };
   /* 부품 목록 → 합친 지오메트리. 항목: [이름, 뼈(또는 'skin'), 색 자리(0..3), 옵션] */
   G.gearGeo = function (list) {
     const key = JSON.stringify(list); if (memo[key]) return memo[key]; let n = 0, f = 0; for (const [k] of list) { n += D[k + 'P'].length / 3; f += D[k + 'F'].length; }
-    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), I = new Uint8Array(n * 4), W = new Uint8Array(n * 4), C = new Uint8Array(n * 4), idx = new Uint16Array(f); let v = 0, i = 0;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), I = new Uint8Array(n * 4), W = new Uint8Array(n * 4), C = new Uint8Array(n * 4), idx = new Uint16Array(f), DD = new Float32Array(n * 3), DB = new Float32Array(n * 4), DX = new Float32Array(n * 3); let v = 0, i = 0;
     for (const [k, bone, slot, hand] of list) {
       const p = D[k + 'P'], q = D[k + 'N'], c = D[k + 'C'], F = D[k + 'F'], m = p.length / 3; let flip = false, bs = null;
       if (hand) { // 손에 끼는 것: 손 기준 축으로 옮긴다
@@ -20,15 +26,16 @@
         for (let j = 0; j < m; j++) { bs(p[j * 3] * s, p[j * 3 + 1] * s, p[j * 3 + 2] * s, P, (v + j) * 3, 1, 1); bs(q[j * 3] / 127, q[j * 3 + 1] / 127, q[j * 3 + 2] / 127, N, (v + j) * 3, 0, 1); }
       } else for (let j = 0; j < m * 3; j++) { P[v * 3 + j] = p[j] * st; N[v * 3 + j] = q[j] / 127; }
       for (let j = 0; j < m; j++) { const d = (v + j) * 4; if (bone === 'skin') for (let b = 0; b < 4; b++) { I[d + b] = D[k + 'I'][j * 4 + b]; W[d + b] = D[k + 'W'][j * 4 + b]; } else { I[d] = bone; W[d] = 255; } C[d] = c[j * 2]; C[d + 1] = c[j * 2 + 1]; C[d + 2] = slot * 60; }
+      if (k === 'chest0') wrap(P, v, m, DD, DB, DX);
       for (let j = 0; j < F.length; j += 3) { idx[i + j] = F[j] + v; idx[i + j + 1] = F[j + (flip ? 2 : 1)] + v; idx[i + j + 2] = F[j + (flip ? 1 : 2)] + v; } v += m; i += F.length;
     }
-    const g = new T.BufferGeometry(), A = (k, a, n, z) => g.setAttribute(k, new T.BufferAttribute(a, n, !!z)); A('position', P, 3); A('normal', N, 3); A('skinIndex', I, 4); A('skinWeight', W, 4, true); A('aC', C, 4, true); g.setIndex(new T.BufferAttribute(idx, 1)); g.boundingSphere = new T.Sphere(new T.Vector3(0, .9, 0), 3); return memo[key] = g;
+    const g = new T.BufferGeometry(), A = (k, a, n, z) => g.setAttribute(k, new T.BufferAttribute(a, n, !!z)); A('position', P, 3); A('normal', N, 3); A('skinIndex', I, 4); A('skinWeight', W, 4, true); A('aC', C, 4, true); A('aD', DD, 3); A('aB', DB, 4); A('aX', DX, 3); g.setIndex(new T.BufferAttribute(idx, 1)); g.boundingSphere = new T.Sphere(new T.Vector3(0, .9, 0), 3); return memo[key] = g;
   };
   /* 색 네 자리: 0 글러브 1 마스크 2 가슴·정강이 3 팔꿈치 */
   const GM = new Set(); let ballMat = null; const batTex = {}; G.gearMats = () => [...GM, ...Object.values(batTex), ballMat].filter(Boolean);
   G.gearMat = function (cols, rough) {
-    const m = new T.MeshStandardMaterial({ roughness: .5, metalness: 0 }), U = m.userData.u = { uCol: { value: cols.map(c => new T.Color(c)) }, uRg: { value: new T.Vector4(...(rough || [.56, .22, .5, .4])) } };
-    m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = 'attribute vec4 aC; varying vec4 vC;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = aC; float zOff = .012;').replace('#include <project_vertex>', G.ZP); s.fragmentShader = 'uniform vec3 uCol[4]; uniform vec4 uRg; varying vec4 vC;\n' + s.fragmentShader.replace('#include <map_fragment>', 'int sl = int(vC.z*255./60.+.5); vec3 cc = sl==0?uCol[0]:sl==1?uCol[1]:sl==2?uCol[2]:uCol[3]; float l = vC.x*2.; float gAo = vC.y; if (l < .3) cc = vec3(.035,.036,.04)*(.4+l*3.); else if (l > 1.2) cc = mix(cc*1.7, vec3(.46,.33,.19), .7); else cc *= l; diffuseColor.rgb *= cc;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = l < .3 ? .35 : sl==0?uRg.x:sl==1?uRg.y:sl==2?uRg.z:uRg.w;').replace('#include <aomap_fragment>', 'float ga = .28+.72*gAo; reflectedLight.indirectDiffuse *= ga; reflectedLight.indirectSpecular *= ga; reflectedLight.directDiffuse *= mix(1.,ga,.5);');  G.dim(s, 'diffuseColor.rgb * 3. + .5'); G.cen(s); };
+    const m = new T.MeshStandardMaterial({ roughness: .5, metalness: 0 }), U = m.userData.u = { uCol: { value: cols.map(c => new T.Color(c)) }, uRg: { value: new T.Vector4(...(rough || [.56, .22, .5, .4])) }, uBend: { value: new Float32Array(5) }, uFat: { value: 0 } };
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = 'attribute vec4 aC; attribute vec3 aD; attribute vec4 aB; attribute vec3 aX; uniform float uBend[5]; uniform float uFat; varying vec4 vC;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = aC; float zOff = .012; transformed += aD * clamp(aB.x*uBend[0]+aB.y*uBend[1]+aB.z*uBend[2]+aB.w*(position.x>0.?uBend[3]:uBend[4]),0.,1.) + aX * uFat;').replace('#include <project_vertex>', G.ZP); s.fragmentShader = 'uniform vec3 uCol[4]; uniform vec4 uRg; varying vec4 vC;\n' + s.fragmentShader.replace('#include <map_fragment>', 'int sl = int(vC.z*255./60.+.5); vec3 cc = sl==0?uCol[0]:sl==1?uCol[1]:sl==2?uCol[2]:uCol[3]; float l = vC.x*2.; float gAo = vC.y; if (l < .3) cc = vec3(.035,.036,.04)*(.4+l*3.); else if (l > 1.2) cc = mix(cc*1.7, vec3(.46,.33,.19), .7); else cc *= l; diffuseColor.rgb *= cc;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = l < .3 ? .35 : sl==0?uRg.x:sl==1?uRg.y:sl==2?uRg.z:uRg.w;').replace('#include <aomap_fragment>', 'float ga = .28+.72*gAo; reflectedLight.indirectDiffuse *= ga; reflectedLight.indirectSpecular *= ga; reflectedLight.directDiffuse *= mix(1.,ga,.5);');  G.dim(s, 'diffuseColor.rgb * 3. + .5'); G.cen(s); };
     m.customProgramCacheKey = () => 'g4gear'; m.envMapIntensity = G.envK || 1; GM.add(m); m.addEventListener('dispose', () => GM.delete(m)); return m;
   };
   const simple = k => { if (memo[k]) return memo[k]; const g = new T.BufferGeometry(), P = new Float32Array(D[k + 'P'].length), N = new Float32Array(P.length), U = new Float32Array(P.length / 3 * 2); for (let i = 0; i < P.length; i++) { P[i] = D[k + 'P'][i] * st; N[i] = D[k + 'N'][i] / 127; } for (let i = 0; i < U.length; i++) U[i] = D[k + 'U'][i] / 65535; g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setIndex(new T.BufferAttribute(D[k + 'F'].slice(), 1)); return memo[k] = g; };
@@ -44,7 +51,7 @@
   /* 선수에게 장비 입히기: o={glove:'L'|'R'|0, mitt, mask, umask, chest, shin, elbow:'L'|'R', cols} */
   G.Man.prototype.equip = function (o) {
     const L = []; if (o.glove) L.push([o.mitt ? 'mt0' : 'gl0', B[o.glove + 'HA'], 0, o.glove]); if (o.spec) L.push(['spec0', B.HD, 1]); if (o.mask) L.push(['mask0', B.HD, 1]); if (o.umask) L.push(['umask0', B.HD, 1]); if (o.chest) L.push(['chest0', 'skin', 2]); if (o.shin) L.push(['shinL0', B.LCA, 2], ['shinR0', B.RCA, 2]); if (o.elbow) L.push(['elb' + o.elbow + '0', B[o.elbow + 'FA'], 3]);
-    if (this.mg) { this.mg.removeFromParent(); this.mg = null; } if (!L.length) return this; const g = G.gearGeo(L), m = this.gm = this.gm || G.gearMat(o.cols || ['#7a3d1a', '#15161a', '#15161a', '#15161a']); const q = this.mg = new T.SkinnedMesh(g, m); q.bindMode = 'detached'; q.skeleton = this.sk; q.boundingSphere = g.boundingSphere; q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.matrixAutoUpdate = false; this.obj.add(q); this.eq = o; return this;
+    if (this.mg) { this.mg.removeFromParent(); this.mg = null; } if (!L.length) return this; const g = G.gearGeo(L), m = this.gm = this.gm || G.gearMat(o.cols || ['#7a3d1a', '#15161a', '#15161a', '#15161a']); if (this.km) { const a = m.userData.u, b = this.km.userData.u; a.uBend = b.uBend; a.uFat = b.uFat; } const q = this.mg = new T.SkinnedMesh(g, m); q.bindMode = 'detached'; q.skeleton = this.sk; q.boundingSphere = g.boundingSphere; q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.matrixAutoUpdate = false; this.obj.add(q); this.eq = o; return this;
   };
   G.Man.prototype.giveBat = function (c, grip) { if (!this.bat) { this.bat = G.bat(c, grip); this.bat.matrixAutoUpdate = false; this.obj.add(this.bat); } return this; };
   /* 클립에 기록된 배트 자세를 그대로 쓴다 (손잡이 끝 위치 + 회전) */
