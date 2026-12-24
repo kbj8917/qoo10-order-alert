@@ -39,8 +39,17 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## 유니폼 글자의 바탕 글꼴 (SIL Open Font License 1.1)
 
 - 쓰인 곳: `js/g4-word.js`
-- Oleo Script, Lobster, Yesteryear, Graduate, Alfa Slab One — https://github.com/google/fonts
+- Oleo Script, Lobster, Yesteryear, Graduate, Alfa Slab One, Damion, Sancreek, New Rocker, Fugaz One — https://github.com/google/fonts
+- 라이선스 전문: https://openfontlicense.org . 글꼴 파일은 들어 있지 않습니다.
 - 글자 모양을 새로 고쳐 그린 것이며 구단의 공식 로고 파일은 쓰지 않았습니다.
+
+## 메이저리그 선수 기록 (`js/data-mlb.js`는 CC BY-SA 3.0)
+
+- 2026 성적, 구종, 수비, 주루, 상황별 성적: Dugout Nightly, https://dugoutnightly.com (CC BY 4.0). 받은 곳: https://huggingface.co/datasets/nightlydata/mlb-analytics-open-data
+- 2024~2025 성적과 신상: Lahman Baseball Database, Society for American Baseball Research, https://sabr.org/lahman-database/ (CC BY-SA 3.0)
+- 선수 번호 연결: Chadwick Baseball Bureau Register, https://github.com/chadwickbureau/register (ODC-BY 1.0)
+- 코스별 강약과 투구 습관: 2024~2025 투구 자료, https://huggingface.co/datasets/Jensen-holm/statcast-era-pitches (MIT)
+- 바꾼 점: 시즌 기록을 다시 집계해 능력치로 바꾸고 이름을 한글로 옮겼습니다. Lahman 자료를 가공한 내용이 들어 있으므로 `js/data-mlb.js`는 같은 조건(CC BY-SA 3.0)으로 배포합니다. 만드는 스크립트는 `tools/build_mlb.py`입니다.
 
 ## 그 밖의 자료
 
