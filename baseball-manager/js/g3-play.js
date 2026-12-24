@@ -54,6 +54,13 @@
   /* 경기 시작 때 카메라가 출발하는 곳. 아홉 구장 모두 관중석에 가리지 않는 자리 */
   const IN0 = G3.IN0 = { p: [-32, -34, 25], t: [5, 40, 4], h: 24, w: 44, s: 60 };
   const KZ = { B: '#2E9E4F', L: '#D08F00', S: '#D08F00', F: '#D9661F', X: '#2F6FD0', H: '#D63B31' };
+  /* 우승컵: 받침, 몸통, 손잡이 두 개, 구단 색 리본. 실제 대회의 컵을 본뜨지 않고 새로 그린 모양이다 */
+  const trophy = tm => {
+    const g = new T.Group(), gold = new T.MeshStandardMaterial({ color: '#E8B63C', metalness: .95, roughness: .22, side: T.DoubleSide, envMapIntensity: 1.7 }), dk = new T.MeshStandardMaterial({ color: '#201b18', metalness: .05, roughness: .45 }), rb = new T.MeshStandardMaterial({ color: tm.c, roughness: .55, side: T.DoubleSide }), V = (x, y) => new T.Vector2(x, y), add = (q, m, f) => { const o = new T.Mesh(q, m); o.castShadow = true; if (f) f(o); g.add(o); return o; };
+    add(new T.CylinderGeometry(.088, .102, .075, 32), dk, o => o.position.y = .0375); add(new T.LatheGeometry([V(.001, .075), V(.080, .075), V(.076, .090), V(.036, .112), V(.024, .145), V(.036, .170), V(.024, .195), V(.050, .218), V(.106, .262), V(.138, .330), V(.150, .410), V(.156, .480), V(.166, .487), V(.160, .496), V(.148, .484), V(.140, .410), V(.124, .330), V(.001, .262)], 44), gold);
+    for (const s of [-1, 1]) { add(new T.TorusGeometry(.074, .0115, 10, 28, Math.PI * 1.12), gold, o => { o.position.set(s * .140, .372, 0); o.rotation.z = s > 0 ? -Math.PI * .56 : Math.PI * .44; }); for (const k of [-1, 1]) add(new T.PlaneGeometry(.026, .20, 1, 1), rb, o => { o.position.set(s * (.196 + k * .014), .235, k * .012); o.rotation.set(0, k * .5, s * .10 + k * .10); }); }
+    return g;
+  };
   class Show {
     /* o: {home, away, park, time 'day|dusk|night', crowd, on(종류, 자료)} */
     constructor(el, o) {
@@ -61,7 +68,7 @@
       st.sp = 1; st.slow = st.hur = 1; st.setPark({ park: o.park, home: o.home, away: o.away, time: o.time, crowd: o.crowd }); st.park.base = [.08, .10]; st.mount(el); const o1 = st.every(dt => this.tick(dt)), o2 = st.late(() => this.see()); this.off = () => { o1(); o2(); }; st.cut(IN0);
       this.prop = null; this.kl = []; this.pnt = (c, W, H) => this.kzone(c, W, H); st.post = this.pnt;
     }
-    stop() { if (this.dead) return; this.dead = true; this.hid++; this.off(); this.men.forEach(m => m.a.dispose()); this.men.clear(); if (this.prop) this.st.sc.remove(this.prop); this.st.unmount(); }
+    stop() { if (this.dead) return; this.dead = true; this.hid++; this.off(); this.men.forEach(m => m.a.dispose()); this.men.clear(); if (this.prop) this.st.sc.remove(this.prop); if (this.cm) { this.st.sc.remove(this.cm); this.cm.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); this.cm = null; } this.st.unmount(); }
     draw() { }
 
     /* ---------- 선수 불러오기 ---------- */
@@ -103,7 +110,7 @@
     hold(m, h) { if (this.hb) this.hb.ball = 0; this.hb = m.a; m.a.ball = h !== 'g'; this.ball('hand', { man: m, h: h === 'g' ? m.a.gh : m.a.thr }); }
     get bp() { return this.st.ball.p; }
 
-    tick(dt) { if (this.dead) return; const st = this.st; for (const m of this.live) m.tick(dt); this.moveBall(dt); if (this.pd) this.propTick(dt); }
+    tick(dt) { if (this.dead) return; const st = this.st; for (const m of this.live) m.tick(dt); this.moveBall(dt); if (this.pd) this.propTick(dt); if (this.cm) this.cupTick(); }
     /* 화면에 드는 선수만 그린다 */
     see() { if (this.dead) return; const st = this.st; for (const m of this.live) { const v = m.a.root.visible = !m.off && st.sees(m.x, m.y, 1); if (v) m.a.size(st.px(m.x, m.y)); } this.shade(); }
 
@@ -406,6 +413,15 @@
       M.sort((a, b) => side(a) - side(b)).forEach((m, i) => { m.halt(); m.a.relax(); m.a.lkW = 0; m.a.joy(1); const d = hyp(m.x - X[0], m.y - X[1]), D = m === F.C ? 11 : 8.5 + (i % 3) * 1.6, e = ring(i); if (d > D) m.place(X[0] + (m.x - X[0]) * D / d, X[1] + (m.y - X[1]) * D / d); m.tr = m.ry = ang(e[0] - m.x, e[1] - m.y); m.a.pose(S.stand, 0); m.go(e, 1.75 + (i % 3) * .16, { delay: .15, ta: .12, dec: .12, run: { arm: i % 2 }, then: () => { if (ok()) this.glad(m, X, i); } }); });
       st.cut(cam(4.9, .12, 1.45, tall ? 1.75 : 1.3, tall ? 1.72 : 1.5)); st.go(cam(5.3, .02, 1.35, tall ? 1.85 : 1.4, tall ? 1.7 : 1.48), 1.8, q => q); await st.wait(1.85); if (!ok()) return; st.shake(.4); st.fx.confetti(tm, X[0], X[1], 2.8, 70, 2.8, 5); st.cut(cam(5.0, -.46, 1.2, tall ? 1.85 : 1.35, tall ? 1.66 : 1.42)); st.go(cam(4.7, .44, 1.35, tall ? 1.75 : 1.28, tall ? 1.6 : 1.4), 6, q => q);
     }
+    /* 우승: 우승컵을 들어 올린다. L: 선수들(맨 앞이 컵을 드는 선수) */
+    async cup(L, home = true) {
+      const st = this.st, id = ++this.hid, ok = () => id === this.hid && !this.dead, tm = FC.TEAMS[home ? this.o.home : this.o.away], tall = () => st.W < st.H * .9; this.busy = true; this.ball('none'); const M = L.slice(0, st.q > 0 ? 10 : 7).map(p => this.man(p, 'dug', home)); await Promise.race([Promise.all(M.map(m => m.a.up)), new Promise(r => setTimeout(r, 9000))]); if (!ok()) return;
+      for (const m of [...this.live]) this.free(m); const X = [0, 9.4], SL = [[0, 0], [-.92, .50], [.92, .52], [-1.74, .86], [1.76, .84], [-.44, 1.28], [.50, 1.30], [-1.34, 1.66], [1.32, 1.68], [.04, 2.10]], A = [C.hop, C.pump, C.hop, C.pump]; if (!this.cm) { this.cm = trophy(tm); st.sc.add(this.cm); } this.cb = M[0];
+      M.forEach((m, i) => { this.use(m); const [x, y] = SL[i]; m.halt(); m.place(X[0] + x, X[1] + y); m.ry = m.tr = ang(-x * .34, -1) + (i ? x * .05 : 0); m.a.batFree = true; m.a.relax(); m.a.lkW = 0; m.a.joy(1); if (i) m.a.play(A[i % 4], { fade: 0, t: i * .31 % .72, loop: true }); else { m.a.hs2 = ['ball', 'ball']; m.a.play(C.lift, { fade: 0, end: () => { if (ok()) m.a.play(C.lifted, { fade: .05, loop: true }); } }); } });
+      const t0 = st.time, v = () => { const t = st.time - t0, a = -.30 + Math.sin(t * .24) * .44, k = Math.min(1, t / 5), T = tall(), d = T ? 6.6 : 6.0 - k * .5; return { p: [X[0] + Math.sin(a) * d, X[1] + .8 - Math.cos(a) * d, 1.15], t: [X[0], X[1] + .8, T ? 1.5 : 1.5], h: T ? 2.35 : 1.62 - k * .1, w: T ? 1.5 : 2.2, s: 9, oy: this.cy || 0, ap: .8 }; }; st.cut(v()); st.follow(v, 6, false); this.on('cup', {});
+      await st.wait(1.2); let n = 0; while (ok()) { st.fx.confetti(tm, X[0], X[1] + 1, 3.4, 70, 3.4, 5); if (n % 2 === 0) { st.park.flash('우승', tm.c); st.park.roar(home ? 1 : 0, 1, 6); } for (let i = 0; i < 3; i++) st.wait(.2 + i * .6).then(() => { if (ok()) { st.fx.boom((Math.random() - .5) * 90, 128, 26 + Math.random() * 22, [tm.c, '#FFD45A', '#FFFFFF'][i]); this.on('boom', { n }); } }); n++; await st.wait(2.2); }
+    }
+    cupTick() { const m = this.cb, c = this.cm; if (!m || !m.on) return; const a = m.hand('L'), b = m.hand('R'), q = Math.atan2(b[0] - a[0], -(b[1] - a[1])); c.position.set((a[0] + b[0]) / 2, (a[2] + b[2]) / 2 - .045, -(a[1] + b[1]) / 2); c.rotation.set(0, q + Math.PI / 2, clamp((a[2] - b[2]) * 2, -.3, .3)); }
     /* 모여서 기뻐하기에 쓰는 것들. X: 가운데, u: 가운데에서 카메라 쪽, N: 둘러설 사람 수 */
     ring(X, u, N) { return i => { const a = (i - (N - 1) / 2) / Math.max(1, N - 1) * 4.3, r = i % 2 ? 1.42 : .92, c = Math.cos(a) * r, q = Math.sin(a) * r; return [X[0] - u[0] * c + u[1] * q, X[1] - u[1] * c - u[0] * q]; }; }
     glad(m, X, i) { const c = i % 2 ? i % 4 === 1 ? C.hop : C.pump : C.pat; m.tr = ang(X[0] - m.x, X[1] - m.y); m.a.play(c, { fade: .12, t: i * .23 % c.d, loop: true }); }

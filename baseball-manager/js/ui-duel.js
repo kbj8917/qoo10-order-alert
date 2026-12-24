@@ -80,7 +80,7 @@
         un = bind(H, st); z = bat ? await batPA(H, v0) : await pitPA(H);
       }
     } catch (e) { z = null; if (root.console) console.error(e); }
-    if (un) un(); if (H.V) H.V.stop(); G.du = null; G.hand = 0; if (U.G !== G) return null; const b2 = $('#mov'), s2 = $('#mst'), m2 = $('#mx'); if (b2) { const k = H.xl && $('#dq'); b2.innerHTML = ''; if (k) { b2.append(k); setTimeout(() => k.remove(), 1100); } } if (s2) s2.classList.remove('hand'); if (m2) m2.classList.remove('hand', 'card'); U.ctl(G);
+    if (un) un(); if (H.V) H.V.stop(); G.du = null; G.hand = 0; if (U.G !== G) return null; const b2 = $('#mov'), s2 = $('#mst'), m2 = $('#mx'); if (b2) { const k = H.xl && $('#dq'); b2.innerHTML = ''; if (k) { b2.append(k); setTimeout(() => k.remove(), 1100); } } if (s2) s2.classList.remove('hand'); const fly = z && G.f && G.f.is3 && (s.seq[s.seq.length - 1] || {}).r === 'X'; if (m2) { m2.classList.remove('hand', 'card'); m2.classList.toggle('ply', !!fly); } if (!fly) U.ctl(G);
     if (H.again && !z) { if (G.f && G.f.is3) G.f.busy = false; return { again: H.again }; }
     if (!z) { z = AB.rest(s); if (G.f && G.f.is3) G.f.busy = false; H.cut = 1; } if (z.np == null) z.np = s.seq.length; H.V = null; return { z, seq: s.seq, skip: H.cut, pf: H.pf, bat };
   };
