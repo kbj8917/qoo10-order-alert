@@ -16,7 +16,7 @@
   const chance = G => { const g = G.g, h = G.hero, p = G.S.pl[h], i = g.bs.findIndex(u => u && u.id === h); if (i < 0 || i > 1 || g.bs[i + 1] || p.a.stl < (i ? 13 : 9) || G.S.ply.cfg.hit === 2 || Math.abs(g.h.r - g.a.r) > 6) return null; const k = `${g.inn}${g.top}${i}`; return G.stA === k ? null : k; };
   U.heroHold = async G => {
     const k = chance(G); if (!k) return; G.stA = k; const i = G.g.bs.findIndex(u => u && u.id === G.hero); G.stP = FC.Adv.steal(G.g, i);
-    if (G.f && G.f.is3) { G.f.busy = false; G.f.sync(); G.f.ready(0); G.f.st.cut(G.f.vBase(i + 1, { h: 1.9, w: 1.8 })); } const v = await new Promise(res => { G.wait = { why: '', steal: 1, res }; U.paint(G); }); if (v === 'go') G.stl = 1; else if (G.S.ply.cfg.only && !G.skip) rearm(G);
+    if (G.f && G.f.is3) { G.f.busy = false; G.f.sync(); G.f.ready(0); const v = G.f.vLead(i + 1); G.f.st.cut(Object.assign({}, v, { h: v.h * 1.12, w: v.w * 1.12 })); G.f.st.go(v, 5); } const v = await new Promise(res => { G.wait = { why: '', steal: 1, res }; U.paint(G); }); if (v === 'go') G.stl = 1; else if (G.S.ply.cfg.only && !G.skip) rearm(G);
   };
   const rearm = G => { G.skip = { k: 'hero', inn: G.g.inn, top: G.g.top, n: 1 }; };
   A.dst = v => { const G = U.G, w = G.wait; if (!w || !w.steal) return; G.wait = null; w.res(v); U.ctl(G); };

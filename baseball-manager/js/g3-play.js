@@ -109,6 +109,8 @@
     vPit() { return { p: [-1.6, 12.2, 2.0], t: [0, 18.44, 1.86], h: .82, w: .66, s: 6 }; }
     vMan(m, d = 5, h = 1.1, side = .5, up = 1.5) { const a = m.tr + side, x = Math.sin(a), y = -Math.cos(a); return { p: [m.x + x * d, m.y + y * d, up], t: [m.x, m.y, 1.32], h, w: h * .85, s: 7 }; }
     vBase(b, o = {}) { const [x, y] = BASE[b], c = { 1: [x - 9.5, y - 10.5, 4.2], 2: [x + 5, y - 16, 4.6], 3: [x + 9.5, y - 10.5, 4.2], 4: [-7.6, -7.4, 2.7] }[b]; return Object.assign({ p: c, t: [x, y, .8], h: 2.9, w: 2.6, s: 9 }, o); }
+    /* 도루를 고를 때: 리드를 잡은 주자와 베이스를 정면에서 */
+    vLead(b) { const [x, y] = this.lead(b), B = BASE[b], d = Math.hypot(x, y - 14), k = 9.4 / d; return { p: [x - x * k, y + (14 - y) * k, 1.9], t: [lerp(x, B[0], .38), lerp(y, B[1], .38), 1.02], h: 1.55, w: 2.5, s: 7 }; }
     /* 타구 따라가기 */
     vHit() { const b = this.bp, h = this.hc || {}, deep = clamp((b[1] - 26) / 60, 0, 1), hr = h.hr ? 1 : 0; return { p: [b[0] * .12 + (h.sx || 0), -33 + deep * 7, 15.5 - deep * 2 + (hr ? 1.5 : 0)], t: [b[0] * .94, Math.max(9, b[1] * .97), Math.max(.6, b[2] * (hr ? .60 : .50))], h: lerp(7.4, hr ? 6.4 : 4.7, deep) + b[2] * (hr ? .44 : .42), w: lerp(8.4, 6, deep), s: 34, kp: 2.2 }; }
 
