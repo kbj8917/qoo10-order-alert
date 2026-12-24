@@ -98,7 +98,7 @@
   /* 문장 → [묶음, 열쇠, 뒤에 쉬는 시간] 목록 */
   const parts = x => {
     const f = x[0] ? 'a' : 'c', r = []; if (!D[f]) return r;
-    for (const s of x[1].split('¦')) { const k = key(s), e = s.trim().slice(-1), w = e === ',' ? .07 : /[.!?]/.test(e) ? .16 : .02, L = D[f].has(k) ? [[f, k]] : /^[가-힣]{2,7}!?$/.test(k) ? name(k) : null; if (!L) { const p = r[r.length - 1]; if (p && LEAD.has(p[1])) r.pop(); continue; } L.forEach((q, i) => r.push([q[0], q[1], i < L.length - 1 ? -.03 : w])); }
+    for (const s of x[1].split('¦')) { const k = key(s), e = s.trim().slice(-1), w = e === ',' ? .07 : /[.!?]/.test(e) ? .16 : .02, L = D[f].has(k) ? [[f, k]] : /^[가-힣]{1,7}!?$/.test(k) ? name(k) : null; if (!L) { const p = r[r.length - 1]; if (p && LEAD.has(p[1])) r.pop(); continue; } L.forEach((q, i) => r.push([q[0], q[1], i < L.length - 1 ? -.03 : w])); }
     return r;
   };
   N.parts = parts; N.dur = x => N.on && N.vo && (X || LOCAL) && x ? parts(x).reduce((a, p) => a + secs(p[0], p[1]) + p[2], 0) : 0;

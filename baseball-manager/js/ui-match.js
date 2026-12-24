@@ -171,7 +171,7 @@
     else if (k === 'judge') { if (d.out) { v.out = Math.min(3, v.out + 1); bug(G); Snd.call({ out: 1 }); } else Snd.call({ safe: 1 }); }
     else if (k === 'run') { v.r[v.top ? 0 : 1]++; bug(G); if (G.lv > 1.2) Snd.cheer(.6); } else if (k === 'boom') Snd.boom(); else if (k === 'bat') Snd.bat(1, d.v);
     else if (k === 'field' || k === 'throw') { if (k === 'field') Snd.mitt(95); }
-    if (k === 'contact' || k === 'mitt' && q && q.s >= 3) Snd.rally(); const x = Cast.show(k, Object.assign({ ev: G.ev, n: v.out }, d, k === 'run' && d.id ? { rn: G.g.eN(d.id) } : null, { nm: G.cur && G.cur.b.n, L: lefty(G) }), q); if (x && !(x[2] < 0 && G.sp > 2)) say(G, x, 2.6, x[2] < 0 && Math.random() < .25);
+    if (k === 'contact' || k === 'mitt' && q && q.s >= 3) Snd.rally(); const x = Cast.show(k, Object.assign({ ev: G.ev, n: v.out }, d, k === 'run' && d && d.id ? { rn: G.g.eN(d.id) } : null, { nm: G.cur && G.cur.b.n, L: lefty(G) }), q); if (x && !(x[2] < 0 && G.sp > 2)) say(G, x, 2.6, x[2] < 0 && Math.random() < .25);
   };
 
   /* ================= 진행 ================= */
@@ -236,14 +236,14 @@
     for (; i < seq.length; i++) {
       const q = G.q = seq[i], l = i === seq.length - 1; if (!live(G) || G.skip) return;
       if (is3(G)) await f.pitch(G.sp, q, { bunt: bn && l, big: z.k === 'HR' && l, keep: mode === 1 && i > 0 });
-      else { await f.pitch(G.sp, q); if (!live(G) || G.skip) return; if (q.r !== 'X') { if (q.r === 'F') Snd.bat(-.5); else if (q.r === 'S') Snd.whiff(); if (q.r !== 'F') Snd.mitt(); if (q.r === 'S' || q.r === 'F') await f.anim(110 / G.sp, u => { f.sw = u; }); await f.catchBall(G.sp); f.sw = 0; } }
+      else { await f.pitch(G.sp, q); if (!live(G) || G.skip) return; if (q.r !== 'X') { if (q.r === 'S') Snd.whiff(); if (q.r !== 'F') Snd.mitt(q.v); if (q.r === 'S' || q.r === 'F') await f.anim(110 / G.sp, u => { f.sw = u; }); onEv(G, q.r === 'F' ? 'foul' : q.r === 'H' ? 'hbp' : 'call', {}); await f.catchBall(G.sp); f.sw = 0; } }
       if (!live(G) || G.skip) return; put(G, q); if (!l) { if (G.kn && i > 0 && Snd.left() < .7) { say(G, G.kn, 2.4); G.kn = null; } await T(G, .15); }
     }
   }
   const show = (U.show = async (G, ev, hr) => {
     const f = G.f, sp = G.sp, k = ev.k, g = G.g, inf = id => who(G, id), T1 = ev.top ? g.a.id : g.h.id, T2 = ev.top ? g.h.id : g.a.id, us = G.side || G.hside, mine = us && (ev.top ? 'a' : 'h') === us, q = ev.seq[ev.seq.length - 1];
     Snd.rally(); if (k === 'K') { Snd[mine ? 'sigh' : 'cheer'](.6); say(G, Cast.out(ev, { n: ev.out1, r: !!(ev.bs0[1] || ev.bs0[2]), nm: G.cur && G.cur.b.n })); flash(G, '삼진', T2, { s: 1.1, sub: ev.z.look ? '루킹' : '헛스윙' }); if (is3(G)) await f.after('K', sp, G.lv > 1.5); else await T(G, .8); }
-    else if (k === 'BB' || k === 'IBB' || k === 'HBP') { say(G, Cast.out(ev, { n: ev.out1, nm: G.cur && G.cur.b.n })); flash(G, k === 'BB' ? '볼넷' : k === 'IBB' ? '고의4구' : '몸에 맞는 공', T1, { s: 1 }); await f.walk(ev.moves, sp, inf); for (let i = 0; i < ev.runs.length; i++) onEv(G, 'run'); }
+    else if (k === 'BB' || k === 'IBB' || k === 'HBP') { say(G, Cast.out(ev, { n: ev.out1, nm: G.cur && G.cur.b.n })); flash(G, k === 'BB' ? '볼넷' : k === 'IBB' ? '고의4구' : '몸에 맞는 공', T1, { s: 1 }); await f.walk(ev.moves, sp, inf); for (let i = 0; i < ev.runs.length; i++) onEv(G, 'run', { id: ev.runs[i] }); }
     else {
       if (!is3(G)) { Snd.bat(k === 'HR' ? .8 : Tx.isHit(k) ? .4 : 0); if (k === 'HR' || Tx.isHit(k)) setTimeout(() => Snd.cheer(k === 'HR' ? 1.4 : .7), 700 / sp); G.E = FC.evOf ? FC.evOf(ev.z, ev.b) : null; say(G, Cast.show('contact', { ev, E: G.E })); }
       await f.hit(ev, sp, inf); if (!live(G) || G.skip) return; if (!is3(G)) say(G, Cast.result(ev, { n: ev.out1, nm: G.cur && G.cur.b.n }));

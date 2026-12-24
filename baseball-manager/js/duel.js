@@ -125,15 +125,15 @@
     loop(fn) { return super.loop(ms => this.ab || fn(ms)); }
     set rg(q) { this.ring = q ? { x: q.x, y: q.y, r: q.r * this.zw, r0: q.r0 * this.zw, c: q.c } : null; }
     async windup(o = {}) { this.mitt = this.ball = this.ring = null; this.swg = 0; this.hitAt = null; this.ts2 = null; const W = .92, w0 = (o.wait == null ? .35 : o.wait) * 1000; if (o.on) setTimeout(() => o.on(W), w0); await this.loop(ms => { const u = clamp((ms - w0) / 1000 / W, 0, 1); this.wind = Math.min(.86, u * .86); if (!this.bunt) this.swg = clamp((u - .5) / .45, 0, 1); return u >= 1; }); return !this.ab; }
-    throw(p, T) { this.p = p; this.T = T; this.pos(0); }
+    throw(p, T) { this.p = p; this.T = T; this.t0 = performance.now(); this.pos(0); }
     pos(u) { this.wind = Math.min(1.15, .86 + u * .5); this.ball = { p: this.path(this.p, Math.min(1.02, u)), rot: u * 24 }; if (this.ts2 != null) { const a = performance.now() - this.ts2; if (!this.bunt) this.swg = a < 80 ? lerp(1.2, 3, a / 80) : a < 170 ? lerp(3, 4, (a - 80) / 90) : Math.min(5, 4 + (a - 170) / 130); } }
     get endU() { return 1.05; }
     swing() { this.ts2 = performance.now(); }
     pass() { }
     contact(p, x) { this.spark(p, x === 'X' ? 18 : 9); this.cq = this.path(p, 1); }
-    async out(z) { const a = (z.ang || 0) * Math.PI / 180, up = z.bt === 'G' ? -.6 : z.bt === 'L' ? 5 : z.bt === 'P' ? 26 : 17; await this.away([Math.sin(a) * 62, Math.cos(a) * 62, up], z.bt !== 'G' ? 3 : 1.6, 470); }
-    async foul() { const s = FC.R.p(.5) ? 1 : -1; await this.away(FC.R.p(.55) ? [s * 9, -3.2, 9] : [s * 34, 18, 7], 1.6, 430); }
-    away(v, g, d) { const h = this.cq; return this.loop(ms => { const t = ms / 520; this.pos(1.02); this.ball = { p: [h[0] + v[0] * t, Math.max(-3.2, h[1] + v[1] * t), Math.max(.05, h[2] + v[2] * t - g * t * t)], rot: ms * .03 }; return ms > d; }); }
+    async out(z) { const a = (z.ang || 0) * Math.PI / 180, up = z.bt === 'G' ? -.6 : z.bt === 'L' ? 5 : z.bt === 'P' ? 26 : 17; await this.flyOff([Math.sin(a) * 62, Math.cos(a) * 62, up], z.bt !== 'G' ? 3 : 1.6, 470); }
+    async foul() { const s = FC.R.p(.5) ? 1 : -1; await this.flyOff(FC.R.p(.55) ? [s * 9, -3.2, 9] : [s * 34, 18, 7], 1.6, 430); }
+    flyOff(v, g, d) { const h = this.cq; return this.loop(ms => { const t = ms / 520; this.pos(1.02); this.ball = { p: [h[0] + v[0] * t, Math.max(-3.2, h[1] + v[1] * t), Math.max(.05, h[2] + v[2] * t - g * t * t)], rot: ms * .03 }; return ms > d; }); }
     grab(p) { this.ball = null; this.mitt = { x: p.x, y: p.y }; this.draw(); }
     ump() { } hbp() { this.ball = null; }
   }
