@@ -25,6 +25,7 @@
     U.clean.splice(0).forEach(x => { try { x(); } catch (e) { /* 무시 */ } });
     const V = U.views[k]; if (!V) return; app().innerHTML = V(U.S); U._rv = k;
     if (same) { document.querySelectorAll('#app .sc,#app .seg,#app .tabs').forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; }); if (rl) $('.rail').scrollTop = rl; }
+    document.querySelectorAll('#app .tabs,#app .seg').forEach(e => { if (e.scrollWidth <= e.clientWidth + 2) return; const t = e.querySelector('[aria-selected=true],[aria-pressed=true]'); if (!t) return; const l = t.offsetLeft - e.offsetLeft; if (l < e.scrollLeft + 8 || l + t.offsetWidth > e.scrollLeft + e.clientWidth - 8) e.scrollLeft = l - (e.clientWidth - t.offsetWidth) / 2; });
     if (U.after[k]) U.after[k](U.S); root.scrollTo(0, y);
     if (f) { const e = typeof f === 'string' ? $(f) : [...document.querySelectorAll(`[data-a="${f[0]}"]`)].find(x => (x.dataset.v || '') === f[1]); if (e) e.focus({ preventScroll: true }); }
   };
@@ -66,7 +67,7 @@
 
   /* ---------- 등급과 조각 ---------- */
   U.gO = o => o >= 90 ? 'S' : o >= 80 ? 'A' : o >= 70 ? 'B' : o >= 60 ? 'C' : o >= 50 ? 'D' : o >= 40 ? 'E' : 'F';
-  U.gA = v => v >= 17 ? 'S' : v >= 15 ? 'A' : v >= 13 ? 'B' : v >= 11 ? 'C' : v >= 9 ? 'D' : v >= 7 ? 'E' : 'F';
+  U.gA = v => (v = Math.round(v)) >= 17 ? 'S' : v >= 15 ? 'A' : v >= 13 ? 'B' : v >= 11 ? 'C' : v >= 9 ? 'D' : v >= 7 ? 'E' : 'F';
   U.ov = (o, big) => { o = Math.round(o); const g = U.gO(o); return `<span class="ov g${g}${big ? ' lg1' : ''}" title="종합 능력"><i>${g}</i>${o}</span>`; };
   U.gl = v => { const g = U.gA(v); return `<i class="gl1 g${g}">${g}</i>`; };
   U.at = v => `<b class="${Rt.grade(v)}">${Math.round(v)}</b>`;
@@ -76,7 +77,7 @@
   U.posn = p => p.k === 'P' ? { SP: '선발', RP: '구원', CP: '마무리' }[p.ps[0]] || '투수' : FC.POS[p.ps[0]];
   U.pos2 = { C: '포', '1B': '1루', '2B': '2루', '3B': '3루', SS: '유격', LF: '좌익', CF: '중견', RF: '우익', DH: '지명', SP: '선발', RP: '구원', CP: '마무리' };
   U.badge = (S, p) => { const o = []; if (p.srv) o.push('<span class="tag">군 복무</span>'); else if (p.dy > S.y) o.push('<span class="tag">입단 예정</span>'); if (p.inj) o.push(`<span class="tag r1" title="${esc(p.inj.n)}">부상 ${D.s(p.inj.to)}</span>`); if (p.fr === 1) o.push('<span class="tag">외국인</span>'); if (p.fr === 2) o.push('<span class="tag">아시아</span>'); return o.join(' '); };
-  U.pl = (p, o = {}) => p ? `<button class="pl" data-a="p" data-v="${p.id}">${o.f ? U.face(p, o.f) : o.no === 0 ? '' : Art.num(p)}<span class="nmx">${esc(p.n)}</span></button>` : '<span class="mut">-</span>';
+  U.pl = (p, o = {}) => p ? `<button class="pl" data-a="p" data-v="${p.id}">${o.f ? U.face(p, o.f) : o.no === 0 ? '' : Art.num(p)}${o.s ? `<span><span class="nmx">${esc(p.n)}</span><small class="onm">${o.s}</small></span>` : `<span class="nmx">${esc(p.n)}</span>`}</button>` : '<span class="mut">-</span>';
   U.team = (id, full) => { const t = T(id); return `<span class="row g8" style="display:inline-flex"><i style="width:10px;height:18px;border-radius:2px;background:${t.c};box-shadow:inset 0 3px 0 var(--yl)"></i>${full ? t.full : t.n}</span>`; };
   U.cond = p => { const c = p.cond || 0; return c > 1.1 ? '<span class="cd good" title="컨디션 최상">▲</span>' : c > .4 ? '<span class="cd good" title="컨디션 좋음">△</span>' : c < -1.1 ? '<span class="cd bad" title="컨디션 나쁨">▼</span>' : c < -.4 ? '<span class="cd warn" title="컨디션 처짐">▽</span>' : '<span class="cd mut" title="컨디션 보통">–</span>'; };
   U.condT = p => { const c = p.cond || 0; return c > 1.1 ? '최상' : c > .4 ? '좋음' : c < -1.1 ? '나쁨' : c < -.4 ? '처짐' : '보통'; };
@@ -91,13 +92,14 @@
   U.qc = x => `<span class="qc${x.l === 2 ? ' g' : x.l < 0 ? ' d' : ''}" data-tip="${esc(x.d)}" tabindex="0">${x.l === 2 ? '★ ' : ''}${esc(x.n)}</span>`;
   U.trs = (S, p, n) => { if (FC.Dp && S && !FC.Dp.seesTr(S, p)) return ''; const a = Tr.list(p), s = a.slice(0, n || 99); return s.map(U.qc).join('') + (a.length > s.length ? `<span class="qc x">+${a.length - s.length}</span>` : ''); };
   /* 정렬되는 표. cols: [이름, 셀, 정렬값, 클래스, 설명]. o.row: 줄을 눌렀을 때 넘길 값 */
+  U.mgr = S => /감독$/.test(S.nm) ? S.nm : `${S.nm} 감독`;
   U.tbl = (key, cols, rows, o = {}) => {
     const s = U.sort[key] || o.def; let r = rows.slice(); if (s && cols[s[0]] && cols[s[0]][2]) { const f = cols[s[0]][2]; r.sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * s[1]; }); }
     const n = r.length; if (o.max && n > o.max) r = r.slice(0, o.max);
     return `<div class="sc"><table><thead><tr>${cols.map((c, i) => `<th class="${c[3] || ''}" ${s && s[0] === i ? `aria-sort="${s[1] < 0 ? 'descending' : 'ascending'}"` : ''}${c[4] ? ` data-tip="${esc(c[4])}"` : ''}>${c[2] ? `<button data-a="sort" data-v="${key}:${i}">${c[0]}${s && s[0] === i ? (s[1] < 0 ? ' ↓' : ' ↑') : ''}</button>` : c[0]}</th>`).join('')}</tr></thead><tbody>${r.map((x, i) => `<tr class="hv ${o.cls ? o.cls(x) : ''}" ${o.row ? `data-a="${o.act || 'row'}" data-v="${o.row(x)}" style="cursor:pointer"` : ''}>${cols.map(c => `<td class="${c[3] || ''}">${c[1](x, i)}</td>`).join('')}</tr>`).join('') || `<tr><td class="l mut" colspan="${cols.length}">${o.empty || '해당하는 선수가 없습니다.'}</td></tr>`}</tbody></table></div>${o.max && n > o.max ? `<p class="xs mut" style="padding-top:8px">상위 ${o.max}명까지 보여 줍니다(전체 ${n}명).</p>` : ''}`;
   };
-  U.bcols = S => [['경기', p => p.s.G, p => p.s.G], ['타석', p => p.s.PA, p => p.s.PA], ['타율', p => FC.avg3(p.s.H, p.s.AB), p => L.rate.AVG(p.s)], ['안타', p => p.s.H, p => p.s.H], ['2루타', p => p.s.D, p => p.s.D], ['홈런', p => p.s.HR, p => p.s.HR], ['타점', p => p.s.RBI, p => p.s.RBI], ['득점', p => p.s.R, p => p.s.R], ['도루', p => p.s.SB, p => p.s.SB], ['볼넷', p => p.s.BB, p => p.s.BB], ['삼진', p => p.s.SO, p => p.s.SO], ['출루율', p => FC.f3(L.rate.OBP(p.s)), p => L.rate.OBP(p.s)], ['장타율', p => FC.f3(L.rate.SLG(p.s)), p => L.rate.SLG(p.s)], ['OPS', p => FC.f3(L.rate.OPS(p.s)), p => L.rate.OPS(p.s)], ['WAR', p => L.war(S, p).toFixed(1), p => L.war(S, p)]];
-  U.pcols = S => [['등판', p => p.s.G, p => p.s.G], ['선발', p => p.s.GS, p => p.s.GS], ['승', p => p.s.W, p => p.s.W], ['패', p => p.s.L, p => p.s.L], ['세', p => p.s.SV, p => p.s.SV], ['홀', p => p.s.HD, p => p.s.HD], ['이닝', p => FC.ip(p.s.O), p => p.s.O], ['평균자책', p => FC.era(p.s.ER, p.s.O), p => p.s.O ? -L.rate.ERA(p.s) : -999], ['탈삼진', p => p.s.SO, p => p.s.SO], ['볼넷', p => p.s.BB, p => p.s.BB], ['피홈런', p => p.s.HR, p => p.s.HR], ['WHIP', p => p.s.O ? L.rate.WHIP(p.s).toFixed(2) : '-', p => p.s.O ? -L.rate.WHIP(p.s) : -99], ['QS', p => p.s.QS, p => p.s.QS], ['WAR', p => L.war(S, p).toFixed(1), p => L.war(S, p)]];
+  U.bcols = S => [['경기', p => p.s.G, p => p.s.G, 'hm'], ['타석', p => p.s.PA, p => p.s.PA, 'hm'], ['타율', p => FC.avg3(p.s.H, p.s.AB), p => L.rate.AVG(p.s)], ['안타', p => p.s.H, p => p.s.H, 'hm'], ['2루타', p => p.s.D, p => p.s.D, 'hm'], ['홈런', p => p.s.HR, p => p.s.HR], ['타점', p => p.s.RBI, p => p.s.RBI], ['득점', p => p.s.R, p => p.s.R, 'hm'], ['도루', p => p.s.SB, p => p.s.SB], ['볼넷', p => p.s.BB, p => p.s.BB, 'hm'], ['삼진', p => p.s.SO, p => p.s.SO, 'hm'], ['출루율', p => FC.f3(L.rate.OBP(p.s)), p => L.rate.OBP(p.s), 'hm'], ['장타율', p => FC.f3(L.rate.SLG(p.s)), p => L.rate.SLG(p.s), 'hm'], ['OPS', p => FC.f3(L.rate.OPS(p.s)), p => L.rate.OPS(p.s)], ['WAR', p => L.war(S, p).toFixed(1), p => L.war(S, p)]];
+  U.pcols = S => [['등판', p => p.s.G, p => p.s.G, 'hm'], ['선발', p => p.s.GS, p => p.s.GS, 'hm'], ['승', p => p.s.W, p => p.s.W], ['패', p => p.s.L, p => p.s.L, 'hm'], ['세', p => p.s.SV, p => p.s.SV], ['홀', p => p.s.HD, p => p.s.HD, 'hm'], ['이닝', p => FC.ip(p.s.O), p => p.s.O], ['평균자책', p => FC.era(p.s.ER, p.s.O), p => p.s.O ? -L.rate.ERA(p.s) : -999], ['탈삼진', p => p.s.SO, p => p.s.SO], ['볼넷', p => p.s.BB, p => p.s.BB, 'hm'], ['피홈런', p => p.s.HR, p => p.s.HR, 'hm'], ['WHIP', p => p.s.O ? L.rate.WHIP(p.s).toFixed(2) : '-', p => p.s.O ? -L.rate.WHIP(p.s) : -99, 'hm'], ['QS', p => p.s.QS, p => p.s.QS, 'hm'], ['WAR', p => L.war(S, p).toFixed(1), p => L.war(S, p)]];
   /* 세부 지표 표 */
   const P1 = v => (v * 100).toFixed(1) + '%', F2 = v => v.toFixed(2), AD = U.AD = { B: [['WRC', v => v], ['wOBA', FC.f3], ['ISO', FC.f3], ['BABIP', FC.f3], ['BP', P1], ['KP', P1]], P: [['ERAP', v => v], ['FIP', F2], ['K9', F2], ['B9', F2], ['H9', F2], ['BABIP', FC.f3], ['KP', P1], ['BP', P1]] };
   U.lowAdv = (k, x) => ['FIP', 'B9', 'H9', 'WHIP'].includes(x) || (k === 'B' && x === 'KP') || (k === 'P' && (x === 'BP' || x === 'BABIP'));

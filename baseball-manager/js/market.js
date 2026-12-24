@@ -98,7 +98,7 @@
     S.fa.forEach(f => { L.news(S, 'tx', `FA 시장: ${tn(f.from)} ${S.pl[f.id].n} (${f.g}등급)`, { t: f.from, p: f.id }); });
   };
   M.faRow = (S, p, from) => { const R = FC.R, age = S.y + 1 - p.by, v = Rt.value(p, S.y + 1); const y = clamp(age <= 30 ? 4 : age <= 32 ? 4 : age <= 34 ? 3 : age <= 36 ? 2 : 1, 1, 4); return { id: p.id, from, g: M.faGrade(S, p), s: FC.r1(Math.max(.5, v * R.f(.94, 1.12))), y, off: [], dd: S.day + (p.ov >= 78 ? R.i(5, 14) : R.i(8, 26)), st: 0 }; };
-  M.faU = (S, f, o) => { const rk = (S.rk || S.fin || []).indexOf(o.t) + 1 || 5; return o.s * (1 + .10 * (Math.min(o.y, f.y + 1) - 1)) * (1 + (o.t === f.from ? .06 : 0) + (5.5 - rk) * .010 + (S.T[o.t].fan - 70) * .0007); };
+  M.faU = (S, f, o) => { const rk = (S.rk || S.fin || []).indexOf(o.t) + 1 || 5; return o.s * (1 + .10 * (Math.min(o.y, f.y + 1) - 1)) * (1 + (o.t === f.from ? .06 : 0) + (5.5 - rk) * .010 + (S.T[o.t] ? S.T[o.t].fan - 70 : 0) * .0007); };
   M.compCost = (S, f) => { const p = S.pl[f.id], s = p.ct.s; return f.g === 'A' ? { pr: 20, m: s * 2, only: s * 3 } : f.g === 'B' ? { pr: 25, m: s, only: s * 2 } : { pr: 0, m: s * 1.5, only: s * 1.5 }; };
   M.faDay = S => {
     const R = FC.R;
