@@ -10,3 +10,5 @@
 .spk .ln{fill:none;stroke:var(--mut);stroke-width:2;stroke-linejoin:round}
 .tipx{position:fixed;z-index:90;left:0;top:0;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 11px;font-size:14px;font-weight:600;line-height:1.4;pointer-events:none;opacity:0;transition:opacity .1s;max-width:300px}.tipx.on{opacity:1}
 @supports not (color:light-dark(#000,#fff)){.ch{--k1:#257DE0;--k2:#F47230}.ch .fg{fill:#EAF1E6}.ch .fi{fill:#F1E7DC}}
+
+.ch .bp .ln{stroke:var(--mut);opacity:.34;fill:none}.ch .bp .en1{fill:var(--mut);opacity:.6;stroke:var(--sf);stroke-width:2}.ch .bp .pl1{fill:var(--mut)}.ch .bp:hover .ln,.ch .bp:focus .ln{opacity:.9}.ch .bp.me .ln{stroke:var(--ac);opacity:1;stroke-width:3}.ch .bp.me .en1{fill:var(--ac);opacity:1}.ch .bp.me .pl1{fill:var(--ink)}.ch .bp:focus{outline:none}

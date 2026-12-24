@@ -10,6 +10,8 @@
   A.ptab = v => { U.pt.tab = U.pt0 = v; U.preload(); };
 
   const GRP = { P: [['투구', ['stf', 'brk', 'ctl', 'mov']], ['경기 운영', ['sta', 'men', 'rec', 'hld', 'fld']]], B: [['타격', ['con', 'hit', 'pow', 'gap', 'eye', 'men']], ['수비와 주루', ['fld', 'arm', 'spd', 'stl', 'bnt', 'sta']]] };
+  /* 구종 막대 */
+  U.repBar = (p, n = 5) => `<ul class="rpb">${Object.entries(p.rep || {}).sort((a, b) => b[1][0] - a[1][0]).slice(0, n).map(([c, x]) => `<li><i style="background:${FC.PITCH[c].c}"></i><span>${FC.PITCH[c].n}</span><u><i style="width:${x[0]}%"></i></u><b>${Math.round(x[0])}%</b><small>${Math.round(x[1])}km/h</small></li>`).join('')}</ul>`;
   U.radarOf = p => p.k === 'P' ? [['구위', p.a.stf], ['변화구', p.a.brk], ['제구', p.a.ctl], ['무브', p.a.mov], ['체력', p.a.sta], ['멘탈', p.a.men]] : [['컨택', p.a.con], ['파워', p.a.pow], ['선구', p.a.eye], ['주력', p.a.spd], ['수비', p.a.fld], ['송구', p.a.arm]];
   U.abRow = (k, v) => `<div class="ab"><span data-tip="${esc(Rt.DESC[k] || '')}">${Rt.NAME[k]}</span>${U.gl(v)}<b>${Math.round(v)}</b></div>`;
 
