@@ -39,8 +39,11 @@
   const merge = a => { const o = {}; for (const m of a) if (m && m.id && (!o[m.id] || o[m.id].at < m.at)) o[m.id] = m; V.metas = Object.values(o).sort((x, y) => y.at - x.at); if (V.on) V.on(); };
   V.init = async () => {
     const l = await loc.all(); V.ready = true; merge(l);
-    try { const c = root.claude; if (!c || !c.use) return; const [db, us] = await Promise.all([c.use('db'), c.use('user')]); if (!db || !us) return; const uid = await us.id(); if (!uid) return; V.cloud = { db, uid }; merge(l.concat(await cl.all())); } catch (e) { V.err = 1; }
+    try { const c = root.claude; if (!c || !c.use) return; const [db, us] = await Promise.all([c.use('db'), c.use('user')]); if (!db || !us) return; const uid = await us.id(); if (!uid) return; V.cloud = { db, uid }; merge(l.concat(await cl.all())); if (V.onrec) V.onrec(await V.recGet()); } catch (e) { V.err = 1; }
   };
+  /* 놀이 기록과 업적(ui-rec.js). 저장 파일과 별개로 문서 하나에 담는다 */
+  V.recPut = async j => { if (V.cloud) try { await doc('rec').set({ k: 'r', j }); } catch (e) { V.err = 1; } };
+  V.recGet = async () => { const s = await doc('rec').get(); return s.exists ? s.data().j : null; };
   let run = null, nx = null, lastC = 0, timer = 0;
   /* 저장. cloud 를 요구하지 않으면 계정 저장은 75초에 한 번만 */
   V.save = async (S, force) => {

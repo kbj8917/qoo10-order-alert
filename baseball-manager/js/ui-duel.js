@@ -70,6 +70,7 @@
     const g = G.g, S = G.S, q = Q(G), bat = iB(G), pit = iP(G); if (!bat && !pit) return null; if (bat && (g.ord || {}).def === 'ibb') return null;
     const box = $('#mov'), st = $('#mst'), mx = $('#mx'); if (!box) return null; const s = AB.begin(g), sign = bat && (g.ord || {}).off === 'bunt'; if (g.ord) g.ord.off = null;
     const D3 = G.f && G.f.is3 && FC.G3.Duel, H = G.du = { G, V: null, s, bat, ph: 'card', canB: bat && g.bases && g.out < 2, sign: sign && !!G.hero }; G.du1 = 1; let z = null, un = null; const fast = !G.hero && (G.ch || q.ms['tut3' + (bat ? 'B' : 'P')]);
+    if (G.f && U.wear) { if (bat && D3) U.wear(G.f, g.bat.id); else G.f.hue = null; }
     if (fast) { U.ctl(G); await quick(H); if (U.G !== G) return null; if (sign) H.sg = 1; }
     G.hand = 1; U.mLower(G); st.classList.add('hand'); mx.classList.add('hand');
     box.innerHTML = `${D3 ? '' : '<div class="du"><canvas id="dc"></canvas></div>'}<div id="dq" class="dq" role="status" aria-live="polite"></div><div id="dt" class="dtp"></div><p class="sr" id="dhow">${bat ? '타석. 방향키로 조준하고 스페이스로 스윙합니다.' : '투구. 방향키로 던질 곳을 정하고 스페이스로 던집니다.'}</p>`;
@@ -81,7 +82,7 @@
     } catch (e) { z = null; if (root.console) console.error(e); }
     if (un) un(); if (H.V) H.V.stop(); G.du = null; G.hand = 0; if (U.G !== G) return null; const b2 = $('#mov'), s2 = $('#mst'), m2 = $('#mx'); if (b2) { const k = H.xl && $('#dq'); b2.innerHTML = ''; if (k) { b2.append(k); setTimeout(() => k.remove(), 1100); } } if (s2) s2.classList.remove('hand'); if (m2) m2.classList.remove('hand', 'card'); U.ctl(G);
     if (H.again && !z) { if (G.f && G.f.is3) G.f.busy = false; return { again: H.again }; }
-    if (!z) { z = AB.rest(s); if (G.f && G.f.is3) G.f.busy = false; H.cut = 1; } if (z.np == null) z.np = s.seq.length; H.V = null; return { z, seq: s.seq, skip: H.cut, pf: H.pf };
+    if (!z) { z = AB.rest(s); if (G.f && G.f.is3) G.f.busy = false; H.cut = 1; } if (z.np == null) z.np = s.seq.length; H.V = null; return { z, seq: s.seq, skip: H.cut, pf: H.pf, bat };
   };
   /* 직접 경기: 타석마다 타자만 짧게 비추고 바로 시작한다. 누르면 넘어간다 */
   async function quick(H) {

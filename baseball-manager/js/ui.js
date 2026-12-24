@@ -28,7 +28,7 @@
     const V = U.views[k]; if (!V) return; app().innerHTML = V(U.S); U._rv = k;
     if (same) { document.querySelectorAll('#app .sc,#app .seg,#app .tabs').forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; }); if (rl) $('.rail').scrollTop = rl; }
     document.querySelectorAll('#app .tabs,#app .seg').forEach(e => { if (e.scrollWidth <= e.clientWidth + 2) return; const t = e.querySelector('[aria-selected=true],[aria-pressed=true]'); if (!t) return; const l = t.offsetLeft - e.offsetLeft; if (l < e.scrollLeft + 8 || l + t.offsetWidth > e.scrollLeft + e.clientWidth - 8) e.scrollLeft = l - (e.clientWidth - t.offsetWidth) / 2; });
-    if (U.after[k]) U.after[k](U.S); root.scrollTo(0, y);
+    if (U.after[k]) U.after[k](U.S); root.scrollTo(0, y); if (U.S && U.achS) U.achS(U.S);
     if (f) { const e = typeof f === 'string' ? $(f) : [...document.querySelectorAll(`[data-a="${f[0]}"]`)].find(x => (x.dataset.v || '') === f[1]); if (e) e.focus({ preventScroll: true }); }
   };
   U.toast = x => { const b = $('#toast'), d = document.createElement('div'); d.textContent = x; b.append(d); while (b.children.length > 3) b.firstChild.remove(); setTimeout(() => d.remove(), 3200); };
