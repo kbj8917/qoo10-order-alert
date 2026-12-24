@@ -2,7 +2,7 @@
 
 /* 다음 경기 그림: 3D 구장 앞에 선 두 선수 */
 .vsx{position:relative;isolation:isolate;border-radius:20px;overflow:hidden;color:#fff;background:linear-gradient(180deg,#2C4A3C,#14251A);min-height:clamp(430px,52vh,540px);display:grid;align-items:end;container-type:inline-size}
-.vsx-bg,.vsx .flat{position:absolute!important;inset:0;z-index:-3;width:100%!important;height:100%!important;object-fit:cover;object-position:50% 70%}canvas.vsx-bg{opacity:0;transition:opacity .4s}canvas.vsx-bg.ok{opacity:1}
+.vsx-bg,.vsx .flat,.mkp .flat{position:absolute!important;inset:0;z-index:-3;width:100%!important;height:100%!important;object-fit:cover;object-position:50% 70%}canvas.vsx-bg{opacity:0;transition:opacity .4s}canvas.vsx-bg.ok{opacity:1}
 .vsx:before{content:'';position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,rgba(8,14,11,.30),rgba(8,14,11,.06) 30%,rgba(8,14,11,.62) 72%,rgba(8,14,11,.88))}
 canvas.vsx-f{position:absolute;z-index:-1;bottom:-34%;background:none!important;height:126%!important;width:auto!important;aspect-ratio:2/3;border-radius:0;filter:drop-shadow(0 10px 22px rgba(0,0,0,.45))}canvas.vsx-f.l{left:-1.5%}canvas.vsx-f.r{right:-1.5%}canvas.vsx-f.no{display:none}
 .vsx-t{display:grid;gap:14px;padding:20px 26% 24px;text-align:center;justify-items:center;text-shadow:0 1px 10px rgba(0,0,0,.55)}
