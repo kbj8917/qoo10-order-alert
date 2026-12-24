@@ -53,12 +53,13 @@
 
   /* 경기 시작 때 카메라가 출발하는 곳. 아홉 구장 모두 관중석에 가리지 않는 자리 */
   const IN0 = G3.IN0 = { p: [-32, -34, 25], t: [5, 40, 4], h: 24, w: 44, s: 60 };
+  const KZ = { B: '#2E9E4F', L: '#D08F00', S: '#D08F00', F: '#D9661F', X: '#2F6FD0', H: '#D63B31' };
   class Show {
     /* o: {home, away, park, time 'day|dusk|night', crowd, on(종류, 자료)} */
     constructor(el, o) {
       this.o = o; this.on = o.on || (() => { }); const st = this.st = G3.stage(); this.is3 = true; this.dead = false; this.men = new Map(); this.F = {}; this.R = [null, null, null]; this.B = null; this.U = {}; this.bl = { m: 'none' }; this.hid = 0; this.live = new Set();
       st.sp = 1; st.slow = st.hur = 1; st.setPark({ park: o.park, home: o.home, away: o.away, time: o.time, crowd: o.crowd }); st.park.base = [.08, .10]; st.mount(el); const o1 = st.every(dt => this.tick(dt)), o2 = st.late(() => this.see()); this.off = () => { o1(); o2(); }; st.cut(IN0);
-      this.prop = null;
+      this.prop = null; this.kl = []; this.pnt = (c, W, H) => this.kzone(c, W, H); st.post = this.pnt;
     }
     stop() { if (this.dead) return; this.dead = true; this.hid++; this.off(); this.men.forEach(m => m.a.dispose()); this.men.clear(); if (this.prop) this.st.sc.remove(this.prop); this.st.unmount(); }
     draw() { }
@@ -119,10 +120,19 @@
       p.quaternion.copy(d.q); p.position.set(0, -.52 * d.s, 0).applyQuaternion(d.q).add(c);
     }
 
+    /* 투구 화면 위에 그리는 존과 공 자리(중계 화면처럼). kl: 이번 타석에 들어온 공 */
+    kzone(c, W, H) {
+      const st = this.st, v = st.v, on = v.p[1] > 96 && v.h < 3.7 && !this.nk; if (!on && !this.kw) return; st.clearOv(); this.kw = on; if (!on) return; const P = (x, y) => st.pr2(x * .25, .2, .77 + y * .285), a = P(-1, 1), b = P(1, -1), x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = a[1], y1 = b[1], w = x1 - x0, h = y1 - y0; if (w < 14) return;
+      c.save(); c.lineWidth = Math.max(1.5, h * .018); c.strokeStyle = 'rgba(255,255,255,.82)'; c.strokeRect(x0, y0, w, h); c.lineWidth = 1; c.strokeStyle = 'rgba(255,255,255,.26)'; c.beginPath(); for (const k of [1 / 3, 2 / 3]) { c.moveTo(x0 + w * k, y0); c.lineTo(x0 + w * k, y1); c.moveTo(x0, y0 + h * k); c.lineTo(x1, y0 + h * k); } c.stroke();
+      const r = Math.min(15, Math.max(8, h * .098)); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${Math.round(r * 1.35)}px 'Barlow Condensed', Pretendard, sans-serif`; const L = this.kl || [];
+      L.forEach((q, i) => { const last = i === L.length - 1, [x, y] = P(clamp(q.x, -2.6, 2.6), clamp(q.y, -2.1, 2.1)); c.globalAlpha = last ? 1 : .72; c.beginPath(); c.arc(x, y, last ? r * 1.12 : r, 0, 7); c.fillStyle = KZ[q.r] || '#999'; c.fill(); if (last) { c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); } c.fillStyle = '#fff'; c.fillText(i + 1, x, y + r * .07); }); c.restore();
+    }
+
     /* ---------- 카메라 보기 ---------- */
     get L() { return this.s.bat && this.s.bat.side === 'L'; }
-    vPitch() { return { p: [-7.5, 104, 9.4], t: [.18, 8.2, 1.22], h: 2.85, w: 2.75, s: 15 }; }
-    vBat(k = 0) { const L = this.L ? 1 : -1; return [{ p: [-L * .9, 5.6, 1.42], t: [L * .86, .12, 1.44], h: .74, w: .62, s: 6 }, { p: [-L * 4.6, 3.2, 1.05], t: [L * .7, .1, 1.12], h: 1.22, w: .9, s: 6 }, { p: [L * 3.4, -5.2, 1.5], t: [-L * .2, 8, 1.5], h: 3.3, w: 2.2, s: 12 }][k % 3]; }
+    get tall() { return this.st.W < this.st.H * .8; }
+    vPitch() { return { p: [-7.5, 104, 9.4], t: [.18, 8.2, 1.22], h: 2.85, w: this.tall ? 2.05 : 2.75, s: 15 }; }
+    vBat(k = 0) { const L = this.L ? 1 : -1, V = [{ p: [-L * .9, 5.6, 1.42], t: [L * .86, .12, 1.44], h: .74, w: .62, s: 6 }, { p: [-L * 4.6, 3.2, 1.05], t: [L * .7, .1, 1.12], h: 1.22, w: .9, s: 6 }, { p: [L * 3.4, -5.2, 1.5], t: [-L * .2, 8, 1.5], h: 3.3, w: 2.2, s: 12 }][k % 3]; if (this.tall && k % 3 < 2) { V.ox = -L * .17; V.w *= 1.2; } return V; }
     vPit() { return { p: [-1.6, 12.2, 2.0], t: [0, 18.44, 1.86], h: .82, w: .66, s: 6 }; }
     vMan(m, d = 5, h = 1.1, side = .5, up = 1.5) { const a = m.tr + side, x = Math.sin(a), y = -Math.cos(a); return { p: [m.x + x * d, m.y + y * d, up], t: [m.x, m.y, 1.32], h, w: h * .85, s: 7 }; }
     vBase(b, o = {}) { const [x, y] = BASE[b], c = { 1: [x - 9.5, y - 10.5, 4.2], 2: [x + 5, y - 16, 4.6], 3: [x + 9.5, y - 10.5, 4.2], 4: [-7.6, -7.4, 2.7] }[b]; return Object.assign({ p: c, t: [x, y, .8], h: 2.9, w: 2.6, s: 9 }, o); }
@@ -135,7 +145,7 @@
     async intro(sec = 2.6) { const st = this.st; st.cut(IN0); st.go({ p: [24, -37, 23], t: [0, 32, 1.5], h: 18, w: 31, s: 55 }, sec * 1.15); await st.wait(sec); }
     async sweep(sec = 1.8) { const st = this.st, k = Math.random() < .5 ? 1 : -1, v = [[{ p: [k * 66, 34, 20], t: [0, 42, 4], h: 12, w: 13, s: 55 }, { p: [k * 52, 8, 15], t: [0, 34, 3], h: 13, w: 14, s: 55 }], [{ p: [k * 7, 40, 5], t: [k * 34, -34, 13], h: 9, w: 9, s: 30 }, { p: [k * 14, 34, 7], t: [k * 6, -44, 13], h: 10, w: 10, s: 30 }], [{ p: [k * 10, -30, 9], t: [this.bx || 0, 128, 17], h: 14, w: 19, s: 55 }, { p: [k * 4, -26, 11], t: [this.bx || 0, 128, 18], h: 11, w: 17, s: 55 }]][Math.floor(Math.random() * 3)]; st.cut(v[0]); st.go(v[1], sec * 1.2, u => u); await st.wait(sec); }
     /* 타자 소개 */
-    async card(sec = 1.3, who = 'bat') { const st = this.st, h = this.hid; this.ready(0); const v = who === 'pit' ? this.vPit() : this.vBat(FC.hash((this.B && this.B.id) + this.hid) % 2), a = Object.assign({}, v, { h: v.h * 1.12 }); st.cut(a); st.go(v, sec * 1.2, u => u); await st.wait(sec); return h === this.hid; }
+    async card(sec = 1.3, who = 'bat') { const st = this.st, h = this.hid; this.ready(0); const v = who === 'pit' ? this.vPit() : this.vBat(FC.hash((this.B && this.B.id) + this.hid) % 2), a = Object.assign({}, v, { h: v.h * 1.12 }), P = who === 'pit' && this.F.P; if (P) P.a.lookAt(-1.2, 6, 1.9, .95); st.cut(a); st.go(v, sec * 1.2, u => u); await st.wait(sec); if (P) P.a.lkW = 0; return h === this.hid; }
 
     /* ---------- 투구 ---------- */
     ready(f = .25) { const s = this.s; for (const k in this.F) { const m = this.F[k]; if (k === 'P' || k === 'C') continue; if (m.m) continue; m.a.pose(OUTF[k] ? S.outfield : S.ready, f, { br: 1 }); m.face(0, 0); } this.R.forEach((m, i) => { if (m) { m.a.pose(S.lead, f); } }); const c = this.F.C; if (c) { c.a.pose(S.catch, f); c.tr = Math.PI; } const p = this.F.P; if (p) { p.a.pose(S.set, f, { br: .6 }); this.hold(p, 't'); this.st.ball.show(false); } const u = this.U[0]; if (u) u.a.pose(S.ump, f); if (this.B) this.B.a.pose(this.stance(), f, { wag: 1 }); void s; }
@@ -151,7 +161,7 @@
       const st = this.st; st.sp = sp; if (this.dirty) this.sync(); const id = ++this.hid, ok = () => id === this.hid && !this.dead, F = this.F, P = F.P, B = this.B, r = q.r; if (!P || !B) return;
       this.busy = true; if (!o.keep) st.cut(this.vPitch()); this.ready(.2); const on = this.R.some(Boolean), cl = P.a.pitchClip(on), wait = o.keep ? .15 : sp > 2 ? .18 : .42;
       this.ball('none'); await st.wait(wait); if (!ok()) return; const Tf = this.flyT(q) * (o.fly || 1), arr = cl.rel + Tf, sw = r === 'S' || r === 'F' || r === 'X', aw = o.bunt || q.bnt;
-      P.a.play(cl, { fade: .12, end: () => { if (ok()) { P.bake(); P.a.pose(S.ready, .25); } } }); this.hold(P, 't');
+      P.a.play(cl, { fade: .12, end: () => { if (ok()) { P.bake(); P.a.pose(S.ready, .42); } } }); this.hold(P, 't');
       /* 타자: 준비 → 휘두르기 */
       const late = r === 'S' ? (q.x * q.x + q.y > .9 ? .05 : -.02) : r === 'F' ? .018 : 0, t0 = arr - C.swing.hit; const T1 = t => st.wait(t);
       if (aw) T1(Math.max(0, arr - .75)).then(() => { if (ok()) { B.a.play(C.bunt, { fade: .1 }); B.tr = this.L ? -1.2 : 1.2; } });

@@ -14,7 +14,7 @@
   /* ---------- 그리기와 이동 ---------- */
   U.theme = id => { const t = T(id), s = document.documentElement.style; s.setProperty('--club', t.c); s.setProperty('--clubink', t.ink); s.setProperty('--club2', t.c2); s.setProperty('--al', t.al); s.setProperty('--ad', t.ad); };
   /* 고른 탭과 정렬은 화면마다 기억해 두고, 되돌아왔을 때 그대로 보여 준다 */
-  const ONCE = new Set(['title', 'match', 'pre', 'post', 'champ', 'nwm', 'nwf', 'nwp', 'frpost', 'about']);
+  const ONCE = new Set(['title', 'match', 'pre', 'post', 'champ', 'nwm', 'nwf', 'nwp', 'frpost', 'about', 'chal', 'derby', 'run', 'rec']);
   U.go = (v, p, back) => {
     if (U.S && !back && !ONCE.has(U.v) && U.views[U.v] && !(U.v === v && !p)) { U.hs.push({ v: U.v, p: U.p, y: root.scrollY }); if (U.hs.length > 30) U.hs.shift(); }
     if (!ONCE.has(U.v)) U.mem[U.v] = U.p; if (v === 'title') { U.hs = []; U.mem = {}; }

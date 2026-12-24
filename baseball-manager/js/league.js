@@ -182,7 +182,7 @@
   L.mkGame = (S, m, live) => {
     if (m.k === 2) return L.asGame(S, m, live);
     const hs = L.sp(S, m.h), as = L.sp(S, m.a), H = L.side(S, m.h, as, m), A = L.side(S, m.a, hs, m);
-    return new FC.Game({ home: H, away: A, park: FC.TEAMS[m.h].park, max: m.k === 1 ? 15 : 11, post: m.k === 1, wind: m.wd || 0, live });
+    return new FC.Game({ home: H, away: A, park: FC.TEAMS[m.h].park, len: m.len, max: m.k === 1 ? 15 : m.len && m.len < 9 ? m.len + 2 : 11, post: m.k === 1, wind: m.wd || 0, live });
   };
   L.sim = (S, m) => { const g = L.mkGame(S, m).run(); L.record(S, m, g); return g; };
   /* 오늘 남은 경기(내 경기 제외)를 진행 */

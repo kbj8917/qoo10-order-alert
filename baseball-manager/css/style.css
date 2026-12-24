@@ -3,7 +3,7 @@
 --grass:light-dark(#2F7D3B,#3C9150);--good:light-dark(#1C7136,#6FCB86);--bad:light-dark(#B3261E,#FF8A80);--warn:light-dark(#8A5A00,#F0C46A);--star:light-dark(#D79A0B,#F0BE3C);--yl:#F4D23E;
 --club:#2F7D3B;--clubink:#fff;--club2:#1b1b1d;--al:#2F7D3B;--ad:#7ED391;--ac:light-dark(var(--al),var(--ad));--rail:color-mix(in srgb,var(--club) 86%,#000);--tint:color-mix(in srgb,var(--ac) 11%,var(--sf));
 --g1:light-dark(#8B4A3C,#C98A7B);--g2:light-dark(#6B706C,#A0ABA5);--g3:light-dark(#1F2A25,#E6EDE8);--g4:light-dark(#1C7136,#74D08B);--g5:light-dark(#0B5FA8,#6FB8FF);
---ds:'Black Han Sans',Pretendard,sans-serif;--nm:Graduate,Georgia,serif;--r:16px;--gap:16px}
+--ds:'Black Han Sans',Pretendard,sans-serif;--nm:Graduate,Georgia,serif;--nc:'Barlow Condensed','Arial Narrow',Pretendard,sans-serif;--r:16px;--gap:16px}
 /* light-dark() 를 모르는 예전 브라우저는 밝은 색으로 보여 준다 */
 @supports not (color:light-dark(#000,#fff)){:root{color-scheme:light;--bg:#F4F6F0;--sf:#FFFFFF;--sf2:#E9EDE5;--sf3:#DDE3D8;--ink:#141A17;--mut:#56615B;--line:#D5DBD2;--grass:#2F7D3B;--good:#1C7136;--bad:#B3261E;--warn:#8A5A00;--star:#D79A0B;--ac:var(--al);--g1:#8B4A3C;--g2:#6B706C;--g3:#1F2A25;--g4:#1C7136;--g5:#0B5FA8}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}

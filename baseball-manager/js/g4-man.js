@@ -35,7 +35,7 @@
   const cuff = (o, v0, n) => { for (let i = v0; i < v0 + n; i++) { const x = o.P[i * 3], a = Math.abs(x); if (a < .19) continue; for (let k = i * 4; k < i * 4 + 4; k++) { const j = o.I[k]; if (j === 8 || j === 54) o.I[k] = 7; else if (j === 12 || j === 55) o.I[k] = 11; } const t = Math.min(1, (a - .19) / .08); for (let k = 0; k < 3; k++) o.D[i * 3 + k] *= 1 - .72 * t; } };
   /* 옷 한 벌: hat = cap | hL(왼귀) | hR | hB | none */
   G.kitGeo = function (lod, hat) {
-    const key = lod + hat; if (geoC[key]) return geoC[key]; const L = lod; let names = ['jersey', 'pants', 'under', 'collar', 'belt', 'shoes']; if (!lod) names.push('socks'); if (hat === 'cap') names.push('cap'); else if (hat !== 'none') { names.push('helmet'); if (hat !== 'hR') names.push('flapL'); if (hat !== 'hL') names.push('flapR'); }
+    const key = lod + hat; if (geoC[key]) return geoC[key]; const L = lod; let names = ['jersey', 'pants', 'under', 'collar', 'belt', 'shoes', 'socks']; if (hat === 'cap') names.push('cap'); else if (hat !== 'none') { names.push('helmet'); if (hat !== 'hR') names.push('flapL'); if (hat !== 'hL') names.push('flapR'); }
     const ps = names.map(n => PARTS[n + L] || PARTS[n + 0]); let n = 0, f = 0; for (const p of ps) { n += p[3]; f += p[5]; } const o = blank(n), idx = new Uint16Array(f); o.cl = 1; let v = 0, i = 0; for (const p of ps) { const F = fill(o, p, D, v, p[0] === 'jersey' ? cuff : null); for (let k = 0; k < F.length; k++) idx[i + k] = F[k] + v; i += F.length; v += p[3]; } return geoC[key] = toGeo(o, idx);
   };
   /* --- 얼굴 --- */

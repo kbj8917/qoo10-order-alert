@@ -51,7 +51,7 @@
       this.r = o.rng || FC.R;
       this.h = o.home; this.a = o.away;
       this.park = typeof o.park === 'string' ? FC.PARKS[o.park] : o.park;
-      this.max = o.max || 11; this.live = !!o.live; this.post = !!o.post; this.neutral = !!o.neutral;
+      this.len = o.len || 9; this.max = o.max || (this.len < 9 ? this.len + 2 : 11); this.live = !!o.live; this.post = !!o.post; this.neutral = !!o.neutral;
       this.inn = 1; this.top = true; this.out = 0; this.bs = [null, null, null];
       this.over = false; this.rec = 0; this.pa = 0;
       this.log = []; this.wpa = []; this.eff = {};
@@ -129,9 +129,11 @@
       const q = Tr.ctx(this, b, p, side, t); k += q.k; bb += q.bb; hr += q.hr; hit += q.hit;
       return { B, P, side, k: sig(k), bb: sig(bb), hb: LG.HBP * (B.hb || 1) * Math.exp(-.04 * (P.ctl - 10)), hr: Math.exp(hr), hit };
     }
+    /* 9회 경기로 치면 몇 회인가. 3·5이닝 경기에서도 마무리와 작전이 제때 나오게 한다 */
+    get iv() { return this.inn + 9 - this.len; }
     /* 상황 중요도(대략적인 레버리지) */
     lev() {
-      const d = Math.abs(this.h.r - this.a.r), i = Math.min(this.inn, 10);
+      const d = Math.abs(this.h.r - this.a.r), i = Math.min(this.iv, 10);
       let v = d >= 5 ? .25 : (1.15 - d * .17) * (.55 + i * .13);
       const n = (this.bs[0] ? 1 : 0) + (this.bs[1] ? 1.4 : 0) + (this.bs[2] ? 1.5 : 0);
       return v * (1 + n * .38) * (this.out === 2 ? .92 : 1);
@@ -260,7 +262,7 @@
       const mv = (u, from, to, out) => ev.moves.push({ id: u.id, from, to, out: !!out });
       const home = (u, from, rbi) => { mv(u, from, 4); this.score(u, rbi ? b.id : null, ev.runs); };
       const outs = n => { this.out += n; this.rec += n; Q.O += n; st.out0 += n; };
-      const walkoff = () => !this.top && this.inn >= 9 && this.h.r > this.a.r;
+      const walkoff = () => !this.top && this.inn >= this.len && this.h.r > this.a.r;
       const force = () => { /* 밀어내기 */
         if (bs[0]) { if (bs[1]) { if (bs[2]) home(bs[2], 3, true); bs[2] = bs[1]; mv(bs[1], 2, 3); } bs[1] = bs[0]; mv(bs[0], 1, 2); }
         bs[0] = me; mv(me, 0, 1);
@@ -378,10 +380,10 @@
       this.out = 0; this.rec = 0; this.bs = [null, null, null];
       if (this.top) {
         this.top = false;
-        if (this.inn >= 9 && this.h.r > this.a.r) { this.finish(); ev.end = 1; return ev; }
+        if (this.inn >= this.len && this.h.r > this.a.r) { this.finish(); ev.end = 1; return ev; }
         this.h.line.push(0);
       } else {
-        if (this.inn >= 9 && this.h.r !== this.a.r) { this.finish(); ev.end = 1; return ev; }
+        if (this.inn >= this.len && this.h.r !== this.a.r) { this.finish(); ev.end = 1; return ev; }
         if (this.inn >= this.max) { this.finish(); ev.end = 1; return ev; }
         this.top = true; this.inn++; this.a.line.push(0);
       }
@@ -402,7 +404,7 @@
       let win = this.w.win, lose = this.w.lose;
       if (!win || !ws.pit[win]) win = ws.porder[0];
       const wi = ws.pinfo[win];
-      if (wi.start && ws.pit[win].O < 15 && ws.porder.length > 1) {
+      if (wi.start && ws.pit[win].O < 15 * this.len / 9 && ws.porder.length > 1) {
         const rel = ws.porder.slice(1); win = rel.reduce((m, x) => (ws.pit[x].O - ws.pit[x].R * 1.2 > ws.pit[m].O - ws.pit[m].R * 1.2 ? x : m), rel[0]);
       }
       if (!lose || !ls.pit[lose]) lose = ls.porder[0];
@@ -416,7 +418,7 @@
         if (i.start || !svSit(i)) return;
         const last = n === s.porder.length - 1, left = last ? s.r - s.opp.r : s.pinfo[s.porder[n + 1]].enter;
         if (left > 0 && !last && q.O >= 1 && !q.W) q.HD = 1;
-        if (left <= 0 && this.inn >= 7) q.BS = q.r === 0 ? 0 : 1;
+        if (left <= 0 && this.iv >= 7) q.BS = q.r === 0 ? 0 : 1;
       });
       this.res = { win, lose, sv, ws: ws.id, ls: ls.id };
     }
@@ -454,7 +456,7 @@
     /* ---------- 벤치 AI ---------- */
     limit(s) { return s.pst.lim * [.86, .93, 1, 1.06, 1.12][(s.tac && s.tac.hook != null) ? s.tac.hook : 2]; }
     aiPitch(s) {
-      const r = this.r, st = s.pst, lead = s.r - s.opp.r, q = s.pit[s.P], lim = this.limit(s), n = this.bs.filter(Boolean).length, i = this.inn, fresh = this.newHalf || (this.out === 0 && n === 0 && st.bfInn !== i);
+      const r = this.r, st = s.pst, lead = s.r - s.opp.r, q = s.pit[s.P], lim = this.limit(s), n = this.bs.filter(Boolean).length, i = this.iv, fresh = this.newHalf || (this.out === 0 && n === 0 && st.bfInn !== i);
       if (!s.pen.length) return null;
       let go = false;
       if (st.start) {
@@ -485,7 +487,7 @@
     }
     closerReady(s) { return s.pen.some(id => s.role && s.role[id] === 'CP' && (s.pl[id].fat || 0) < 62); }
     pickPen(s) {
-      const lead = s.r - s.opp.r, i = this.inn, lv = this.lev();
+      const lead = s.r - s.opp.r, i = this.iv, lv = this.lev();
       let nl = 0; for (let k = 0; k < 3; k++) { const b = s.opp.pl[s.opp.order[(s.opp.idx + k) % 9].id]; if (b.bt === 'L') nl++; else if (b.bt === 'R') nl--; }
       let best = null, bv = -1e9;
       for (const id of s.pen) {
@@ -507,7 +509,7 @@
     batVal(s, p, th) { const a = this.ef(s, p.id), side = p.bt === 'S' ? 'S' : p.bt === th ? -1 : 1; return Rt.bat(a) + (side === 'S' ? 1 : side * 5); }
     canCover(s, pos, not) { return pos === 'DH' || s.bench.some(id => id !== not && s.pl[id].k === 'B' && Rt.fam(s.pl[id], pos) >= .7); }
     aiPinch(s) {
-      const i = this.inn, d = s.r - s.opp.r, tac = (s.tac && s.tac.ph != null) ? s.tac.ph : 2;
+      const i = this.iv, d = s.r - s.opp.r, tac = (s.tac && s.tac.ph != null) ? s.tac.ph : 2;
       if (i < 7 || d > 0 || d < -5 || !s.bench.length) return null;
       const sl = s.order[s.idx], b = s.pl[sl.id], th = this.pitcher.th, cur = this.batVal(s, b, th);
       if (sl.pos === 'C' && !s.bench.some(id => s.pl[id].ps[0] === 'C')) return null;
@@ -522,7 +524,7 @@
       return best && this.r.p(.75) ? this.sub(s, s.idx, best, 'ph') : null;
     }
     aiRun(s) {
-      const i = this.inn, d = s.r - s.opp.r;
+      const i = this.iv, d = s.r - s.opp.r;
       if (i < 8 || d > 0 || d < -1) return null;
       for (let k = 1; k >= 0; k--) {
         const u = this.bs[k]; if (!u || this.bs[k + 1]) continue;
@@ -535,7 +537,7 @@
     }
     aiDefSub(s) {
       const d = s.r - s.opp.r;
-      if (this.inn < 8 || d < 1 || d > 3) return [];
+      if (this.iv < 8 || d < 1 || d > 3) return [];
       const ev = [];
       s.order.forEach((sl, i) => {
         if (sl.pos === 'DH' || sl.pos === 'C' || ev.length >= 2) return;
@@ -548,7 +550,7 @@
     }
     /* 공격 작전 */
     aiOff(s) {
-      const tac = s.tac || {}, bs = this.bs, d = s.r - s.opp.r, b = this.batter, a = b.a, r = this.r, i = this.inn, o = {};
+      const tac = s.tac || {}, bs = this.bs, d = s.r - s.opp.r, b = this.batter, a = b.a, r = this.r, i = this.iv, o = {};
       const bt = Rt.bat(a), bn = [.1, .5, 1, 1.7, 2.6][tac.bunt == null ? 2 : tac.bunt];
       if (this.out === 0 && (bs[0] || bs[1]) && !bs[2] && Math.abs(d) <= (i >= 7 ? 1 : 3) && d <= 2) {
         const w = (i >= 7 ? .95 : i >= 5 ? .55 : .34) * (bt > 12 ? .08 : bt > 0 ? .42 : bt > -12 ? 1 : 1.35) * (a.bnt >= 11 ? 1.25 : .9) * (bs[0] && bs[1] ? .8 : bs[0] ? 1 : .6);
@@ -561,7 +563,7 @@
     }
     /* 수비 작전 */
     aiDefn(s) {
-      const bs = this.bs, d = s.r - s.opp.r, i = this.inn, o = {}, b = this.batter, nx = s.opp.pl[s.opp.order[(s.opp.idx + 1) % 9].id];
+      const bs = this.bs, d = s.r - s.opp.r, i = this.iv, o = {}, b = this.batter, nx = s.opp.pl[s.opp.order[(s.opp.idx + 1) % 9].id];
       if (!bs[0] && (bs[1] || bs[2]) && i >= 7 && d <= 1 && d >= -1 && Rt.bat(b.a) > 24 && Rt.bat(nx.a) < Rt.bat(b.a) - 18 && this.r.p(.3)) o.def = 'ibb';
       if (bs[2] && this.out < 2 && ((i >= 7 && Math.abs(d) <= 1) || (!this.top && i >= 9 && d === 0))) o.inf = 'in';
       return o;
@@ -599,7 +601,7 @@
       const RE = [[.53, .28, .11], [.93, .56, .24], [1.17, .72, .34], [1.55, .98, .46], [1.40, 1.0, .38], [1.85, 1.22, .52], [2.05, 1.43, .61], [2.4, 1.62, .79]];
       const re = RE[this.bases][Math.min(2, this.out)] - RE[0][0];
       const d = this.h.r - this.a.r + (this.top ? -re : re + RE[0][0]);
-      const left = Math.max(0, 9 - this.inn) + (this.top ? 1 : .5) * (1 - this.out / 6);
+      const left = Math.max(0, this.len - this.inn) + (this.top ? 1 : .5) * (1 - this.out / 6);
       const sd = Math.sqrt(Math.max(.18, left) * 2 * 1.32 * 1.25);
       return clamp(sig(1.7 * (d + .12) / sd), .003, .997);
     }

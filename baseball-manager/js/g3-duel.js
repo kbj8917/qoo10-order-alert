@@ -13,11 +13,11 @@
       f.busy = true; f.hid++; f.sync(); f.busy = true; f.ready(0); const st = this.st; st.sp = st.slow = st.hur = 1; st.calm = .35; this.show(false); st.cut(this.view(1.12)); st.go(this.view(), .7); st.post = (g, W, H) => this.paint(g, W, H); this.un = st.every(() => { this.tf = now(); this.ts = st.time; });
     }
     show(v) { const f = this.f; for (const m of [f.F.C, f.U[0]]) if (m) m.off = this.bat && !v; }
-    stop() { if (this.dead) return; this.dead = true; this.ab = true; this.show(true); if (this.un) this.un(); const st = this.st; st.post = null; st.clearOv(); st.calm = 0; st.slow = 1; if (this.f.st.ball) this.f.st.ball.sz = 1; }
+    stop() { if (this.dead) return; this.dead = true; this.ab = true; this.show(true); if (this.un) this.un(); const st = this.st; st.post = this.f.pnt || null; st.clearOv(); st.calm = 0; st.slow = 1; if (this.f.st.ball) this.f.st.ball.sz = 1; }
     get L() { return this.f.L; }
     get narrow() { return this.st.W < 620 || this.st.W / this.st.H < 1.12; }
     view(k = 1) {
-      const n = this.narrow, s = this.L ? 1 : -1; if (this.bat) return { p: [0, -3.9, 1.64], t: [0, .2, n ? 1.10 : 1.15], h: (n ? .92 : 1.10) * k, w: .80 * k, s: 14, ox: n ? -s * .13 : -s * .05, oy: 0 };
+      const n = this.narrow, s = this.L ? 1 : -1; if (this.bat) return { p: [0, -6.8, 1.84], t: [0, .2, n ? 1.06 : 1.15], h: (n ? .96 : 1.10) * k, w: (n ? .74 : .80) * k, s: 16, ox: n ? -s * .13 : -s * .05, oy: 0, ap: .16, nb: .3 };
       return { p: [-7.5, 104, 9.4], t: [.18, 8.2, 1.22], h: (n ? 3.1 : 2.7) * k, w: (n ? 2.0 : 2.9) * k, s: 15, ox: n ? -.17 : -.13, oy: n ? .02 : 0 };
     }
     /* 조준판(투구) */
@@ -38,7 +38,7 @@
     async windup(o = {}) {
       const f = this.f, st = this.st, P = f.F.P, B = f.B, on = f.R.some(Boolean), cl = P.a.pitchClip(on), id = ++this.id, ok = () => id === this.id && !this.ab && !this.dead; this.ok = ok; this.rel = cl.rel; this.mk = null;
       f.ready(.2); f.ball('none'); if (this.bat) st.ball.sz = 1.25; await st.wait(o.wait == null ? .35 : o.wait); if (!ok()) return false;
-      P.a.play(cl, { fade: .12, end: () => { if (ok() || this.id === id + 0) { P.bake(); P.a.pose(S.ready, .25); } } }); f.hold(P, 't'); if (o.on) o.on(cl.rel);
+      P.a.play(cl, { fade: .12, end: () => { if (ok() || this.id === id + 0) { P.bake(); P.a.pose(S.ready, .42); } } }); f.hold(P, 't'); if (o.on) o.on(cl.rel);
       if (this.bunt) st.wait(Math.max(0, cl.rel - .25)).then(() => { if (ok()) { B.a.play(C.bunt, { fade: .12 }); B.tr = f.L ? -1.2 : 1.2; } }); else st.wait(Math.max(0, cl.rel - .20)).then(() => { if (ok()) B.a.play(C.load, { fade: .14, d: .46 }); });
       await st.wait(cl.rel); return ok();
     }
