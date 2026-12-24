@@ -238,7 +238,7 @@
   };
   L.boxOf = (g, m) => {
     const f = s => ({ t: s.id, r: s.r, h: s.hits, e: s.err, ln: s.line.slice(), lob: s.lob, sp: s.sp, b: s.order.flatMap((x, i) => s.ent.filter(id => s.slotOf[id] === i).map(id => L.bl(s, id, i))), p: s.porder.map(id => { const q = s.pit[id]; return [id, q.O, q.H, q.R, q.ER, q.BB + q.HB, q.SO, q.HR, q.NP, q.W ? '승' : q.L ? '패' : q.SV ? '세' : q.HD ? '홀' : '']; }) });
-    return { a: f(g.a), h: f(g.h), log: g.log.map(x => [x.inn, x.top ? 1 : 0, x.b, x.p, x.k, x.n, x.sc[0], x.sc[1], x.f || '']), mvp: m.mvp, n: g.inn };
+    return { a: f(g.a), h: f(g.h), log: g.log.map(x => [x.inn, x.top ? 1 : 0, x.b, x.p, x.k, x.n, x.sc[0], x.sc[1], x.f || '']), mvp: m.mvp, n: g.inn, l: g.len < 9 ? g.len : undefined };
   };
   L.bl = (s, id, i) => { const q = s.bat[id], ps = s.posOf[id] || ''; return [id, i, ps, q.AB, q.R, q.H, q.HR, q.RBI, q.BB + q.HB, q.SO, q.SB]; };
 

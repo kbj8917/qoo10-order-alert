@@ -12,7 +12,7 @@
       this.f = f; this.st = f.st; this.bat = !!o.bat; this.hot = o.hot || null; this.is3 = true; this.marks = []; this.aim = this.ring = this.fb = null; this.id = 0; this.ab = false; this.tf = now(); this.ts = 0;
       f.busy = true; f.hid++; f.sync(); f.busy = true; f.ready(0); const st = this.st; st.sp = st.slow = st.hur = 1; st.calm = .35; this.show(false); st.cut(this.view(1.12)); st.go(this.view(), .7); st.post = (g, W, H) => this.paint(g, W, H); this.un = st.every(() => { this.tf = now(); this.ts = st.time; });
     }
-    show(v) { const f = this.f; for (const m of [f.F.C, f.U[0]]) if (m) m.off = this.bat && !v; }
+    show(v) { const f = this.f; for (const m of [f.F.C, f.U[0]]) if (m) m.off = this.bat && !v; for (const m of [f.U[2], f.R[1]]) if (m) m.off = !this.bat && !v; }
     stop() { if (this.dead) return; this.dead = true; this.ab = true; this.show(true); if (this.un) this.un(); const st = this.st; st.post = this.f.pnt || null; st.clearOv(); st.calm = 0; st.slow = 1; if (this.f.st.ball) this.f.st.ball.sz = 1; }
     get L() { return this.f.L; }
     get narrow() { return this.st.W < 620 || this.st.W / this.st.H < 1.12; }
@@ -21,7 +21,7 @@
       return { p: [-7.5, 104, 9.4], t: [.18, 8.2, 1.22], h: (n ? 3.1 : 2.7) * k, w: (n ? 2.0 : 2.9) * k, s: 15, ox: n ? -.17 : -.13, oy: n ? .02 : 0 };
     }
     /* 조준판(투구) */
-    get pad() { const { W, H } = this.st, n = this.narrow, s = n ? clamp(Math.min(W * .098, H * .092), 34, 46) : clamp(Math.min(W * .062, H * .105), 44, 66), hh = s * 1.14, w = s * 3.7, h = hh * 3.7; return { s, hh, x: W - w / 2 - (n ? 8 : 18), y: H - h / 2 - (n ? 54 : 20), w, h }; }
+    get pad() { const { W, H } = this.st, n = this.narrow, b = this.pb; if (b) { const s = Math.min(b.w / 3.7, b.h / 4.218), hh = s * 1.14; return { s, hh, x: b.x + b.w / 2, y: b.y + b.h / 2, w: b.w, h: b.h }; } const s = n ? clamp(Math.min(W * .098, H * .092), 34, 46) : clamp(Math.min(W * .062, H * .105), 44, 66), hh = s * 1.14, w = s * 3.7, h = hh * 3.7; return { s, hh, x: W - w / 2 - (n ? 8 : 18), y: H - h / 2 - (n ? 54 : 20), w, h }; }
     /* 존 좌표 ↔ 화면. 투구할 때는 투수가 보는 방향이라 좌우를 뒤집는다 */
     px(x, y) { if (!this.bat) { const p = this.pad; return [p.x - x * p.s, p.y - y * p.hh]; } const a = this.st.pr2(x * HW, .2, CZ + y * HH); return [a[0], a[1]]; }
     get zw() { return Math.abs(this.px(1, 0)[0] - this.px(0, 0)[0]); }

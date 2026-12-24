@@ -33,10 +33,13 @@
   }
   /* 반팔 소매는 위팔만 따라간다. 팔꿈치를 굽혀도 접히거나 말려 올라가지 않게 한다 */
   const cuff = (o, v0, n) => { for (let i = v0; i < v0 + n; i++) { const x = o.P[i * 3], a = Math.abs(x); if (a < .19) continue; for (let k = i * 4; k < i * 4 + 4; k++) { const j = o.I[k]; if (j === 8 || j === 54) o.I[k] = 7; else if (j === 12 || j === 55) o.I[k] = 11; } const t = Math.min(1, (a - .19) / .08); for (let k = 0; k < 3; k++) o.D[i * 3 + k] *= 1 - .72 * t; } };
+  /* 겹쳐 입은 것의 앞뒤(m): 깃과 허리띠가 옷에 파묻혀 점점이 비치지 않게 카메라 쪽으로 조금 당겨 비교한다 */
+  const ZB = { collar: .009, belt: .010, shoes: .004, cap: .004, helmet: .004, flapL: .005, flapR: .005, pants: -.002, under: -.004 };
+  G.ZP = '#include <project_vertex>\n{ vec4 zq = mvPosition; zq.z += zOff; vec4 zc = projectionMatrix * zq; gl_Position.z = zc.z / zc.w * gl_Position.w; }';
   /* 옷 한 벌: hat = cap | hL(왼귀) | hR | hB | none */
   G.kitGeo = function (lod, hat) {
     const key = lod + hat; if (geoC[key]) return geoC[key]; const L = lod; let names = ['jersey', 'pants', 'under', 'collar', 'belt', 'shoes', 'socks']; if (hat === 'cap') names.push('cap'); else if (hat !== 'none') { names.push('helmet'); if (hat !== 'hR') names.push('flapL'); if (hat !== 'hL') names.push('flapR'); }
-    const ps = names.map(n => PARTS[n + L] || PARTS[n + 0]); let n = 0, f = 0; for (const p of ps) { n += p[3]; f += p[5]; } const o = blank(n), idx = new Uint16Array(f); o.cl = 1; let v = 0, i = 0; for (const p of ps) { const F = fill(o, p, D, v, p[0] === 'jersey' ? cuff : null); for (let k = 0; k < F.length; k++) idx[i + k] = F[k] + v; i += F.length; v += p[3]; } return geoC[key] = toGeo(o, idx);
+    const ps = names.map(n => PARTS[n + L] || PARTS[n + 0]); let n = 0, f = 0; for (const p of ps) { n += p[3]; f += p[5]; } const o = blank(n), idx = new Uint16Array(f), Z = new Float32Array(n); o.cl = 1; let v = 0, i = 0; for (const p of ps) { Z.fill(ZB[p[0]] || 0, v, v + p[3]); const F = fill(o, p, D, v, p[0] === 'jersey' ? cuff : null); for (let k = 0; k < F.length; k++) idx[i + k] = F[k] + v; i += F.length; v += p[3]; } const g = toGeo(o, idx); g.setAttribute('aZ', new T.BufferAttribute(Z, 1)); return geoC[key] = g;
   };
   /* --- 얼굴 --- */
   G.HEADS = { k: ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'k10'], f: ['f1', 'f2', 'f3', 'f4', 'f5'], u: ['u1'] };
@@ -80,7 +83,7 @@
   function kitMat(kit, num) {
     const m = new T.MeshStandardMaterial({ map: kit.t, normalMap: tex.kit_n, roughness: .85, metalness: 0, side: T.DoubleSide, shadowSide: T.FrontSide }), U = m.userData.u = { tB: { value: tex.kit_b }, tNum: { value: num || BLANK() }, uBend: { value: new Float32Array(5) }, uFat: { value: 0 }, uHigh: { value: 0 }, uDirt: { value: 0 }, uWet: { value: 0 } }; const N = G.NUMR; U.uNb = { value: new T.Vector4(N.back[0] / 1.6, N.back[1] / 1.6, 1.6 / N.back[2], 1.6 / N.back[3]) }; U.uNf = { value: new T.Vector4(N.front[0] / 1.6, N.front[1] / 1.6, 1.6 / N.front[2], 1.6 / N.front[3]) };
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, U); s.vertexShader = VDEC + 'attribute float aF; varying float vFx;\n' + s.vertexShader.replace('#include <begin_vertex>', VBEG + 'vFx = aF;\n');
+      Object.assign(s.uniforms, U); s.vertexShader = VDEC + 'attribute float aF; attribute float aZ; varying float vFx;\n' + s.vertexShader.replace('#include <begin_vertex>', VBEG + 'vFx = aF; float zOff = aZ;\n').replace('#include <project_vertex>', G.ZP);
       s.fragmentShader = 'varying float vFx; uniform sampler2D tB,tNum; uniform vec4 uNb,uNf; uniform float uHigh,uDirt; varying float vBd,vRg,vTg; varying vec3 vRest; float hsh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+vec2(1,1)),f.x),f.y);}\n' + s.fragmentShader
         .replace('#include <map_fragment>', `
         if (!gl_FrontFacing && vTg > 1.2) discard; if (uHigh > .5 && vTg > 1.5 && vTg < 2.5 && vRest.y < .455) discard; if (uHigh < .5 && vTg > 3.5 && vTg < 6.5 && vTg != 5. && vRest.y > .112 && vRest.y < .6) discard;
@@ -91,6 +94,7 @@
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRg;')
         .replace('#include <normal_fragment_maps>', 'vec3 mapN = vec3(kk.rg*2.-1., 0.); { float nl = length(mapN.xy); mapN.xy *= normalScale * (1. - vFx) * min(1., .58/max(nl,.001)) * (vTg < 2.5 ? 1. - smoothstep(.72,.93,nl) : 1.); } mapN.z = sqrt(max(.05,1.-dot(mapN.xy,mapN.xy))); normal = normalize(tbn*mapN);')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= kAo; reflectedLight.directDiffuse *= mix(1., kAo, .45); reflectedLight.indirectSpecular *= kAo*kAo; if (vTg < 7.5 && vTg > .5) { float fr = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 4.); reflectedLight.indirectDiffuse += diffuseColor.rgb*fr*.10*kAo; }');
+      G.dim(s, 'diffuseColor.rgb * 2.4 + .20'); G.cen(s);
     }; m.customProgramCacheKey = () => 'g4kit'; return m;
   }
   /* 살결: 붉은 기가 도는 부드러운 음영 */
@@ -111,8 +115,13 @@
           if (uBlk > .5) { float x = abs(vRest.x); float b = smoothstep(.0215,.0235,x)*smoothstep(.0455,.0435,x)*smoothstep(1.6545,1.6565,vRest.y)*smoothstep(1.6665,1.6645,vRest.y)*step(.05,vRest.z); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012), b*.95); rgS = mix(rgS,.8,b); } }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rgS;')
         .replace('#include <normal_fragment_maps>', 'nT.xy *= normalScale; normal = normalize(tbn*normalize(nT));');
+      G.cen(s);
     }; m.customProgramCacheKey = () => 'g4skin'; return m;
   }
+  /* 삼각형 가장자리에서 값이 바깥으로 튀어 흰 점이 생기지 않게, 화소에 실제로 덮인 곳에서 값을 읽는다 */
+  /* 아주 작은 삼각형에서 반사광이 튀는 점을 누른다 */
+  G.dim = (s, e) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = min(outgoingLight, ${e}); if (!(outgoingLight.r >= 0.)) outgoingLight = diffuseColor.rgb * .3;\n#include <opaque_fragment>`); };
+  G.cen = s => { for (const k of ['vertexShader', 'fragmentShader']) s[k] = s[k].replace(/#include <(\w+)>/g, (m, n) => /varying /.test(T.ShaderChunk[n] || '') ? T.ShaderChunk[n] : m).replace(/(^|[\n;{}\t ])varying /g, '$1centroid varying '); };
   G.kitMat = kitMat; G.skinMat = skinMat; G.tex = tex;
   /* 주변 빛의 세기(시간대마다 다르다) */
   G.envK = 1; G.setEnv = k => { G.envK = k; for (const m of G.men) for (const x of [m.km, m.sm]) if (x) x.envMapIntensity = k; for (const m of G.gearMats ? G.gearMats() : []) m.envMapIntensity = k; };

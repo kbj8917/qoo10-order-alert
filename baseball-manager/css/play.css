@@ -23,3 +23,7 @@
 .chc-s{align-self:stretch;display:grid;align-content:center;justify-items:center;gap:4px;background:#1F2723;color:#fff;padding:8px 4px}.chc-s b{font:700 23px/1 var(--nc)}.chc-s i{font-style:normal;font-size:14px;font-weight:600}
 .chc-b{display:grid;gap:3px;padding:12px 6px 12px 16px}.chc-b b{font:400 21px/1.2 var(--ds)}.chc-b span{font-size:15px;line-height:1.4}.chc-b small{font-size:14px;color:var(--mut)}.chc>.st3{padding:0 16px 0 6px}
 @media(max-width:520px){.chc{grid-template-columns:78px minmax(0,1fr)}.chc>.st3{grid-column:2;padding:0 0 12px 16px}.chc-b{padding-bottom:6px}.chc-s{grid-row:1/3}.chx-f{flex-wrap:wrap}.chx-f .bt{flex:1 1 40%}.chx-f .bt.p{flex-basis:100%}.chx-b{padding:16px 16px 14px}.chx-b .st3 svg{width:46px;height:46px}.chx-b li .st3 svg{width:14px;height:14px}}
+/* 친선 경기: 방식 고르기 */
+.frm{display:grid;gap:14px}.frm-r{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.frm-r button{display:grid;gap:3px;align-content:start;padding:13px 16px;border-radius:12px;background:var(--sf2);text-align:left;min-height:76px}.frm-r button:hover{background:var(--sf3)}.frm-r b{font:400 21px/1.2 var(--ds)}.frm-r span{font-size:15px;line-height:1.4;color:var(--mut)}.frm-r [aria-pressed=true]{background:var(--tint);box-shadow:inset 0 0 0 2.5px var(--ac)}
+.frm-o{display:flex;flex-wrap:wrap;gap:12px 26px}.frm-o>div{display:grid;gap:6px}.frm-o>div>b{font-size:15px}
+@media(max-width:699px){.frm-r{grid-template-columns:minmax(0,1fr)}.frm-r button{min-height:0;padding:11px 14px}.frm-o{gap:12px 14px}.frm-o>div{flex:1 1 40%}}
