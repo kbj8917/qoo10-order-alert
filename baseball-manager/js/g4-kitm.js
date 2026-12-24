@@ -50,4 +50,8 @@
   { const B = '#005A9C', R = '#EF3E42'; D('LAD', 'DODGERS', { m: 'LA', w: .052, f: W, o: [], g: B }, { c: B, no: N(B), fn: 1, fc: R, fo: [] }, { wm: wm('Dodgers', 'd', .335, B, [], { r: 8, tail: B }) }, { cu: [[.002, .0045, B], [.0080, .0040, W]], wm: wm('Dodgers', 'd', .335, B, [[W, .0026]], { r: 8, tail: B }), fo: [[W, .0020]], no: N(B, [[W, .0032]]) }); }
   { const N_ = '#2F241D', Y = '#FFC425', S = '#C9B493'; D('SDP', 'PADRES', { m: 'SD', w: .054, f: Y, o: [], g: N_ }, { c: N_, no: N(N_, [[Y, .0042]]), fn: 1 }, { pin: 1, pc: 'rgba(47,36,29,.62)', wm: blk('PADRES', .315, N_, [[Y, .0038]], { arc: 0 }) }, { b: S, p: S, wm: blk('SAN DIEGO', .345, N_, [[Y, .0034]], { arc: 0 }) }); }
   { const O = '#FD5A1E'; D('SFG', 'GIANTS', { m: 'SF', w: .050, f: O, o: [], g: K }, { c: K, no: N(K, [[O, .0040]]) }, { b: C, nb: 1, co: [K, O, K], cu: [[.002, .0050, K], [.0085, .0050, O]], wm: blk('GIANTS', .312, K, [[O, .0036]]) }, { co: [K, O, K], cu: [[.002, .0050, K], [.0085, .0050, O]], wm: blk('SAN FRANCISCO', .355, K, [[O, .0032]]) }); }
+  /* 등 이름: 메이저리그 선수는 영문 성을 대문자로 쓴다 (Elly De La Cruz → DE LA CRUZ, Bobby Witt Jr. → WITT JR.) */
+  let EN = null; const PT = /^(de|del|la|los|las|van|von|st\.)$/i;
+  G.backOf = en => { const a = en.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' '), sx = /^(jr\.?|sr\.?|ii|iii|iv)$/i.test(a[a.length - 1]) ? 1 : 0; let i = a.length - 1 - sx; while (i > 1 && PT.test(a[i - 1])) i--; return a.slice(Math.max(1, i)).join(' ').toUpperCase(); };
+  G.backN = s => { if (!s.id || String(s.id)[0] !== 'm') return s.n; if (!EN) { EN = new Map(); for (const r of window.FC_MLB || []) EN.set(r.id, r.en); } const e = EN.get(s.id); return e ? G.backOf(e) : s.n; };
 })();

@@ -78,6 +78,7 @@
   U.face = (p, s = 38, o) => Face.html(p, 'h', Object.assign({ w: s, h: s }, o));
   U.posn = p => p.k === 'P' ? { SP: '선발', RP: '구원', CP: '마무리' }[p.ps[0]] || '투수' : FC.POS[p.ps[0]];
   U.pos2 = { C: '포', '1B': '1루', '2B': '2루', '3B': '3루', SS: '유격', LF: '좌익', CF: '중견', RF: '우익', DH: '지명', SP: '선발', RP: '구원', CP: '마무리' };
+  U.fn = p => p.fn || p.n; /* 메이저리그 선수는 온 이름 */
   U.badge = (S, p) => { const o = []; if (p.srv) o.push('<span class="tag">군 복무</span>'); else if (p.dy > S.y) o.push('<span class="tag">입단 예정</span>'); if (p.inj) o.push(`<span class="tag r1" title="${esc(p.inj.n)}">부상 ${D.s(p.inj.to)}</span>`); if (p.fr === 1) o.push('<span class="tag">외국인</span>'); if (p.fr === 2) o.push('<span class="tag">아시아</span>'); return o.join(' '); };
   U.pl = (p, o = {}) => p ? `<button class="pl" data-a="p" data-v="${p.id}">${o.f ? U.face(p, o.f) : o.no === 0 ? '' : Art.num(p)}${o.s ? `<span><span class="nmx">${esc(p.n)}</span><small class="onm">${o.s}</small></span>` : `<span class="nmx">${esc(p.n)}</span>`}</button>` : '<span class="mut">-</span>';
   U.team = (id, full) => { const t = T(id); return `<span class="row g8" style="display:inline-flex"><i style="width:10px;height:18px;border-radius:2px;background:${t.c};box-shadow:inset 0 3px 0 var(--yl)"></i>${full ? t.full : t.n}</span>`; };
