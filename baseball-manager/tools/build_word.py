@@ -131,7 +131,7 @@ def arch(R, d=0):  # 글자마다 돌려서 아치 위에 놓는다
         return o
     return f
 word('EAGLESa', arch(620)(gs, W))
-fl = Font('Lobster.ttf', 1.4); S_, _ = fl.glyph('S'); L_, _ = fl.glyph('L'); L_ = translate(L_, 36, -36); word('cSL', [S_], None, {'top': L_}); BB_ = U(S_, L_).bounds; word('cE', [yes.glyph('E')[0]]); word('cDs', [Font('Alfa.ttf', 0, 8).glyph('D')[0]])
+fl = Font('Lobster.ttf', 1.4); S_, _ = fl.glyph('S'); L_, _ = fl.glyph('L'); L_ = translate(L_, 60, -30); word('cSL', [S_], None, {'top': L_}); BB_ = U(S_, L_).bounds; word('cE', [yes.glyph('E')[0]]); word('cDs', [Font('Alfa.ttf', 0, 8).glyph('D')[0]])
 # ---------- 숫자 ----------
 def digits(w=24):
     a = w / 2; X = 66 - a; T_ = 100 - a; M = 51; c = 9; D = {}

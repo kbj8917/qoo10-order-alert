@@ -1,7 +1,14 @@
 /* 장비: 글러브·미트·마스크·보호대(한 덩어리 스킨 메시), 배트, 공 */
 (function () {
   const FC = window.FC, G = FC.G4, T = window.THREE, B = G.B; let D = null; const st = 2 / 32767, memo = {};
-  G.initGear = async () => { if (D) return; await FC.Bin.load('m-gear'); D = FC.Bin.get('m-gear'); };
+  G.initGear = async () => { if (D) return; await FC.Bin.load('m-gear'); D = FC.Bin.get('m-gear'); specs(); };
+  /* 안경: 둥근 네모 테 두 개, 코걸이, 다리 */
+  function specs() {
+    const P = [], N = [], C = [], F = [], tube = (L, r, loop) => { const n = L.length, v0 = P.length / 3; for (let i = 0; i < n; i++) { const a = L[loop ? (i + n - 1) % n : Math.max(0, i - 1)], b = L[loop ? (i + 1) % n : Math.min(n - 1, i + 1)], t = G.nrm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), u = G.nrm(G.cross(Math.abs(t[1]) > .9 ? [0, 0, 1] : [0, 1, 0], t)), w = G.cross(t, u); for (let k = 0; k < 6; k++) { const c = Math.cos(k * Math.PI / 3), s = Math.sin(k * Math.PI / 3), d = [0, 1, 2].map(j => u[j] * c + w[j] * s); for (let j = 0; j < 3; j++) { P.push((L[i][j] + d[j] * r) / st); N.push(d[j] * 127); } C.push(64, 255); } } for (let i = 0; i < (loop ? n : n - 1); i++) for (let k = 0; k < 6; k++) { const a = v0 + i * 6 + k, b = v0 + i * 6 + (k + 1) % 6, c = v0 + (i + 1) % n * 6 + k, d = v0 + (i + 1) % n * 6 + (k + 1) % 6; F.push(a, c, b, b, c, d); } };
+    for (const s of [-1, 1]) { const E = []; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), e = Math.pow(Math.abs(c), .62) * Math.sign(c) * .0238, f = Math.pow(Math.abs(q), .62) * Math.sign(q) * .0165, x = .0345 + e; E.push([s * x, 1.6862 + f, .1262 - Math.max(0, x - .012) ** 2 * 4.2]); } tube(E, .00135, 1); tube([[s * .0578, 1.692, .1175], [s * .0665, 1.6925, .1085], [s * .0735, 1.6925, .080], [s * .0785, 1.691, .040], [s * .0815, 1.688, .002]], .0013, 0); }
+    tube([[-.0112, 1.689, .1262], [-.005, 1.6915, .1280], [.005, 1.6915, .1280], [.0112, 1.689, .1262]], .0013, 0);
+    D.spec0P = Int16Array.from(P); D.spec0N = Int8Array.from(N); D.spec0C = Uint8Array.from(C); D.spec0F = Uint16Array.from(F);
+  }
   /* 부품 목록 → 합친 지오메트리. 항목: [이름, 뼈(또는 'skin'), 색 자리(0..3), 옵션] */
   G.gearGeo = function (list) {
     const key = JSON.stringify(list); if (memo[key]) return memo[key]; let n = 0, f = 0; for (const [k] of list) { n += D[k + 'P'].length / 3; f += D[k + 'F'].length; }
@@ -36,7 +43,7 @@
   };
   /* 선수에게 장비 입히기: o={glove:'L'|'R'|0, mitt, mask, umask, chest, shin, elbow:'L'|'R', cols} */
   G.Man.prototype.equip = function (o) {
-    const L = []; if (o.glove) L.push([o.mitt ? 'mt0' : 'gl0', B[o.glove + 'HA'], 0, o.glove]); if (o.mask) L.push(['mask0', B.HD, 1]); if (o.umask) L.push(['umask0', B.HD, 1]); if (o.chest) L.push(['chest0', 'skin', 2]); if (o.shin) L.push(['shinL0', B.LCA, 2], ['shinR0', B.RCA, 2]); if (o.elbow) L.push(['elb' + o.elbow + '0', B[o.elbow + 'FA'], 3]);
+    const L = []; if (o.glove) L.push([o.mitt ? 'mt0' : 'gl0', B[o.glove + 'HA'], 0, o.glove]); if (o.spec) L.push(['spec0', B.HD, 1]); if (o.mask) L.push(['mask0', B.HD, 1]); if (o.umask) L.push(['umask0', B.HD, 1]); if (o.chest) L.push(['chest0', 'skin', 2]); if (o.shin) L.push(['shinL0', B.LCA, 2], ['shinR0', B.RCA, 2]); if (o.elbow) L.push(['elb' + o.elbow + '0', B[o.elbow + 'FA'], 3]);
     if (this.mg) { this.mg.removeFromParent(); this.mg = null; } if (!L.length) return this; const g = G.gearGeo(L), m = this.gm = this.gm || G.gearMat(o.cols || ['#7a3d1a', '#15161a', '#15161a', '#15161a']); const q = this.mg = new T.SkinnedMesh(g, m); q.bindMode = 'detached'; q.skeleton = this.sk; q.boundingSphere = g.boundingSphere; q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.matrixAutoUpdate = false; this.obj.add(q); this.eq = o; return this;
   };
   G.Man.prototype.giveBat = function (c, grip) { if (!this.bat) { this.bat = G.bat(c, grip); this.bat.matrixAutoUpdate = false; this.obj.add(this.bat); } return this; };

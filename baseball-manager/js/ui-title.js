@@ -41,10 +41,10 @@
       await Promise.all([U.load3(), G3.loadPark ? G3.loadPark() : 0]); if (off() || !U.use3()) return; await new Promise(r => setTimeout(r, 30)); if (off()) return;
       const S = U.prev(), m = { d: D.of(2027, 4, 13), h: 'HT', a: 'OB', k: 9, s: 0, i: 0, tm: 18, wd: 0 }, g = L.mkGame(S, m, true), O = g.h.order, i = Math.max(0, O.findIndex(x => S.pl[x.id].n === '김도영')); g.top = false; g.h.idx = i; g.bs = [1, 2, 3].map(k => ({ id: O[(i + 9 - k) % 9].id, p: g.a.P, er: true })); g.inn = 9; g.out = 2;
       f = new G3.Show(el, { home: 'HT', away: 'OB', park: g.park, time: 'night', crowd: .97, on: () => { } }); const st = f.st, G = { g, f }; st.setQ(U.opt.gfx); st.onlost = () => { f.stop(); el.classList.remove('on'); }; U.clean.push(() => f.stop());
-      const set = () => { f.busy = false; U.mScene(G); f.busy = true; f.ready(0); }; set(); st.park.score(U.blank); const wide = () => el.clientWidth > 860;
+      const set = () => { f.busy = false; U.mScene(G); f.busy = true; f.ready(0); }; set(); st.park.score(U.blank); const low = () => el.clientHeight < 480 && el.clientWidth > 600, wide = () => el.clientWidth > 860 || low();
       let tk = 0; const say = id => () => id === tk && !gone(), hide = on => { for (const x of [f.F.C, f.U[0]]) if (x) x.off = on; };
       /* 타자를 둘러 도는 보기. a 각도, d 거리 */
-      const orb = (a, d, z, o) => { const w = wide(); return Object.assign({ p: [BX + sin(a) * d, BY + cos(a) * d, z], t: [BX + .06, BY, 1.13], h: 1.16, w: 1.0, s: 7, ox: w ? .19 : .16, oy: w ? .02 : .05 }, o); };
+      const orb = (a, d, z, o) => { const w = wide(); return Object.assign({ p: [BX + sin(a) * d, BY + cos(a) * d, z], t: [BX + .06, BY, 1.13], h: 1.16, w: 1.0, s: 7, ox: w ? .19 : .16, oy: w ? .02 : .05 }, o, low() ? { ox: .33 } : null); };
       const turn = (fn, sec) => { const t0 = st.time; st.follow(() => fn(Math.min(1, (st.time - t0) / sec)), 9, true); return st.wait(sec); };
       const swing = async (ok, q) => {
         await f.pitch(1, Object.assign({ c: 'FF', v: 147, x: .05, y: .1, r: 'X', b: 0, s: 0 }, q), { keep: 1, big: 1, fly: 1 }); if (!ok()) return false; const p = f.cp || [0, .3, .9]; f.fly(t => [p[0] - 5 * t, p[1] + 34 * t, Math.max(.05, p[2] + 19 * t - 4.9 * t * t)], 3.6, { o: .6 }); st.slow = .16; const h = f.hid; setTimeout(() => { if (h === f.hid) st.slow = .5; }, 900); setTimeout(() => { st.slow = 1; }, 1700); return ok();

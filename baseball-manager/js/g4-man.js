@@ -42,7 +42,7 @@
     const ps = names.map(n => PARTS[n + L] || PARTS[n + 0]); let n = 0, f = 0; for (const p of ps) { n += p[3]; f += p[5]; } const o = blank(n), idx = new Uint16Array(f), Z = new Float32Array(n); o.cl = 1; o.V = new Float32Array(n * 2); let v = 0, i = 0; for (const p of ps) { Z.fill(ZB[p[0]] || 0, v, v + p[3]); const F = fill(o, p, D, v, p[0] === 'jersey' ? cuff : null); for (let k = 0; k < F.length; k++) idx[i + k] = F[k] + v; i += F.length; v += p[3]; } const g = toGeo(o, idx); g.setAttribute('aZ', new T.BufferAttribute(Z, 1)); return geoC[key] = g;
   };
   /* --- 얼굴 --- */
-  const seq = (c, n) => Array.from({ length: n }, (_, i) => c + (i + 1)); G.HEADS = { k: seq('k', 12), f: seq('f', 16), u: ['u1'] };
+  const seq = (c, n) => Array.from({ length: n }, (_, i) => c + (i + 1)); G.HEADS = { k: seq('k', 12), f: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f11', 'f12', 'f13', 'f14', 'f15'], u: ['u1'] };
   G.loadHead = id => headC[id] || (headC[id] = (async () => {
     await FC.Bin.load('h-' + id); const o = FC.Bin.get('h-' + id), mk = (k, sr) => FC.Bin.img('h-' + id, k).then(b => { const t = new T.Texture(b); t.flipY = false; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = lvl().aniso; t.colorSpace = sr ? T.SRGBColorSpace : T.NoColorSpace; t.needsUpdate = true; return t; }); const [c, n] = await Promise.all([mk('c', 1), mk('n')]); return { id, o, c, n, tone: o.meta.tone, nt: o.meta.nt || o.meta.tone };
   })());
@@ -93,7 +93,7 @@
         if (uDirt > .01 && vTg < 2.5) { float n = ns(vRest.xy*14.)*.6+ns(vRest.zy*37.)*.4; float w = vTg>1.5 ? smoothstep(.75,.25,abs(vRest.y-.45)) : smoothstep(.05,.14,vRest.z)*.7; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30,.17,.09), clamp((n-.62+uDirt*.55)*2.6,0.,1.)*w*uDirt); }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRg;')
         .replace('#include <normal_fragment_maps>', 'vec3 mapN = vec3(kk.rg*2.-1., 0.); { float nl = length(mapN.xy); mapN.xy *= normalScale * (1. - vFx) * min(1., .58/max(nl,.001)) * (vTg < 2.5 ? 1. - smoothstep(.72,.93,nl) : 1.); } mapN.z = sqrt(max(.05,1.-dot(mapN.xy,mapN.xy))); normal = normalize(tbn*mapN);')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= kAo; reflectedLight.directDiffuse *= mix(1., kAo, .45); reflectedLight.indirectSpecular *= kAo*kAo; if (vTg < 7.5 && vTg > .5) { float fr = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 4.); reflectedLight.indirectDiffuse += diffuseColor.rgb*fr*.10*kAo; }');
+        .replace('#include <aomap_fragment>', 'if (vTg < 1.5) { vec3 ap = (vec3(abs(vRest.x), vRest.yz) - vec3(.190,1.268,-.012)) * vec3(1.,.72,.62); float ak = smoothstep(.012,.062,length(ap)); reflectedLight.directDiffuse *= mix(.10, 1., ak); reflectedLight.directSpecular *= ak; reflectedLight.indirectDiffuse *= mix(.62, 1., ak); } reflectedLight.indirectDiffuse *= kAo; reflectedLight.directDiffuse *= mix(1., kAo, .45); reflectedLight.indirectSpecular *= kAo*kAo; if (vTg < 7.5 && vTg > .5) { float fr = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 4.); reflectedLight.indirectDiffuse += diffuseColor.rgb*fr*.10*kAo; }');
       G.dim(s, 'diffuseColor.rgb * 2.4 + .20'); G.cen(s);
     }; m.customProgramCacheKey = () => 'g4kit'; return m;
   }

@@ -4,16 +4,16 @@
   const FC = root.FC = root.FC || {};
   /* c 담장(주색) c2 보조색 ink 주색 위 글자색 al/ad 밝은·어두운 화면 강조색 cap 모자 글자 */
   FC.TEAMS = {
-    HT: { id: 'HT', n: 'KIA', full: 'KIA 타이거즈', nick: '타이거즈', city: '광주', cap: 'K', c: '#C4082B', c2: '#1B1B1D', ink: '#FFFFFF', al: '#B80727', ad: '#FF6B7E', park: 'GWJ', mgr: '이범호', exp: 3, sup: 210, fan: 90, last: 3 },
-    SS: { id: 'SS', n: '삼성', full: '삼성 라이온즈', nick: '라이온즈', city: '대구', cap: 'S', c: '#0B56B0', c2: '#C9CED6', ink: '#FFFFFF', al: '#0B56B0', ad: '#6FB0FF', park: 'DGU', mgr: '박진만', exp: 1, sup: 220, fan: 88, last: 2, champ: true },
+    HT: { id: 'HT', n: 'KIA', full: 'KIA 타이거즈', nick: '타이거즈', city: '광주', cap: 'T', c: '#C4082B', c2: '#1B1B1D', ink: '#FFFFFF', al: '#B80727', ad: '#FF6B7E', park: 'GWJ', mgr: '이범호', exp: 3, sup: 210, fan: 90, last: 3 },
+    SS: { id: 'SS', n: '삼성', full: '삼성 라이온즈', nick: '라이온즈', city: '대구', cap: 'SL', c: '#0B56B0', c2: '#C9CED6', ink: '#FFFFFF', al: '#0B56B0', ad: '#6FB0FF', park: 'DGU', mgr: '박진만', exp: 1, sup: 220, fan: 88, last: 2, champ: true },
     LG: { id: 'LG', n: 'LG', full: 'LG 트윈스', nick: '트윈스', city: '서울', cap: 'T', c: '#A3123F', c2: '#26262A', ink: '#FFFFFF', al: '#A3123F', ad: '#FF7D9E', park: 'JAM', mgr: '염경엽', exp: 2, sup: 220, fan: 92, last: 4 },
-    KT: { id: 'KT', n: 'KT', full: 'KT 위즈', nick: '위즈', city: '수원', cap: 'W', c: '#24262B', c2: '#E3132B', ink: '#FFFFFF', al: '#C4102A', ad: '#FF6D79', park: 'SUW', mgr: '이강철', exp: 2, sup: 185, fan: 62, last: 1 },
-    OB: { id: 'OB', n: '두산', full: '두산 베어스', nick: '베어스', city: '서울', cap: 'B', c: '#1D2450', c2: '#D8203A', ink: '#FFFFFF', al: '#2A357A', ad: '#9FB0FF', park: 'JAM', mgr: '김원형', exp: 3, sup: 200, fan: 86, last: 5 },
+    KT: { id: 'KT', n: 'KT', full: 'KT 위즈', nick: '위즈', city: '수원', cap: 'K', c: '#24262B', c2: '#E3132B', ink: '#FFFFFF', al: '#C4102A', ad: '#FF6D79', park: 'SUW', mgr: '이강철', exp: 2, sup: 185, fan: 62, last: 1 },
+    OB: { id: 'OB', n: '두산', full: '두산 베어스', nick: '베어스', city: '서울', cap: 'D', c: '#1D2450', c2: '#D8203A', ink: '#FFFFFF', al: '#2A357A', ad: '#9FB0FF', park: 'JAM', mgr: '김원형', exp: 3, sup: 200, fan: 86, last: 5 },
     SK: { id: 'SK', n: 'SSG', full: 'SSG 랜더스', nick: '랜더스', city: '인천', cap: 'L', c: '#B5162B', c2: '#F2B632', ink: '#FFFFFF', al: '#B5162B', ad: '#FF7A75', park: 'INC', mgr: '이숭용', exp: 4, sup: 215, fan: 76, last: 6 },
     LT: { id: 'LT', n: '롯데', full: '롯데 자이언츠', nick: '자이언츠', city: '부산', cap: 'G', c: '#12305B', c2: '#E2483D', ink: '#FFFFFF', al: '#1B4B8C', ad: '#82B8F2', park: 'BUS', mgr: '이동욱', exp: 4, sup: 190, fan: 95, last: 7 },
     NC: { id: 'NC', n: 'NC', full: 'NC 다이노스', nick: '다이노스', city: '창원', cap: 'D', c: '#2C5688', c2: '#C2A27C', ink: '#FFFFFF', al: '#2C5688', ad: '#8CC0F5', park: 'CHW', mgr: '이호준', exp: 5, sup: 165, fan: 56, last: 8 },
     HH: { id: 'HH', n: '한화', full: '한화 이글스', nick: '이글스', city: '대전', cap: 'E', c: '#D9500B', c2: '#25282E', ink: '#FFFFFF', al: '#B8430A', ad: '#FF9A5C', park: 'DAJ', mgr: '류지현', exp: 4, sup: 225, fan: 94, last: 9 },
-    WO: { id: 'WO', n: '키움', full: '키움 히어로즈', nick: '히어로즈', city: '서울', cap: 'H', c: '#6E1130', c2: '#C9A7AF', ink: '#FFFFFF', al: '#7E1638', ad: '#F08BA9', park: 'GOC', mgr: '설종진', exp: 7, sup: 120, fan: 50, last: 10 }
+    WO: { id: 'WO', n: '키움', full: '키움 히어로즈', nick: '히어로즈', city: '서울', cap: 'K', c: '#6E1130', c2: '#C9A7AF', ink: '#FFFFFF', al: '#7E1638', ad: '#F08BA9', park: 'GOC', mgr: '설종진', exp: 7, sup: 120, fan: 50, last: 10 }
   };
   FC.TID = ['HT', 'SS', 'LG', 'KT', 'OB', 'SK', 'LT', 'NC', 'HH', 'WO'];
   /* 리그 색: 자유계약·올스타 */

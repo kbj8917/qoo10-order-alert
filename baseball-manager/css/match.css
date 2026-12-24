@@ -113,7 +113,7 @@ canvas.fc.no{background:var(--c)}
 .ck{display:flex;align-items:center;gap:8px;min-height:46px;font-weight:650;padding:0 12px;white-space:nowrap}.ck input{accent-color:#fff}
 
 body.inm{overflow:hidden}
-@container st (max-width:1500px){.lt-g{display:none}}
+@container st (max-width:1500px){.lt-g,.mx-bt:has(.lt.on) .ck{display:none}.lt{max-width:min(430px,calc(100cqw - 28px))}.lt-b{min-width:0}}
 @container st (max-width:1240px){.mx-bt,.mx.wt .mx-bt{grid-template-columns:minmax(0,264px) minmax(0,1fr) minmax(0,264px)}.who-f{width:70px}}
 @container st (max-width:1000px){
 /* 좁은 화면: 타자와 투수를 나란히, 조작부는 맨 아래 */
@@ -125,7 +125,7 @@ body.inm{overflow:hidden}
 .bug{left:8px;right:8px;top:8px;transform:none;height:50px}.bg-t{flex:1;min-width:0;gap:6px;padding:0 9px 0 11px}.bg-t.h{padding:0 11px 0 9px}.bg-t b{font-size:19px}.bg-t strong{font-size:33px}.bg-m{gap:8px;padding:0 9px}.bg-i{font-size:15px;gap:4px}.bg-m .dia3{width:34px;height:25px}.bg-l{gap:2px}.lp i{width:8px;height:8px}.lp{gap:3px}.lp:before{width:11px}
 .mtl{right:8px;top:66px;flex-direction:column}.mb{width:44px;height:44px}
 .who{height:58px}.who-f{width:46px}.who canvas.fc{width:50px!important;height:61px!important}.who-b{padding:0 8px;gap:0}.who h3{font-size:17px;gap:5px}.who h3 span{font-size:16px}.who p{font-size:13px}.who p.x{display:none}.who-s{font-size:13px;gap:6px}
-.lt{height:120px;max-width:calc(100cqw - 20px)}.lt-f{width:104px}.lt canvas.fc{width:112px!important;height:136px!important}.lt-b{padding:8px 12px;font-size:14px;overflow:hidden}.lt h3{font-size:26px}.lt h3 span{font-size:24px}.lt-s{font-size:15px}.lt em{font-size:13px;line-height:20px}
+.lt{height:auto;min-height:124px;max-width:calc(100cqw - 20px)}.lt-f{width:104px;max-height:none}.lt-b:has(em) .lt-r,.lt-b:has(.lt-q) .lt-d{display:none}.lt canvas.fc{width:112px!important;height:136px!important}.lt-b{padding:8px 12px;font-size:14px;overflow:hidden}.lt h3{font-size:26px}.lt h3 span{font-size:24px}.lt-s{font-size:15px}.lt em{font-size:13px;line-height:20px}
 .cp{font-size:16px;padding:8px 13px 8px 10px;gap:8px}.cp b{font-size:13px}.cp.k2 span{font-size:21px}
 .pz{padding:7px 11px 8px}.pz-t{font-size:15px;gap:8px}.pz-t strong,.pz-e dd{font-size:27px}.pz-e{gap:14px;margin-top:6px;padding-top:6px}
 .dk{padding:4px;gap:3px}.db{flex:1 1 auto;padding:0 10px;font-size:15px}.db.go{min-width:86px}.dk-v button{min-width:44px}
@@ -145,7 +145,7 @@ body.inm{overflow:hidden}
 .mtl{top:8px;right:8px;gap:4px}.mb{width:44px;height:44px}
 .mx-bt{grid-template:". cap pz" auto "bat dk pit" auto/minmax(0,190px) minmax(0,1fr) minmax(0,190px);gap:6px 8px;padding:8px}.mx.wt .mx-bt{grid-template:"cap" auto "dk" auto/minmax(0,1fr)}.mx.wt .who{display:none}
 .who{height:50px}.who-f{display:none}.who h3{font-size:17px}.who h3 span{font-size:15px}.who p{font-size:13px}.who p.x{display:none}.who-b{padding:0 10px}.who-s{font-size:13px}
-.lt.l{grid-area:1/1/3/2}.lt.r{grid-area:1/3/3/4}.lt{height:104px}.lt-f{width:88px}.lt canvas.fc{width:92px!important;height:112px!important}.lt-b{padding:6px 12px;font-size:13px}.lt h3{font-size:22px}.lt h3 span{font-size:20px}.lt-s{font-size:14px}.lt-q{display:none}
+.lt.l{grid-area:1/1/3/2}.lt.r{grid-area:1/3/3/4}.lt{height:auto;min-height:104px}.lt-f{width:88px}.lt-b:has(em) .lt-r{display:none}.lt canvas.fc{width:92px!important;height:112px!important}.lt-b{padding:6px 12px;font-size:13px}.lt h3{font-size:22px}.lt h3 span{font-size:20px}.lt-s{font-size:14px}.lt-q{display:none}
 .pz{padding:5px 10px 6px}.pz-t{font-size:14px;gap:7px}.pz-t strong,.pz-e dd{font-size:23px}.pz-e{gap:12px;margin-top:4px;padding-top:4px}.pz-e dt{display:none}.cp{font-size:15px;padding:6px 12px;max-width:100%}.cp.k2 span{font-size:19px}
 .db{min-height:44px;padding:0 10px;font-size:15px}.db.go{min-width:84px}.dk{padding:3px}.dk-v button{min-height:44px;min-width:42px}.db span.w{display:none}
 .dx{padding:8px 10px;gap:6px}.dx-h h3{font-size:19px}.dx-h p{font-size:14px;flex:1 1 240px;order:0}.dx-o{grid-auto-flow:column;grid-template-columns:none}.oc{min-height:48px;padding:4px 8px;grid-template-columns:1fr}.oc b{font-size:14px}.oc span{font-size:13px}.oc i{display:none}.dx .bt{min-height:44px;font-size:15px;padding:6px 12px}.dx .bt.p,.dx .bt.h{font-size:18px;min-width:110px}
