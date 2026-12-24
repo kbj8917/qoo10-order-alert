@@ -13,7 +13,7 @@
       f.busy = true; f.hid++; f.sync(); f.busy = true; f.ready(0); const st = this.st; st.sp = st.slow = st.hur = 1; st.calm = .35; this.show(false); st.cut(this.view(1.12)); st.go(this.view(), .7); st.post = (g, W, H) => this.paint(g, W, H); this.un = st.every(() => { this.tf = now(); this.ts = st.time; });
     }
     show(v) { const f = this.f; for (const m of [f.F.C, f.U[0]]) if (m) m.off = this.bat && !v; for (const m of [f.U[2], f.R[1]]) if (m) m.off = !this.bat && !v; }
-    stop() { if (this.dead) return; this.dead = true; this.ab = true; this.show(true); if (this.un) this.un(); const st = this.st; st.post = this.f.pnt || null; st.clearOv(); st.calm = 0; st.slow = 1; if (this.f.st.ball) this.f.st.ball.sz = 1; }
+    stop() { if (this.dead) return; this.dead = true; this.ab = true; const X = this.con && this.hold; if (X) this.f.soft = { bat: this.bat, hs: this.hs, off: () => this.show(true) }; else this.show(true); if (this.un) this.un(); const st = this.st; st.post = this.f.pnt || null; st.clearOv(); st.calm = 0; st.slow = X && this.hs ? .4 : 1; if (this.f.st.ball) this.f.st.ball.sz = 1; }
     get L() { return this.f.L; }
     get narrow() { return this.st.W < 620 || this.st.W / this.st.H < 1.12; }
     view(k = 1) {
@@ -32,7 +32,7 @@
     ms(t) { return (this.ts - this.t0) * 1000 + clamp(t - this.tf, -60, 60); }
     draw() { }
     set rg(q) { this.ring = q; }
-    async out() { await this.st.wait(.03); }
+    async out() { }
 
     /* ---------- 투구 동작 ---------- 공이 손을 떠날 때 끝난다. lead: 놓기 몇 초 전에 불러 줄지 */
     async windup(o = {}) {
@@ -50,7 +50,9 @@
     swing(p, md, d = .085) { const f = this.f, B = f.B, c = md === 'p' ? C.swingP : md === 'c' ? C.swingS : C.swing; B.a.play(c, { fade: .035, t: Math.max(0, c.hit - d), end: () => { if (this.ok && this.ok() && !this.con) B.a.pose(f.stance(), .45, { wag: 1 }); } }); f.aimBat(B, p); this.sw = 1; }
     pass(p) { const f = this.f, B = f.B; if (this.bunt) return; B.a.play(C.take, { fade: .08, end: () => { if (this.ok && this.ok()) B.a.pose(f.stance(), .3, { wag: 1 }); } }); }
     /* 방망이에 맞은 순간. g: 0~1 얼마나 잘 맞았나 */
-    contact(p, x, g = .5) { const st = this.st, f = this.f, q = st.ball.p.slice(); this.con = x === 'X'; f.cp = [clamp(q[0], -.6, .6), clamp(q[1], -.5, 1), clamp(q[2], .25, 1.6)]; st.fx.spark(q[0], q[1], q[2], g > .85 ? '#FFE08A' : '#FFFFFF', g > .85 ? 34 : 14); if (g > .85) { st.shake(1.1); st.slow = .12; setTimeout(() => { if (!this.dead) st.slow = 1; }, 230); } }
+    contact(p, x, g = .5) { const st = this.st, f = this.f, q = st.ball.p.slice(); this.con = x === 'X'; f.cp = [clamp(q[0], -.6, .6), clamp(q[1], -.5, 1), clamp(q[2], .25, 1.6)]; if (f.B && f.B.a.strike) f.B.a.strike(); if (!this.con) { this.hold = 0; st.fx.spark(q[0], q[1], q[2], '#FFFFFF', 12); return; }
+      /* 잘 맞을수록 잠깐 더 멈춘다. hs 2 정타, 1 좋은 타구, 0 빗맞음. 풀리는 것은 타구 연출(hit)이 맡는다 */
+      const h = this.hs = g > .9 ? 2 : g >= .6 ? 1 : 0; this.hold = [30, 70, 130][h]; st.fx.spark(q[0], q[1], q[2], h > 1 ? '#FFD76A' : '#FFFFFF', [8, 24, 46][h]); st.fx.tick(.03); st.shake([.25, .8, 1.5][h]); st.slow = [.3, .05, .03][h]; if (h > 1) st.flashTo('#fff', .34, 17); }
     async foul() { const f = this.f; this.con = false; this.show(true); this.show(false); await f.foul(f.cp, () => !this.ab && !this.dead); }
     grab(p) { const f = this.f, st = this.st, q = st.ball.p; if (!this.bat && f.F.C) f.hold(f.F.C, 'g'); else st.ball.show(false); st.fx.dust(q[0], q[1], q[2], 4, [.85, .8, .7], .4); this.mk = p; }
     ump(k3) { if (this.bat) return; const u = this.f.U[0]; if (u) u.a.play(k3 ? C.punch : C.strike, { fade: .1, end: () => !this.dead && u.a.pose(S.umpUp, .2) }); }
@@ -58,7 +60,7 @@
 
     /* ---------- 무대 위에 겹쳐 그리는 것 ---------- */
     paint(g, W, H) {
-      this.st.clearOv(); if (this.dead) return; if (this.bat) this.pzone(g); else this.ppad(g); void W; void H;
+      this.st.clearOv(); if (this.dead || this.con) return; if (this.bat) this.pzone(g); else this.ppad(g); void W; void H;
     }
     box(g, a, b, c, d) { g.beginPath(); g.moveTo(...this.px(a, b)); g.lineTo(...this.px(c, b)); g.lineTo(...this.px(c, d)); g.lineTo(...this.px(a, d)); g.closePath(); }
     pzone(g) {

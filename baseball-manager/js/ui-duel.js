@@ -79,7 +79,7 @@
         un = bind(H, st); z = bat ? await batPA(H, v0) : await pitPA(H);
       }
     } catch (e) { z = null; if (root.console) console.error(e); }
-    if (un) un(); if (H.V) H.V.stop(); G.du = null; G.hand = 0; if (U.G !== G) return null; const b2 = $('#mov'), s2 = $('#mst'), m2 = $('#mx'); if (b2) b2.innerHTML = ''; if (s2) s2.classList.remove('hand'); if (m2) m2.classList.remove('hand', 'card'); U.ctl(G);
+    if (un) un(); if (H.V) H.V.stop(); G.du = null; G.hand = 0; if (U.G !== G) return null; const b2 = $('#mov'), s2 = $('#mst'), m2 = $('#mx'); if (b2) { const k = H.xl && $('#dq'); b2.innerHTML = ''; if (k) { b2.append(k); setTimeout(() => k.remove(), 1100); } } if (s2) s2.classList.remove('hand'); if (m2) m2.classList.remove('hand', 'card'); U.ctl(G);
     if (H.again && !z) { if (G.f && G.f.is3) G.f.busy = false; return { again: H.again }; }
     if (!z) { z = AB.rest(s); if (G.f && G.f.is3) G.f.busy = false; H.cut = 1; } if (z.np == null) z.np = s.seq.length; H.V = null; return { z, seq: s.seq, skip: H.cut, pf: H.pf };
   };
@@ -128,7 +128,7 @@
     const V = H.V, q = Q(H.G), lv = o.lv == null ? 1 : o.lv, T = flyT(p, lv), ld = V.is3 ? LEAD * 1000 : 0, Tp = T - ld; let r = null, z = null, tS = null, u0 = 0, tc = null, uc = 1, done = null, fb = null;
     V.fb = null; V.con = false; V.throw(p, T);
     const settle = x => { r = x; if (r === 'X') z = o.z || AB.push(H.s, p, r); };
-    const swing = (ms, dt, yc) => { tS = Math.max(0, ms); u0 = Math.min(V.endU, tS / T); if (r !== 'S') { tc = tS + ld + (V.is3 ? 0 : 62); uc = clamp(1 - yc / 16.7, .9, 1.06); } V.swing(p, o.md || q.cfg.md, Math.max(.05, ld / 1000)); if (r === 'S') Snd.whiff(); };
+    const swing = (ms, dt, yc) => { tS = Math.max(0, ms); u0 = Math.min(V.endU, tS / T); if (r !== 'S') { tc = tS + ld + (V.is3 ? 0 : 62); uc = clamp(1 - yc / 16.7, .9, 1.06); } V.swing(p, o.md || q.cfg.md, Math.max(.04, (ld - clamp(V.ms(now()) - tS, 0, 40)) / 1000)); if (r === 'S') Snd.whiff(); };
     const F = H.live = { on: h => {
       if (!o.user || r) return; const ms = V.ms(h.t), dt = ms - Tp, w = AB.win(H.s, { md: q.cfg.md, lv, touch: h.touch }), d = lv === 0 || !h.at ? .12 + FC.R.f(0, .22) : Math.hypot(h.at.x - p.x, (h.at.y - p.y) * 1.2);
       if (ms < T * .16) return void (F.hit = null); /* 손을 떠나자마자 누른 것은 없던 일로 */ fb = { dt, dl: d, w: w.W, R: w.R, at: lv ? h.at : null }; settle(p.hbp ? 'S' : AB.swing(H.s, p, { dt, dl: d, md: q.cfg.md, lv, touch: h.touch })); V.hitAt = r === 'S' && lv ? h.at || p : p; swing(ms, dt, clamp(-dt / 60, -1, 1) * .45);
@@ -172,7 +172,7 @@
       else if (gs) f = await fly(H, p, { r: AB.guess(s, p, { t: gs, md: q.cfg.md }), lv: q.cfg.lv });
       else f = await fly(H, p, { user: 1, lv: q.cfg.lv });
       if (H.abort) break; const r = f.r, z = r === 'X' ? f.z : AB.push(s, p, r), tg = back(H, p, f); track(q.sw, 'SFX'.includes(r)); if (r !== 'X') step(H, p, r); else { G.seq = s.seq; U.paintC(G); }
-      say(r === 'X' && H.pf ? '정타!' : RT[r][0], nameP(p), r === 'X' && H.pf ? 'g' : RT[r][1], tg); if (z) { await rest(H, r === 'X' ? (H.pf ? 260 : 60) : 900); return z; }
+      { const w = r === 'X' && !H.bunt && (H.pf ? ['정타!', 'g'] : (p.q || 0) >= .3 ? ['잘 맞았습니다', 'g'] : tg ? ['빗맞았습니다', ''] : null) || RT[r]; say(w[0], nameP(p), w[1], tg); } if (z) { H.xl = r === 'X' && tg; await rest(H, r === 'X' ? V.hold || (H.pf ? 260 : 60) : 900); return z; }
       if (H.bunt && s.S === 2) { H.bunt = 0; V.bunt = false; } await rest(H, tg ? 1150 : 820);
     }
     return null;
@@ -194,7 +194,7 @@
       const ok = await go; if (ring) await ring; H.live = null; V.rg = null; if (!ok || H.abort) break; if (err == null) err = clamp(FT * 1000 / MW[lv], 0, 1);
       H.ph = 'live'; ctl(H); s.zr = q.zr.length >= 14 ? mean(q.zr) : null; const p = AB.release(s, { c: H.c, x: X.x, y: X.y, err }); V.aim.dash = 1; track(q.zr, AB.inz(p));
       const r = AB.batAI(s, p), f = await fly(H, p, { r, lv: 0, md: s.b.a.pow > 13 ? 'p' : 'n' }); V.aim.dash = 0; if (H.abort) break; const z = r === 'X' ? f.z : AB.push(s, p, r); step(H, p, r);
-      const t = err < -.5 ? '너무 빨리 놓았습니다' : err < -.16 ? '조금 빨리 놓았습니다' : err > .5 ? '너무 늦게 놓았습니다' : err > .16 ? '조금 늦게 놓았습니다' : '정확하게 놓았습니다'; say(RT[r][0], nameP(p), RT[r][1], { v: err * 1.2, t }); if (z) { await rest(H, r === 'X' ? 60 : 900); return z; } await rest(H, 760);
+      const t = err < -.5 ? '너무 빨리 놓았습니다' : err < -.16 ? '조금 빨리 놓았습니다' : err > .5 ? '너무 늦게 놓았습니다' : err > .16 ? '조금 늦게 놓았습니다' : '정확하게 놓았습니다'; say(RT[r][0], nameP(p), RT[r][1], { v: err * 1.2, t }); if (z) { await rest(H, r === 'X' ? V.hold || 60 : 900); return z; } await rest(H, 760);
     }
     return null;
   }

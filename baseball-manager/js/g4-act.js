@@ -116,6 +116,8 @@
       if (c.k === 'toss') { const k = G.clips.toss; return { k: 'mo', c: k, m: this.lt, t: 0, sp: 1, t1: k.dur, kind: 'throw' }; }
       return { k: 'pose', p: S.stand, br: 1 };
     }
+    /* 방망이를 공에 맞는 순간으로 맞춘다(입력이 조금 늦게 들어와도 공과 어긋나지 않게) */
+    strike() { const m = this.mode; if (m && m.k === 'swing' && Math.abs(m.t - m.d) < .07) { m.t = m.d - .001; this.bl.on = false; } }
     /* 투구: on 이면 주자가 있을 때의 빠른 동작. rel 은 시작부터 공을 놓기까지 */
     pitchClip(on) { const c = this.pc, t0 = on ? Math.max(0, c.fp - .60) : Math.max(0, c.pkh - .62), sp = on ? 1.06 : 1; return { clip: c, m: this.pm, t0, sp, rel: (c.rel - t0) / sp, sep: (c.sep - t0) / sp, d: (c.dur - t0) / sp, kind: 'pitch', on }; }
     /* v: 초속(m). 실제 이동은 바깥에서 한다 */
