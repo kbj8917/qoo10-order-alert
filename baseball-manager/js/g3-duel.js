@@ -36,14 +36,14 @@
 
     /* ---------- 투구 동작 ---------- 공이 손을 떠날 때 끝난다. lead: 놓기 몇 초 전에 불러 줄지 */
     async windup(o = {}) {
-      const f = this.f, st = this.st, P = f.F.P, B = f.B, an = P.a.look.arm || 0, on = f.R.some(Boolean), cl = (on ? C.quick : C.pitch)[an], id = ++this.id, ok = () => id === this.id && !this.ab && !this.dead; this.ok = ok; this.rel = cl.rel; this.mk = null;
+      const f = this.f, st = this.st, P = f.F.P, B = f.B, on = f.R.some(Boolean), cl = P.a.pitchClip(on), id = ++this.id, ok = () => id === this.id && !this.ab && !this.dead; this.ok = ok; this.rel = cl.rel; this.mk = null;
       f.ready(.2); f.ball('none'); if (this.bat) st.ball.sz = 1.25; await st.wait(o.wait == null ? .35 : o.wait); if (!ok()) return false;
       P.a.play(cl, { fade: .12, end: () => { if (ok() || this.id === id + 0) { P.bake(); P.a.pose(S.ready, .25); } } }); f.hold(P, 't'); if (o.on) o.on(cl.rel);
-      if (this.bunt) st.wait(Math.max(0, cl.rel - .25)).then(() => { if (ok()) { B.a.play(C.bunt, { fade: .12 }); B.tr = f.L ? -1.2 : 1.2; } }); else st.wait(Math.max(0, cl.rel - .12)).then(() => { if (ok()) B.a.play(B.a.look.leg ? C.loadK : C.load, { fade: .16 }); });
+      if (this.bunt) st.wait(Math.max(0, cl.rel - .25)).then(() => { if (ok()) { B.a.play(C.bunt, { fade: .12 }); B.tr = f.L ? -1.2 : 1.2; } }); else st.wait(Math.max(0, cl.rel - .20)).then(() => { if (ok()) B.a.play(C.load, { fade: .14, d: .46 }); });
       await st.wait(cl.rel); return ok();
     }
     /* 공을 놓는다. p {c,v,x,y}, T ms. 이후 pos(u) 로 공을 옮긴다 */
-    throw(p, T) { const f = this.f, P = f.F.P; this.r0 = P.hand(P.a.thr); this.path = f.path(p, this.r0); this.p = p; this.T = T; this.sw = null; f.bl = { m: 'free' }; const b = this.st.ball; b.show(true); b.tail(this.bat ? '#ffffff' : (FC.PITCH[p.c] || {}).c || '#fff', this.bat ? .30 : .6, this.bat ? .8 : 1.1, this.bat ? .10 : .18); this.pos(0); if (!this.bat && f.F.C) f.mitt(f.F.C, p, T / 1000); }
+    throw(p, T) { const f = this.f, P = f.F.P; this.r0 = P.hand(P.a.thr); this.path = f.path(p, this.r0); if (f.hb) { f.hb.ball = 0; f.hb = null; } this.p = p; this.T = T; this.sw = null; f.bl = { m: 'free' }; const b = this.st.ball; b.show(true); b.tail(this.bat ? '#ffffff' : (FC.PITCH[p.c] || {}).c || '#fff', this.bat ? .30 : .6, this.bat ? .8 : 1.1, this.bat ? .10 : .18); this.pos(0); if (!this.bat && f.F.C) { f.mitt(f.F.C, p, T / 1000); f.mz = this.path(this.endU); } }
     pos(u) { this.st.ball.at(...this.path(u)); }
     get endU() { return 1 + 1.22 / (this.r0[1] - .2); }
     /* 휘두르기. 맞는 순간까지 d 초 */

@@ -8,7 +8,9 @@
   const set = (id, h) => { const e = $(id); if (e) e.innerHTML = h; return e; };
   /* 다시 그려도 누르던 단추에 초점을 남긴다 */
   const keep = (e, h) => { const a = document.activeElement, k = a && e.contains(a) && a.dataset.a ? [a.dataset.a, a.dataset.v || ''] : null; e.innerHTML = h; if (k) { const b = [...e.querySelectorAll(`[data-a="${k[0]}"]`)].find(x => (x.dataset.v || '') === k[1]); if (b && !b.disabled) b.focus({ preventScroll: true }); } };
-  U.use3 = () => !!(G3 && G3.Show && U.opt.gfx !== '2d' && G3.ok());
+  U.use3 = () => !!(G3 && G3.Show && !U.no3 && U.opt.gfx !== '2d' && G3.ok());
+  /* 3D 자료 불러오기. 이미 있으면 바로 끝난다 */
+  U.load3 = on => U.use3() ? FC.G4.boot(null, on).catch(() => { U.no3 = 1; U.toast('3D 자료를 불러오지 못해 간단한 화면으로 진행합니다.'); }) : Promise.resolve();
 
   const OFF = [['', '강공'], ['bunt', '번트'], ['steal', '도루'], ['hnr', '치고 달리기'], ['agg', '초구부터'], ['wait', '기다리기']], DEF = [['', '평소대로'], ['atk', '정면 승부'], ['cau', '유인구'], ['ibb', '고의4구'], ['in', '전진 수비']];
   const LV = 2.1; /* 승부처로 보는 상황 중요도 */
@@ -34,12 +36,12 @@
         if (U.use3()) { try { G.f = new G3.Show(el, { home: g.h.id, away: g.a.id, park: g.park, time: G.tod, crowd: G.crowd, on: (k, d) => onEv(G, k, d) }); G.f.st.setQ(U.opt.gfx); G.f.st.onlost = () => { U.toast('그래픽 연결이 끊겨 간단한 화면으로 바꿉니다.'); U.opt.gfx = '2d'; flat(G, el); }; } catch (e) { flat(G, el); } } else flat(G, el);
         U.clean.push(() => { if (G.f) G.f.stop(); }); if (G.v) board(G); else snap(G); scene(G); paint(G); requestAnimationFrame(() => requestAnimationFrame(res));
       };
-      set('#mfs', titleCard(G)); $('#mfs').className = 'fs on ti3'; setTimeout(mk, 60);
+      set('#mfs', titleCard(G)); $('#mfs').className = 'fs on ti3'; U.load3(p => { const e = $('#ldb'); if (e) e.style.width = Math.round(p * 100) + '%'; }).then(() => setTimeout(mk, 60));
     });
     el.addEventListener('click', e => { if (e.target.closest('button,a,[data-a]')) return; if (G.f && G.f.is3 && !G.wait && !G.hand) G.f.st.hur = 4; }); paint(G);
   };
   const flat = (G, el) => { if (G.f) { try { G.f.stop(); } catch (e) { /* 이미 멈춤 */ } } let c = $('#mc'); if (!c) { c = document.createElement('canvas'); c.id = 'mc'; el.prepend(c); } const g = G.g; G.f = new FC.Field(c, { home: g.h.id, away: g.a.id, park: g.park, night: G.tod !== 'day', crowd: G.crowd }); };
-  const who = (G, id) => { const p = G.g.h.pl[id] || G.g.a.pl[id] || {}; return { id, n: p.n, no: p.no, th: p.th, spd: p.a ? p.a.spd : 10, look: G3 && G3.look && p.id ? G3.look(p) : null }; };
+  const who = (G, id) => { const p = G.g.h.pl[id] || G.g.a.pl[id] || {}; return { id, n: p.n, no: p.no, th: p.th, spd: p.a ? p.a.spd : 10, p }; };
   const scene = G => { const g = G.g, d = {}, s = g.fld; if (!G.f) return; for (const k in s.def) d[k] = who(G, s.def[k]); const b = g.batter, p = g.pitcher, sd = b.bt === 'S' ? (p.th === 'L' ? 'R' : 'L') : b.bt; G.f.set({ def: d, bat: Object.assign(who(G, b.id), { side: sd }), on: g.bs.map(u => u && who(G, u.id)), top: g.top }); };
   /* 경기 속도로 s 초 쉬기 */
   const T = (G, s) => G.skip || !live(G) ? Promise.resolve() : G.f && G.f.is3 ? G.f.st.wait(s) : zz(s * 1000 / G.sp);

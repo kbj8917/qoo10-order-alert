@@ -6,26 +6,25 @@
   const F = FC.Face = { on: false };
   /* 그림 종류: 화면 비율과 카메라. p 카메라, t 바라보는 곳, f 화각 */
   const KIND = {
-    h: { w: 176, h: 176, p: [.10, 1.66, 2.2], t: [0, 1.665, 0], f: 13.2 },
-    b: { w: 288, h: 360, p: [.16, 1.60, 3.4], t: [0, 1.455, 0], f: 14.6 },
-    f: { w: 480, h: 720, p: [.35, 1.30, 6.2], t: [0, .98, 0], f: 20 }
+    h: { w: 176, h: 176, p: [.13, 1.70, 2.5], t: [.004, 1.672, 0], f: 9.4 },
+    b: { w: 288, h: 360, p: [.22, 1.62, 3.6], t: [0, 1.475, 0], f: 13.2 },
+    f: { w: 480, h: 720, p: [.42, 1.28, 6.4], t: [.02, .95, 0], f: 18.6 }
   };
   const blank = { h: [44, 44], b: [96, 120], f: [240, 360] };
   /* p: 선수, k: 종류, o: {w, h, home, pose, cls} */
   F.html = (p, k = 'h', o = {}) => { const [w, h] = [o.w || blank[k][0], o.h || blank[k][1]], t = FC.TEAMS[o.t || p.t] || FC.TEAMS.FA; return `<canvas class="fc fc-${k} ${o.cls || ''}" data-f="${esc(String(p.id))}" data-k="${k}" ${o.t ? `data-t="${o.t}"` : ''} ${o.pose ? `data-p="${o.pose}"` : ''} ${o.away ? 'data-w="1"' : ''} width="${KIND[k].w}" height="${KIND[k].h}" style="width:${w}px;height:${h}px;--c:${t.c}" role="img" aria-label="${esc(p.n)}"></canvas>`; };
   if (!T || !G3 || !root.document) { F.init = () => { }; return; }
-  const C = new Map(), Q = []; let R = null, sc, cam, key, rim, hemi, busy = false, bad = false, find = () => null;
+  const C = new Map(), Q = []; let R = null, sc, cam, busy = false, bad = false, find = () => null; const G4 = FC.G4;
   const boot = () => {
-    if (R || bad) return !!R; try { if (!G3.ok()) throw 0; const cv = document.createElement('canvas'); R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.08; R.setPixelRatio(1); R.setClearColor(0, 0); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); R = null; bad = true; }); } catch (e) { bad = true; R = null; return false; }
-    sc = new T.Scene(); hemi = new T.HemisphereLight('#EAF2FF', '#8C7C6C', 1.75); key = new T.DirectionalLight('#FFF2DE', 3.0); key.position.set(-2.6, 3.4, 4.2); rim = new T.DirectionalLight('#BFD8FF', 1.7); rim.position.set(3.2, 2.6, -2.4); sc.add(hemi, key, rim); cam = new T.PerspectiveCamera(20, 1, .1, 40); return true;
+    if (R || bad) return !!R; try { if (!G3.ok()) throw 0; const cv = document.createElement('canvas'); R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = .84; R.setPixelRatio(1); R.setClearColor(0, 0); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); R = null; bad = true; }); } catch (e) { bad = true; R = null; return false; }
+    sc = new T.Scene(); const S = new T.Scene(), box = (c, k, p, s) => { const m = new T.Mesh(new T.PlaneGeometry(...s), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); S.add(m); }; S.background = new T.Color('#4a5058').multiplyScalar(.55); box('#fff4e2', 7, [-4, 4, 5], [4, 4]); box('#dfe9ff', 4.5, [5, 3, 1], [2, 5]); box('#ffffff', 5, [0, 6, -3], [6, 2]); box('#a08a70', .8, [0, -5, 2], [10, 8]); const pm = new T.PMREMGenerator(R); sc.environment = pm.fromScene(S, .03).texture; pm.dispose();
+    const key = new T.DirectionalLight('#FFF1DC', 2.5), rim = new T.DirectionalLight('#CFE0FF', 2.6); key.position.set(-2.4, 3.2, 4); rim.position.set(3, 2.6, -2.8); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); const c = key.shadow.camera; c.left = c.bottom = -1.2; c.right = c.top = 1.2; c.near = 1; c.far = 12; key.shadow.bias = -.0006; key.shadow.normalBias = .008; key.target.position.set(0, 1.1, 0); sc.add(key, key.target, rim); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; cam = new T.PerspectiveCamera(20, 1, .1, 40); return true;
   };
-  const role = p => p.k === 'P' ? 'pit' : 'bat';
-  const PO = { pit: 'cardPit', bat: 'cardBat' };
-  const shot = (p, k, team, home, pose) => {
-    const kd = KIND[k], S = G3.POSES, full = k === 'f', r = full || pose ? role(p) : 'fld'; if (R.domElement.width !== kd.w || R.domElement.height !== kd.h) R.setSize(kd.w, kd.h, false);
-    const a = new G3.Actor({ id: p.id, n: p.n, no: p.no, team, home, role: r === 'bat' && !full ? 'bat' : r, bt: p.bt === 'L' ? 'L' : 'R', th: p.th || 'R', mood: +(pose === 'joy'), look: G3.look(p) }, { tex: full ? 1024 : 512, aniso: 2 }); sc.add(a.root);
-    const ry = k === 'h' ? -.16 : -.22; a.at(0, 0, a.mir ? -ry : ry); a.pose(full || pose ? S[pose] || S[PO[r]] : S.stand, 0, { br: 0 }); a.lookAt(kd.p[0] * .6, -kd.p[2], kd.p[1] + (full ? .2 : .02), full ? .7 : .82); a.lkC = full ? .7 : .82; a.tick(0); a.lkC = full ? .7 : .82; a.solve(a.cur);
-    const s = a.sc, dy = (1.665 * s - 1.665); cam.fov = kd.f; cam.aspect = kd.w / kd.h; cam.position.set(kd.p[0], kd.p[1] + dy * (full ? .6 : 1), kd.p[2]); cam.lookAt(kd.t[0], kd.t[1] + dy * (full ? .6 : 1), kd.t[2]); cam.updateProjectionMatrix(); const e0 = G3.U.rim.value; G3.U.rim.value = .10; R.render(sc, cam); G3.U.rim.value = e0;
+  const role = p => p.k === 'P' ? 'pit' : 'bat', PO = { pit: 'cardPit', bat: 'cardBat' };
+  const shot = async (p, k, team, home, pose) => {
+    const kd = KIND[k], S = G3.POSES, full = k === 'f', r = full || pose ? role(p) : 'fld', q = Object.assign({}, p, { team, role: r }), look = G4.look(q); await G4.boot([look.head]); if (R.domElement.width !== kd.w || R.domElement.height !== kd.h) R.setSize(kd.w, kd.h, false);
+    const a = new G3.Actor({ id: p.id, n: p.n, no: p.no, team, home, role: r, bt: p.bt === 'L' ? 'L' : 'R', th: p.th || 'R', look }); await a.up; sc.add(a.root); const L = look.h, ry = k === 'h' ? -.20 : -.26, top = 1.72 * L - 1.72; a.at(0, 0, a.mir ? -ry : ry); a.first = true; if (pose === 'joy') { a.fc[1] = .9; a.man.face[1] = .9; } a.pose(full || pose ? S[pose] || S[PO[r]] : S.stand, 0, { br: 0 }); a.lookAt(kd.p[0] * .8, -kd.p[2], kd.p[1] + top + .02, .85); a.lkC = .85; a.t = .4; a.tick(.0001);
+    const dy = top * (full ? .6 : 1); cam.fov = kd.f; cam.aspect = kd.w / kd.h; cam.position.set(kd.p[0], kd.p[1] + dy, kd.p[2]); cam.lookAt(kd.t[0], kd.t[1] + dy, kd.t[2]); cam.updateProjectionMatrix(); R.render(sc, cam);
     const c = document.createElement('canvas'); c.width = kd.w; c.height = kd.h; c.getContext('2d').drawImage(R.domElement, 0, 0); a.dispose(); return c;
   };
   /* WebGL 을 쓸 수 없는 기기: 같은 생김새 값으로 간단한 평면 그림을 그린다 */
@@ -47,12 +46,12 @@
   };
   const keyOf = c => [c.dataset.f, c.dataset.k, c.dataset.t || '', c.dataset.w || '', c.dataset.p || ''].join('|');
   const put = (c, im) => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); c.classList.add('ok'); };
-  const step = () => {
-    busy = false; let c; while ((c = Q.shift())) if (c.isConnected && !c.classList.contains('ok')) break; if (!c) return; const k = keyOf(c); let im = C.get(k);
-    if (!im) { const p = find(c.dataset.f); if (!p) { c.classList.add('no'); return pump(); } try { im = (boot() ? shot : flat)(p, c.dataset.k, c.dataset.t || (p.t && FC.TEAMS[p.t] ? p.t : 'FA'), !c.dataset.w, c.dataset.p); } catch (e) { c.classList.add('no'); return pump(); } C.set(k, im); if (C.size > 260) C.delete(C.keys().next().value); }
+  const step = async () => {
+    let c; while ((c = Q.shift())) if (c.isConnected && !c.classList.contains('ok')) break; if (!c) { busy = false; return; } const k = keyOf(c), pump = () => { busy = false; next(); }; let im = C.get(k);
+    if (!im) { const p = find(c.dataset.f); if (!p) { c.classList.add('no'); return pump(); } const g = [p, c.dataset.k, c.dataset.t || (p.t && FC.TEAMS[p.t] ? p.t : 'FA'), !c.dataset.w, c.dataset.p]; try { im = boot() && !bad ? await shot(...g) : flat(...g); } catch (e) { bad = bad || !G4.ok; try { im = flat(...g); } catch (x) { c.classList.add('no'); return pump(); } } C.set(k, im); if (C.size > 260) C.delete(C.keys().next().value); }
     put(c, im); pump();
   };
-  const pump = () => { if (!busy && Q.length) { busy = true; requestAnimationFrame(step); } };
+  const next = () => { if (!busy && Q.length) { busy = true; requestAnimationFrame(step); } }, pump = next;
   let io = null; const see = c => { const im = C.get(keyOf(c)); if (im) return put(c, im); io ? io.observe(c) : (Q.push(c), pump()); };
   /* find: 선수 번호로 선수를 찾는 함수 */
   F.init = f => {

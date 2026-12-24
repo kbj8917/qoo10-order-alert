@@ -75,7 +75,7 @@
     /* 구장 바꾸기. 같은 구장이면 그대로 쓴다 */
     setPark(o) {
       const k = [o.park.id, o.home, o.away, o.time, o.crowd].join('|'); if (k !== this.pk) { if (this.park) this.park.dispose(); this.park = new G3.Park(Object.assign({ q: this.q }, o)); this.sc.add(this.park.g); this.pk = k; }
-      const E = this.park.E; this.hemi.color.set(E.hs); this.hemi.groundColor.set(E.hg); this.hemi.intensity = E.hi; this.sun.color.set(E.sun); this.sun.intensity = E.si; this.r.toneMappingExposure = E.ex; this.sc.fog.color.set(E.fog); this.r.setClearColor(E.fog); G3.U.rim.value = E.rim; this.sd = new V3(...E.sd).normalize(); return this.park;
+      const E = this.park.E; this.hemi.color.set(E.hs); this.hemi.groundColor.set(E.hg); this.hemi.intensity = E.hi; this.sun.color.set(E.sun); this.sun.intensity = E.si; this.r.toneMappingExposure = E.ex; this.sc.fog.color.set(E.fog); this.r.setClearColor(E.fog); this.sd = new V3(...E.sd).normalize(); return this.park;
     }
 
     /* 정지 그림 한 장(메뉴 화면의 배경). 경기에 무대를 쓰고 있으면 그리지 않는다.
@@ -124,6 +124,8 @@
     pr2(x, y, z) { _d.set(x, z, -y).project(this.cam); return [(_d.x * .5 + .5) * this.W, (-_d.y * .5 + .5) * this.H, 1 - _d.z]; }
     /* 화면 px → 홈플레이트 면(y = py)의 (x, z) */
     un(px, sy, py = 0) { _d.set(px / this.W * 2 - 1, -(sy / this.H * 2 - 1), .5).unproject(this.cam).sub(this.cam.position); const c = this.cam.position, k = (-py - c.z) / _d.z; return [c.x + _d.x * k, c.y + _d.y * k]; }
+    /* 그 자리에 선 선수의 키(실제 화소) */
+    px(x, y) { const c = this.cam; _d.set(x, 1, -y).applyMatrix4(c.matrixWorldInverse); return 1.85 * this.H * this.pr / (2 * Math.max(.3, -_d.z) * Math.tan(c.fov * Math.PI / 360)); }
     sees(x, y, z, r = 1.6) { const c = this.cam; _d.set(x, z, -y).applyMatrix4(c.matrixWorldInverse); const d = -_d.z; if (d < -r) return false; const t = Math.tan(c.fov * Math.PI / 360) * Math.max(d, .1); return Math.abs(_d.y) < t + r * 1.4 && Math.abs(_d.x) < t * c.aspect + r * 1.4; }
   }
   let ONE = null;
