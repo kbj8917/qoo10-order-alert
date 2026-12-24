@@ -57,9 +57,9 @@
       this.wind = o.wind || 0;
       this.xhr = Math.log(this.park.hr) + this.wind; this.xhit = Math.log(this.park.h) * 1.46; this.xxb = Math.log(this.park.xb) * 1.25;
       for (const s of [this.h, this.a]) {
-        s.r = 0; s.hits = 0; s.err = 0; s.lob = 0; s.line = []; s.idx = 0; s.bat = {}; s.pit = {}; s.used = {}; s.porder = []; s.def = {}; s.seen = {};
+        s.r = 0; s.hits = 0; s.err = 0; s.lob = 0; s.line = []; s.idx = 0; s.bat = {}; s.pit = {}; s.used = {}; s.porder = []; s.def = {}; s.ent = []; s.slotOf = {}; s.posOf = {};
         s.starters = s.order.map(x => x.id);
-        for (const x of s.order) { this.enterB(s, x.id); x.st = 1; }
+        s.order.forEach((x, i) => { this.enterB(s, x.id); s.slotOf[x.id] = i; s.posOf[x.id] = x.pos; x.st = 1; });
         this.setDef(s); this.enterP(s, s.sp, true);
       }
       this.h.home = true; this.a.home = false;
@@ -76,7 +76,7 @@
     get bases() { return (this.bs[0] ? 1 : 0) + (this.bs[1] ? 2 : 0) + (this.bs[2] ? 4 : 0); }
     pl(s, id) { return s.pl[id]; }
     ef(s, id) { return this.eff[id] || (this.eff[id] = FC.effOf(s.pl[id])); }
-    enterB(s, id) { if (!s.bat[id]) { s.bat[id] = zb(); s.bat[id].G = 1; } s.used[id] = 1; }
+    enterB(s, id) { if (!s.bat[id]) { s.bat[id] = zb(); s.bat[id].G = 1; s.ent.push(id); } s.used[id] = 1; }
     enterP(s, id, start) {
       if (!s.pit[id]) { s.pit[id] = zp(); s.pit[id].G = 1; }
       if (start) s.pit[id].GS = 1;
@@ -150,14 +150,15 @@
       const r = this.r, B = c.B, P = c.P, s = this.fld, q = c.q || 0, left = c.side === 'L';
       const hr = c.hr * Math.exp(q * 1.25), sgn = left ? 1 : -1; /* sgn: 당겨친 방향 각도 부호 */
       if (r.next() < hr) {
-        const g = r.w([[.62, .55], [.05, .28], [-.6, .17]]), ang = clamp(sgn * (g * 34) + r.g(0, 6), -42, 42);
+        const g = c.dir ? clamp(-c.dir * .8 + r.g(.12, .25), -.8, .85) : r.w([[.62, .55], [.05, .28], [-.6, .17]]), ang = clamp(sgn * (g * 34) + r.g(0, 6), -42, 42);
         const f = this.fence(ang);
         return { k: 'HR', bt: r.p(.16) ? 'L' : 'F', ang, dist: Math.round(f + 3 + Math.abs(r.g(0, 1)) * (6 + (B.pow - 8) * .8)), f: ang < -14 ? 'LF' : ang > 14 ? 'RF' : 'CF' };
       }
       let gb = clamp((P.gb || .44) - (B.pow - 10) * .007 + (B.spd - 11) * .003 - q * .06, .26, .64);
       const ld = clamp(.212 + (B.hit - 10) * .0018 + q * .09, .1, .42), pu = clamp(.07 - (B.con - 10) * .0015 - q * .05, .01, .16);
       const x = r.next(), bt = x < gb ? 'G' : x < gb + ld ? 'L' : x < gb + ld + pu ? 'P' : 'F';
-      let f = r.w(bt === 'G' ? GBD : bt === 'L' ? LDD : bt === 'P' ? PUD : FBD);
+      let D = bt === 'G' ? GBD : bt === 'L' ? LDD : bt === 'P' ? PUD : FBD; if (c.dir) D = D.map(([k, w]) => [k, w * Math.exp(c.dir * ANG[k] / 30)]); /* 빠르면 당겨지고 늦으면 밀린다 */
+      let f = r.w(D);
       if (left) f = MIR[f] || f;
       const ang = clamp(ANG[f] + r.g(0, f === 'P' || f === 'C' ? 5 : 7.5), -44.5, 44.5);
       const base = bt === 'G' ? .2615 : bt === 'L' ? .702 : bt === 'F' ? .152 : .018;
@@ -425,7 +426,7 @@
     sub(s, slotIdx, id, how) { /* how: ph 대타, pr 대주자, df 수비 */
       const sl = s.order[slotIdx], old = sl.id, ev = { t: how, side: s.id, out: old, in: id, pos: sl.pos };
       sl.id = id; sl.st = 0; sl.ph = how === 'ph' || how === 'pr';
-      s.bench = s.bench.filter(x => x !== id); this.enterB(s, id);
+      s.bench = s.bench.filter(x => x !== id); this.enterB(s, id); s.slotOf[id] = slotIdx; s.posOf[id] = how === 'ph' ? 'PH' : how === 'pr' ? 'PR' : sl.pos;
       if (how === 'pr') for (let i = 0; i < 3; i++) if (this.bs[i] && this.bs[i].id === old) this.bs[i] = { id, p: this.bs[i].p, er: this.bs[i].er };
       s._f = null; this.setDef(s); return ev;
     }

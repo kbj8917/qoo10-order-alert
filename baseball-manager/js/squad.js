@@ -78,19 +78,22 @@
   /* 1군 엔트리 자동 선정 */
   Sq.active = (all, day, o = {}) => {
     const ok = all.filter(p => Sq.ok(p, day) && !(p.down && p.down > day && !o.free));
-    const sc = p => p.ov + (p.tr || 0) * .9 + (p.frm || 0) * 1.5 + (o.trust && o.trust[p.id] || 0) - (p.k === 'P' ? 0 : Math.max(0, (p.fat || 0) - 60) * .1);
+    const bo = p => o.trust && o.trust[p.id] || 0;
+    const sc = p => p.ov + (p.tr || 0) * .9 + (p.frm || 0) * 1.5 + bo(p) - (p.k === 'P' ? 0 : Math.max(0, (p.fat || 0) - 60) * .1);
     const P = ok.filter(p => p.k === 'P').sort(by(sc, 1)), B = ok.filter(p => p.k === 'B').sort(by(sc, 1));
     const pick = new Set();
-    const sps = P.filter(p => p.ps.includes('SP') && p.a.sta >= 9.5).sort(by(p => Rt.ovRaw(p, 'SP') + (p.ps[0] === 'SP' ? 3 : 0) + (p.fr ? 4 : 0) + (p.tr || 0) * .8, 1));
+    const sps = P.filter(p => p.ps.includes('SP') && p.a.sta >= 9.5).sort(by(p => Rt.ovRaw(p, 'SP') + (p.ps[0] === 'SP' ? 3 : 0) + (p.fr ? 4 : 0) + (p.tr || 0) * .8 + bo(p), 1));
     const rot = sps.slice(0, 5); rot.forEach(p => pick.add(p.id));
-    const rel = P.filter(p => !pick.has(p.id) && !(p.fr === 1 && p.ps[0] === 'SP')).sort(by(p => Rt.ovRaw(p, 'RP') + (p.ps[0] === 'SP' ? -4 : 0) + (p.tr || 0) * .8, 1)).slice(0, 9);
+    /* 선수 모드의 내 선수: 1군에 앉혀 두기보다 2군에서 뛰게 한다 */
+    const sit = p => o.trust && o.trust[p.id] !== undefined && o.trust[p.id] < (p.k === 'P' ? 5 : 2.6) && p.ov < 72 && p.ps[0] !== 'RP' && p.ps[0] !== 'CP';
+    const rel = P.filter(p => !pick.has(p.id) && !sit(p) && !(p.fr === 1 && p.ps[0] === 'SP')).sort(by(p => Rt.ovRaw(p, 'RP') + (p.ps[0] === 'SP' ? -4 : 0) + (p.tr || 0) * .8 + bo(p), 1)).slice(0, 9);
     rel.forEach(p => pick.add(p.id));
     const nb = Sq.ACT - pick.size, bs = [];
     const need = [['C', 2], ['SS', 2], ['CF', 2], ['2B', 1], ['3B', 1], ['1B', 1], ['LF', 1], ['RF', 1]];
-    const start = Sq.assign(B.slice(0, 20).concat(B.slice(20).filter(p => p.ps[0] === 'C' || p.ps[0] === 'SS' || p.ps[0] === 'CF').slice(0, 5)), (p, q) => Sq.val(p, q) + (p.tr || 0) * 1.6);
+    const start = Sq.assign(B.slice(0, 20).concat(B.slice(20).filter(p => p.ps[0] === 'C' || p.ps[0] === 'SS' || p.ps[0] === 'CF').slice(0, 5)), (p, q) => Sq.val(p, q) + (p.tr || 0) * 1.6 + bo(p) * 1.4);
     if (start) start.forEach(x => { const p = B.find(b => b.id === x.id); if (!bs.includes(p)) bs.push(p); });
-    for (const [q, n] of need) { let c = bs.filter(p => Rt.fam(p, q) >= .7).length; for (const p of B) { if (c >= n) break; if (!bs.includes(p) && (q === 'C' ? p.ps[0] === 'C' : Rt.fam(p, q) >= .9)) { bs.push(p); c++; } } }
-    for (const p of B) { if (bs.length >= nb) break; if (!bs.includes(p) && !(p.ps[0] === 'C' && bs.filter(x => x.ps[0] === 'C').length >= 3)) bs.push(p); }
+    for (const [q, n] of need) { let c = bs.filter(p => Rt.fam(p, q) >= .7).length; for (const p of B) { if (c >= n) break; if (!bs.includes(p) && !sit(p) && (q === 'C' ? p.ps[0] === 'C' : Rt.fam(p, q) >= .9)) { bs.push(p); c++; } } }
+    for (const p of B) { if (bs.length >= nb) break; if (!bs.includes(p) && !sit(p) && !(p.ps[0] === 'C' && bs.filter(x => x.ps[0] === 'C').length >= 3)) bs.push(p); }
     bs.slice(0, nb).forEach(p => pick.add(p.id));
     return { act: [...pick], rot: rot.map(p => p.id), pen: rel.map(p => p.id) };
   };

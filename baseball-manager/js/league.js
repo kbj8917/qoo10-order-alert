@@ -20,6 +20,7 @@
     const S = { v: 1, id: 'g' + seed.toString(36), mode: o.mode || 'mgr', me: o.me || null, nm: o.name || '감독', hero: null, y: 2027, day: D.of(2027, 1, 25), ph: 'camp', pl: {}, T: {}, sch: [], st: {}, mail: [], news: [], tx: [], hist: [FC.clone(LAST)], box: {}, nid: 0, mid: 0, fm: [], op: 0, cfg: { spd: 1, auto: 1 } };
     root.FC_PLAYERS.map(Rt.hydrate).forEach(p => { S.pl[p.id] = p; });
     for (const id of TID) S.T[id] = L.newClub(S, id);
+    if (FC.Mk) for (const p of Object.values(S.pl)) if (p.no == null && S.T[p.t] && !(p.dy > S.y)) p.no = FC.Mk.number(S, p.t, p);
     L.newSeason(S, true);
     for (const id of TID) L.aiRoster(S, id, true);
     L.drift(S);
@@ -235,10 +236,10 @@
     if (my && S.me && m.k !== 2) { const T = S.T[S.me], me = m.h === S.me ? g.h : g.a, d = me.r - me.opp.r, e = S.st[me.opp.id]; T.conf = clamp(T.conf + (po ? (d > 0 ? 1.6 : -1) : (d > 0 ? .42 : d < 0 ? -.42 : 0) + (T.goal - 5.5) * .012 * (d > 0 ? 1 : d < 0 ? .4 : 0)), 0, 100); }
   };
   L.boxOf = (g, m) => {
-    const f = s => ({ t: s.id, r: s.r, h: s.hits, e: s.err, ln: s.line.slice(), lob: s.lob, sp: s.sp, b: s.order.flatMap((x, i) => { const all = Object.keys(s.bat).filter(id => s.slotOf && s.slotOf[id] === i); return (all.length ? all : [x.id]).map(id => L.bl(s, id, i)); }), p: s.porder.map(id => { const q = s.pit[id]; return [id, q.O, q.H, q.R, q.ER, q.BB + q.HB, q.SO, q.HR, q.NP, q.W ? '승' : q.L ? '패' : q.SV ? '세' : q.HD ? '홀' : '']; }) });
+    const f = s => ({ t: s.id, r: s.r, h: s.hits, e: s.err, ln: s.line.slice(), lob: s.lob, sp: s.sp, b: s.order.flatMap((x, i) => s.ent.filter(id => s.slotOf[id] === i).map(id => L.bl(s, id, i))), p: s.porder.map(id => { const q = s.pit[id]; return [id, q.O, q.H, q.R, q.ER, q.BB + q.HB, q.SO, q.HR, q.NP, q.W ? '승' : q.L ? '패' : q.SV ? '세' : q.HD ? '홀' : '']; }) });
     return { a: f(g.a), h: f(g.h), log: g.log.map(x => [x.inn, x.top ? 1 : 0, x.b, x.p, x.k, x.n, x.sc[0], x.sc[1], x.f || '']), mvp: m.mvp, n: g.inn };
   };
-  L.bl = (s, id, i) => { const q = s.bat[id], ps = (s.posOf && s.posOf[id]) || (s.order[i].id === id ? s.order[i].pos : ''); return [id, i, ps, q.AB, q.R, q.H, q.HR, q.RBI, q.BB + q.HB, q.SO, q.SB]; };
+  L.bl = (s, id, i) => { const q = s.bat[id], ps = s.posOf[id] || ''; return [id, i, ps, q.AB, q.R, q.H, q.HR, q.RBI, q.BB + q.HB, q.SO, q.SB]; };
 
   /* ---------- 부상 ---------- */
   const INJ = {
@@ -246,7 +247,7 @@
     P: [['어깨 염증', 14, 40, 18], ['팔꿈치 통증', 12, 40, 20], ['손가락 물집', 7, 14, 14], ['허리 통증', 6, 20, 14], ['옆구리 근육 손상', 20, 45, 12], ['팔 근육 피로', 7, 16, 16], ['어깨 관절 부상', 80, 190, 3], ['팔꿈치 인대 수술', 320, 430, 2]]
   };
   L.hurt = (S, p, force) => {
-    if (p.inj) return; const R = FC.R, x = R.w(INJ[p.k].map(q => [q, q[3]])), T = S.T[p.t], d = Math.round(R.i(x[1], x[2]) * (T ? 1.15 - T.lv.med * .05 : 1));
+    if (p.inj) return; const R = FC.R, x = R.w(INJ[p.k].map(q => [q, q[3]])), T = S.T[p.t], d = Math.min(p.id === S.hero ? 70 : 999, Math.round(R.i(x[1], x[2]) * (T ? 1.15 - T.lv.med * .05 : 1)));
     p.inj = { n: x[0], to: S.day + Math.max(2, d) };
     if (d > 150) { for (const k of p.k === 'P' ? ['stf', 'ctl'] : ['spd', 'fld']) p.a[k] = clamp(p.a[k] - R.f(.2, .8), 1, 20); Rt.recalc(p); }
     if (p.t === L.team(S)) L.mail(S, '의무팀', `${p.n} 부상: ${x[0]}`, `${josa(p.n, '이/가')} ${x[0]}으로 약 ${L.dur(d)} 동안 뛸 수 없습니다. 복귀 예상일은 ${D.md(p.inj.to)}입니다.`, { p: p.id, imp: p.ov >= 70 });
@@ -364,7 +365,7 @@
       const T = S.T[p.t], act = T && T.act.includes(p.id), n = p.gl ? p.gl.filter(x => x[0] > S.day - 8).length : 0;
       const pl = !T ? .3 : act ? (p.k === 'P' ? (n ? 1 : .6) : n >= 4 ? 1 : n >= 2 ? .85 : .6) : (S.y - p.by <= 23 ? .95 : .72);
       if (p.id !== S.hero) L.grow(S, p, w, { play: S.ph === 'camp' ? 1 : pl });
-      if (reg && T && !act && !p.inj) L.farm(S, p);
+      if (reg && T && !act && !p.inj && p.id !== S.hero) L.farm(S, p);
       p.tr = FC.r2(clamp((p.tr || 0) * .985 + (p.frm || 0) * .09, -5, 6));
       if (reg && T && act && p.t === S.me && p.k === 'B' && n === 0 && p.ov >= 66) p.mor = clamp(p.mor - 2.2, 0, 100);
       if (reg && T && !act && p.t === S.me && p.ov >= 68 && !p.inj) p.mor = clamp(p.mor - 2.5, 0, 100);
@@ -407,7 +408,7 @@
   /* ---------- 올스타전 ---------- */
   L.pickStars = S => {
     const pick = ids => {
-      const all = Object.values(S.pl).filter(p => ids.includes(p.t) && Sq.ok(p, S.day) && !p.srv), sc = p => L.war(S, p) * 6 + p.ov * .45 + S.T[p.t].fan * .05;
+      const all = Object.values(S.pl).filter(p => ids.includes(p.t) && Sq.ok(p, S.day) && !p.srv), sc = p => L.war(S, p) * 6 + p.ov * .45 + S.T[p.t].fan * .05 + (p.id === S.hero && S.ply ? S.ply.pop * .06 : 0);
       const b = all.filter(p => p.k === 'B' && p.s.PA > 120).sort(by(sc, 1)), q = all.filter(p => p.k === 'P' && p.s.O > 60).sort(by(sc, 1)), o = [], u = new Set();
       for (const pos of FC.FPOS) { const c = b.find(p => !u.has(p.id) && (pos === 'DH' || p.ps[0] === pos)) || b.find(p => !u.has(p.id) && Rt.fam(p, pos) >= .7); if (c) { u.add(c.id); o.push({ id: c.id, pos }); } }
       const bench = b.filter(p => !u.has(p.id)).slice(0, 7); if (!bench.some(p => p.ps[0] === 'C')) { const c = b.find(p => p.ps[0] === 'C' && !u.has(p.id)); if (c) bench.push(c); }

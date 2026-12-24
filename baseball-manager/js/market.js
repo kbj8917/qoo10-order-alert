@@ -181,7 +181,7 @@
     if (d === o.fr) {
       S.fm = []; for (let i = 0; i < 34; i++) S.fm.push(Nm.foreign(S, i % 4 === 3 ? 2 : 1));
       for (const t of TID) { const F = L.roster(S, t).filter(p => p.fr);
-        for (const p of F) { const w = L.war(S, p), keep = p.id === S.hero ? 0 : p.fr === 1 ? (w >= 2.6 || p.ov >= 80) && S.y - p.by < 38 && R.p(.86) : (w >= .8 || p.ov >= 70) && R.p(.75); p.ren = FC.r1(clamp(Math.max(p.ct.s * (w > 4 ? 1.25 : w > 2.6 ? 1.08 : .9), 4), 3, 30)); if (t === S.me) continue; if (keep) { p.ct = { s: p.ren, y: 1 }; L.news(S, 'tx', `${tn(t)}, ${p.n} 재계약 (${FC.wonS(p.ren)})`, { t, p: p.id }); } else { L.news(S, 'tx', `${tn(t)}, ${p.n} 재계약 포기`, { t }); M.leave(S, p); delete S.pl[p.id]; } } }
+        for (const p of F) { const w = L.war(S, p), keep = p.id === S.hero ? 1 : p.fr === 1 ? (w >= 2.6 || p.ov >= 80) && S.y - p.by < 38 && R.p(.86) : (w >= .8 || p.ov >= 70) && R.p(.75); p.ren = FC.r1(clamp(Math.max(p.ct.s * (w > 4 ? 1.25 : w > 2.6 ? 1.08 : .9), 4), 3, 30)); if (t === S.me) continue; if (keep) { p.ct = { s: p.ren, y: 1 }; L.news(S, 'tx', `${tn(t)}, ${p.n} 재계약 (${FC.wonS(p.ren)})`, { t, p: p.id }); } else { L.news(S, 'tx', `${tn(t)}, ${p.n} 재계약 포기`, { t }); M.leave(S, p); delete S.pl[p.id]; } } }
       if (S.me) { S.frw = L.roster(S, S.me).filter(p => p.fr).map(p => p.id); L.mail(S, '스카우트팀', '외국인 선수 재계약을 정해 주세요', '보류선수 명단 제출 전까지 외국인·아시아쿼터 선수의 재계약 여부를 정해야 합니다. 정하지 않은 선수는 보류선수 마감일에 자동으로 재계약합니다.', { imp: 1, go: 'market' }); out.push({ k: 'foreign' }); }
     }
     if (d > o.fr && d < o.next) for (const t of TID) if (t !== S.me && R.p(.12)) { const c = M.fcount(S, t); if (c.f < 3) M.aiForeign(S, t, 1, c.fp < 2 ? 'P' : 'B'); else if (c.a < 1) M.aiForeign(S, t, 2); }
