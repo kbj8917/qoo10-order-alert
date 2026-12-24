@@ -67,7 +67,7 @@
     /* ---------- 선수 불러오기 ---------- */
     team(top, def) { return (top === def) ? this.o.home : this.o.away; }
     man(p, role, home) {
-      const team = role === 'ump' ? 'UM' : home ? this.o.home : this.o.away, k = `${p.id}:${role}:${home ? 1 : 0}`; let m = this.men.get(k); if (!m) { const a = new Actor({ id: p.id, n: p.n, no: p.no, team, home, role, bt: p.side || p.bt || 'R', th: p.th || 'R', gear: p.gear, look: G4.look(Object.assign({}, p.p || p, { team, role })) }); this.st.sc.add(a.root); a.root.visible = false; m = new Man(a, p.id); if (role === 'pit') m.gy(); this.men.set(k, m); if (this.men.size > 58) for (const [q, x] of this.men) { if (!x.on && x !== m) { x.a.dispose(); this.men.delete(q); break; } } } else if (role === 'bat' && p.side && m.a.s.bt !== p.side) { this.men.delete(k); m.a.dispose(); return this.man(p, role, home); }
+      const team = p.tm || (role === 'ump' ? 'UM' : home ? this.o.home : this.o.away), k = `${p.id}:${role}:${home ? 1 : 0}`; let m = this.men.get(k); if (!m) { const a = new Actor({ id: p.id, n: p.n, no: p.no, team, home, role, bt: p.side || p.bt || 'R', th: p.th || 'R', gear: p.gear, look: G4.look(Object.assign({}, p.p || p, { team, role })) }); this.st.sc.add(a.root); a.root.visible = false; m = new Man(a, p.id); if (role === 'pit') m.gy(); this.men.set(k, m); if (this.men.size > 58) for (const [q, x] of this.men) { if (!x.on && x !== m) { x.a.dispose(); this.men.delete(q); break; } } } else if (role === 'bat' && p.side && m.a.s.bt !== p.side) { this.men.delete(k); m.a.dispose(); return this.man(p, role, home); }
       this.men.delete(k); this.men.set(k, m); return m;
     }
     use(m) { m.on = true; this.live.add(m); m.a.root.visible = true; return m; }

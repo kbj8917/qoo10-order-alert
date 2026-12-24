@@ -210,13 +210,15 @@
 
   /* ---------- 생김새: 선수마다 고정 ---------- */
   const TN = { k: [[1.04, 1.03, 1.02], [1, 1, 1], [.93, .90, .87], [.86, .82, .78]], f: [[1, 1, 1]] };
+  /* 얼굴 그림에 이미 수염이 있는 얼굴 */
+  const OWN = { f1: 1, f3: 1, f4: 1, f13: 1, f16: 1 }, HAIR = { f5: '#8a6a42', f12: '#6d3d22', f16: '#5a4130', f7: '#4a3524', f15: '#3c2a1e' };
   G.look = (p, o = {}) => {
     const h = new FC.Rng(FC.hash((p.id || p.n || 'x') + 'g4')), A = G3.look(p), fr = !!(p.fr || p.frn || p.imp), lk = p.lk; let head, tone, beard = 0;
-    if (fr) { head = h.w([['f1', 2.4], ['f2', 2.6], ['f3', 2.4], ['f4', 2], ['f5', 1.4]]); tone = TN.f[0].map(x => x * h.f(.94, 1.03)); beard = head === 'f1' || head === 'f5' ? h.w([[0, 3], [.35, 3], [.7, 1], [1, 1.4]]) : head === 'f2' ? h.w([[0, 2], [.35, 1], [.9, 2]]) : 0; } else { head = h.pick(G.HEADS.k); tone = TN.k[h.w([[0, 2], [1, 5], [2, 3.4], [3, .8]])]; beard = h.w([[0, 8], [.3, 2.2], [.65, .8], [.95, .3]]); }
-    if (lk) { /* 선수 모드에서 직접 고른 얼굴 */ const n = (lk.eye || 0) * 7 + (lk.brow || 0) * 3 + (lk.mouth || 0); head = lk.head || (lk.skin >= 4 ? 'f2' : lk.skin === 3 ? 'f3' : G.HEADS.k[n % 10]); tone = lk.skin >= 3 ? [1, 1, 1] : TN.k[clamp(lk.skin == null ? 1 : lk.skin, 0, 2)]; beard = [0, .35, 1][lk.beard || 0]; }
+    if (fr) { head = h.pick(G.HEADS.f); tone = TN.f[0].map(x => x * h.f(.94, 1.03)); beard = OWN[head] ? 0 : h.w([[0, 3], [.35, 3], [.7, 1], [1, 1.6]]); } else { head = h.pick(G.HEADS.k); tone = TN.k[h.w([[0, 2], [1, 5], [2, 3.4], [3, .8]])]; beard = h.w([[0, 8], [.3, 2.2], [.65, .8], [.95, .3]]); }
+    if (lk) { /* 선수 모드에서 직접 고른 얼굴 */ const n = (lk.eye || 0) * 7 + (lk.brow || 0) * 3 + (lk.mouth || 0); head = lk.head || (lk.skin >= 4 ? 'f2' : lk.skin === 3 ? 'f14' : G.HEADS.k[n % G.HEADS.k.length]); tone = lk.skin >= 3 ? [1, 1, 1] : TN.k[clamp(lk.skin == null ? 1 : lk.skin, 0, 2)]; beard = [0, .35, 1][lk.beard || 0]; }
     if (p.role === 'ump' || p.team === 'UM') { head = 'u1'; tone = [1, 1, 1]; beard = 0; }
     const f = k => h.g(0, k), face = [f(.55), f(.6), f(.6), f(.6), f(.5), f(.6), clamp((A.g - 1) * 5 + f(.35), -1, 1.6), f(.55)].map(x => clamp(x, -1.4, 1.5));
-    return Object.assign({ head, tone, beard, beardc: fr ? (head === 'f5' ? '#6b4a2c' : '#231812') : '#14110f', face, h: A.h, fat: clamp((A.g - 1) * 6.5, -.35, 1.1), slv: A.slv, high: A.high, blk: A.black, glove: A.glove, bat: A.bat, elb: h.p(.55), bgc: h.pick(['#e9e9ea', '#1c1d21', '#e9e9ea', (G.uni(p.team || p.t || 'HT', true) || {}).c || '#1c1d21']), sw: A.sw, arm: A.arm }, o);
+    return Object.assign({ head, tone, beard, beardc: HAIR[head] || (fr ? '#231812' : '#14110f'), face, h: A.h, fat: clamp((A.g - 1) * 6.5, -.35, 1.1), slv: A.slv, high: A.high, blk: A.black, glove: A.glove, bat: A.bat, elb: h.p(.55), bgc: h.pick(['#e9e9ea', '#1c1d21', '#e9e9ea', (G.uni(p.team || p.t || 'HT', true) || {}).c || '#1c1d21']), sw: A.sw, arm: A.arm }, o);
   };
   /* 자료 불러오기: 몸, 장비, 동작, 얼굴. on(0~1) 진행 */
   let BT = null; G.boot = (heads, on) => {

@@ -12,31 +12,7 @@
   /* ---------- 처음 화면 ---------- */
   const when = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
   const svT = m => `${m.t ? tn(m.t) + ' · ' : ''}${D.y(m.day)}년 ${D.md(m.day)}${m.w && m.w[0] + m.w[1] ? ` · ${m.w[0]}승 ${m.w[1]}패` : ''}`;
-  const cont = () => { const l = FC.Sv.metas, m = l[0]; return m ? `<button class="ttp go" style="--c:${T_(m.t).c}" data-a="load" data-v="${esc(m.id)}">${Art.cap(m.t || 'FA', 66)}<span class="gr"><b>${esc(m.nm)}</b><span>${m.mode === 'ply' ? '선수 모드' : '감독 모드'} · ${svT(m)}</span></span><em>이어하기</em></button>` : ''; };
-  const more = () => FC.Sv.metas.length ? `<button class="bt s" data-a="svs">저장 ${FC.Sv.metas.length}개 관리</button>` : '';
-  const mode = (v, c, n, x) => `<button class="ttp" style="--c:${c}" data-a="nw" data-v="${v}"><span class="tt-g" id="tg_${v}"></span><span class="tt-x"><b>${n}</b><span>${x}</span></span></button>`;
-  V.title = () => `<div class="tt"><div class="tt-s"><div class="tt-v" id="ttv"></div><header class="tt-h"><h1>풀카운트 <i>27</i></h1><p>2027 시즌, KBO 10개 구단과 실제 선수</p></header></div><div class="tt-w"><nav class="tt-m" aria-label="시작하기"><div id="svl">${cont()}</div>${mode('mgr', T_('OB').c, '감독 모드', '구단을 맡아 작전, 트레이드, 드래프트까지 지휘합니다.')}${mode('ply', T_('HT').c, '선수 모드', '신인이나 실제 선수가 되어 직접 치고 던집니다.')}${mode('fr', T_('SS').c, '친선 경기', '두 팀을 골라 바로 한 경기를 치릅니다.')}</nav></div><footer class="tt-f"><span id="svm">${more()}</span><button class="bt s" data-a="codein">저장 코드로 불러오기</button><button class="bt s" data-a="about">자료와 고지</button><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share><p>팬이 만든 비공식 게임입니다. KBO, 구단, 선수와 관련이 없습니다.</p></footer></div>`;
-  U.after.title = () => {
-    U.theme('HT'); let off = false; U.clean.push(() => { off = true; });
-    setTimeout(() => {
-      if (off) return; const S = U.prev(); for (const [k, n, t] of [['mgr', '양의지', 'OB'], ['ply', '김도영', 'HT'], ['fr', '원태인', 'SS']]) { const e = $('#tg_' + k), p = find(S, n, t) || best(S, t, null, 1)[0]; if (e && p) e.innerHTML = Face.html(p, 'b', { w: 208, h: 260 }); }
-      const el = $('#ttv'); if (el && U.use3() && !matchMedia('(prefers-reduced-motion:reduce)').matches) setTimeout(() => { if (!off) attract(el, S, () => off); }, 200);
-    }, 60);
-  };
-  /* 처음 화면 뒤에서 도는 시범 경기. 실제 경기 엔진의 타석 가운데 볼 만한 것만 보여 준다 */
-  const WANT = ['HR', '2B', 'O', '1B', 'HR', '3B', 'O', '2B'];
-  async function attract(el, S, off) {
-    const G3 = FC.G3, m = { d: D.of(2027, 4, 13), h: 'HT', a: 'OB', k: 9, s: 0, i: 0, tm: 18, wd: 0 }; let f; try { const g = L.mkGame(S, m, true); f = new G3.Show(el, { home: m.h, away: m.a, park: g.park, time: 'night', crowd: .96, on: () => { } }); f.st.setQ(U.opt.gfx); f.st.onlost = () => { f.stop(); el.classList.remove('on'); }; U.clean.push(() => f.stop()); const G = { g, f }, who = id => U.who(G, id); let n = 0, pa = 0;
-      f.st.sh = el.clientWidth > 900 ? [.13, .02] : [0, .07]; /* 제목이 왼쪽 위에 있어 장면은 조금 비켜 둔다 */ U.mScene(G); f.st.park.score(U.blank); await new Promise(r => setTimeout(r, 120)); el.classList.add('on'); await f.intro(5);
-      while (!f.dead && !off() && !g.over && pa < 400) {
-        pa++; g.pre({ ord: {} }); if (g.out >= 3) { g.checkHalf(); continue; } const k = WANT[n % WANT.length], b = g.batter, p = g.pitcher, st = g.fld.pst; let z = null; for (let i = 0; i < 260; i++) { const q = g.decide(); if (q.k === k && (k !== 'O' || q.bt === 'F')) { z = q; break; } } if (!z) z = g.decide();
-        const see = /^(1B|2B|3B|HR|O)$/.test(z.k), seq = Tx.seq(p, z, FC.R, st.np, st.lim); if (see) { f.busy = false; U.mScene(G); } const ev = g.apply(z); ev.seq = seq;
-        if (see && seq.length) { n++; f.st.sp = 1; await f.card(1.8, n % 3 === 2 ? 'pit' : 'bat'); if (f.dead) return; await f.pitch(1, seq[seq.length - 1], { big: z.k === 'HR' }); if (f.dead) return; await f.hit(ev, 1, who); if (f.dead) return; await f.st.wait(1.2); if (z.k === 'HR' && !f.dead) { await f.replay(ev, seq[seq.length - 1], 2.8); await f.st.wait(.3); } void b; }
-        if (g.checkHalf() && !f.dead) { f.busy = false; U.mScene(G); await f.sweep(3); } if (document.hidden) await new Promise(r => setTimeout(r, 600));
-      }
-    } catch (e) { if (f) try { f.stop(); } catch (x) { /* 이미 멈춤 */ } el.classList.remove('on'); }
-  }
-  FC.Sv.on = () => { const e = $('#svl'); if (e && U.v === 'title') { e.innerHTML = cont(); $('#svm').innerHTML = more(); } };
+  U.svT = svT;
   A.svs = () => U.modal(`<h2>저장한 게임</h2><ul class="li">${FC.Sv.metas.map(m => `<li>${m.t ? Art.cap(m.t, 40) : ''}<button class="gr" style="min-height:48px" data-a="load" data-v="${esc(m.id)}"><b>${esc(m.nm)}</b> <span class="mut sm">${m.mode === 'ply' ? '선수 모드' : '감독 모드'}</span><br><span class="sm mut">${svT(m)} · ${when(m.at)}</span></button><button class="ib" data-a="delsv" data-v="${esc(m.id)}" aria-label="${esc(m.nm)} 저장 지우기">${Art.i('x', 18)}</button><button class="bt s p" data-a="load" data-v="${esc(m.id)}">계속</button></li>`).join('')}</ul>`, { cls: 'sm1' });
   A.about = () => U.modal(`<div class="stk"><h2>자료와 고지</h2>${U.srcs}</div>`, { cls: 'sm1' });
   U.open = S => { U.S = S; FC.Sv.boot(S); if (S.hero) FC.Cr.clean(S); U.theme(L.team(S)); U.hs = []; U.mem = {}; U.go('home'); };

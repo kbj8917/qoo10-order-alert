@@ -107,7 +107,7 @@
       for (let i = 0; i < n; i++) { const d = dt / n; this.time += d; for (const f of this.ev) f(d); if (this.tm.length) { const go = []; this.tm = this.tm.filter(x => { x.t -= d; if (x.t <= 1e-6 || (x.fn && x.fn())) { go.push(x); return false; } return true; }); go.forEach(x => x.f()); } }
       if (this.fl && (this.fl[3] *= Math.exp(-real * 7)) < .004) this.fl = null; if (this.park) this.park.tick(real); this.camera(real * Math.min(2.2, Math.max(1, this.sp * this.hur)) * (this.slow < 1 ? .6 : 1)); this.park && this.park.eye(this.v.p[0], this.v.p[1]); this.cam.updateMatrixWorld(); for (const f of this.lt) f(); this.ball.tick(dt); this.fx.tick(dt); this.render();
     }
-    render() { if (!this.park || this.lost) return; this.draw(); if (this.post) this.post(this.o2, this.W, this.H); }
+    render() { if (!this.park || this.lost) return; if (FC.G4 && this.sd) FC.G4.sunDir.copy(this.sd); this.draw(); if (this.post) this.post(this.o2, this.W, this.H); }
     /* 렌즈: 좁게 당겨 찍을수록 뒤가 흐려진다. v.ap 조리개 배수(0 이면 끔), v.nb 앞쪽 흐림 세기 */
     draw() {
       if (!this.hdr() || !this.po.rt) { this.r.render(this.sc, this.cam); return; } const E = this.park.E, v = this.v, d = Math.hypot(v.p[0] - v.t[0], v.p[1] - v.t[1], v.p[2] - v.t[2]), rf = .075 * (v.ap == null ? 1 : v.ap) / (4 * Math.max(.2, v.h)), mx = clamp(rf * .85, .003, .030), F = this.fl;
