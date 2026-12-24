@@ -594,7 +594,7 @@
       if (this.over) return this.h.r > this.a.r ? 1 : this.h.r < this.a.r ? 0 : .5;
       const RE = [[.53, .28, .11], [.93, .56, .24], [1.17, .72, .34], [1.55, .98, .46], [1.40, 1.0, .38], [1.85, 1.22, .52], [2.05, 1.43, .61], [2.4, 1.62, .79]];
       const re = RE[this.bases][Math.min(2, this.out)] - RE[0][0];
-      const d = this.h.r - this.a.r + (this.top ? -re : re + (this.inn >= 9 ? .0 : .0));
+      const d = this.h.r - this.a.r + (this.top ? -re : re + RE[0][0]);
       const left = Math.max(0, 9 - this.inn) + (this.top ? 1 : .5) * (1 - this.out / 6);
       const sd = Math.sqrt(Math.max(.18, left) * 2 * 1.32 * 1.25);
       return clamp(sig(1.7 * (d + .12) / sd), .003, .997);

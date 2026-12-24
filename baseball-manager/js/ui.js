@@ -5,6 +5,9 @@
   const U = FC.UI = { S: null, v: 'title', p: {}, views: {}, after: {}, act: {}, chg: {}, inp: {}, sort: {}, clean: [] };
   const $ = U.$ = s => document.querySelector(s), app = () => $('#app');
   const tn = L.tn, T = id => FC.TEAMS[id] || FC.TEAMS.FA;
+  /* 기기마다 다른 설정(저장 파일과 별개): 그래픽, 소리, 자막 */
+  U.opt = Object.assign({ gfx: 'auto', snd: 1, cap: 1, rep: 1 }, (() => { try { return JSON.parse(root.localStorage.getItem('fc27opt') || '{}'); } catch (e) { return {}; } })());
+  U.setOpt = (k, v) => { U.opt[k] = v; try { root.localStorage.setItem('fc27opt', JSON.stringify(U.opt)); } catch (e) { /* 저장이 막힌 환경 */ } };
 
   /* ---------- 그리기 ---------- */
   U.theme = id => { const t = T(id), s = document.documentElement.style; s.setProperty('--club', t.c); s.setProperty('--clubink', t.ink); s.setProperty('--club2', t.c2); s.setProperty('--al', t.al); s.setProperty('--ad', t.ad); };

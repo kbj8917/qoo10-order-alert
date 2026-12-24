@@ -197,7 +197,7 @@
       if (r === 'cat' || (r === 'ump' && s.gear)) { const m = this.gear = new T.SkinnedMesh(G3.geo.gear(), mt); m.bind(sk, new T.Matrix4()); m.frustumCulled = false; m.castShadow = true; this.root.add(m); }
       if (r === 'fld' || r === 'pit' || r === 'cat') this.glv = add(G3.geo.glove(this.gh === 'L' ? 1 : -1, r === 'cat'), 'hd' + this.gh);
       if (r === 'bat') this.bat = this.mkBat();
-      this.sc = this.look.h; this.root.scale.setScalar(this.sc);
+      this.sc = this.look.h; this.root.scale.setScalar(this.sc); this.b.head.scale.set(1.06 * (this.look.hw || 1), 1.05 * (this.look.hh || 1), 1.05);
       this.cur = new Float32Array(N); this.tmp = new Float32Array(N); this.snap = new Float32Array(N); this.cur.set(BASE); this.fade = 0; this.fd = 0; this.t = Math.random() * 9; this.ph = Math.random(); this.v = 0; this.mode = null; this.lkW = 0; this.lkT = 0; this.lk = new V3(); this.off = {}; this.ev = []; this.solve(this.cur);
     }
     mkBat() { const m = new T.Mesh(G3.geo.bat(), G3.batMat(this.look.bat)); m.castShadow = true; m.frustumCulled = false; this.root.add(m); return m; }
