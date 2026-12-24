@@ -13,7 +13,7 @@
   const blank = { h: [44, 44], b: [96, 120], f: [240, 360] };
   /* p: 선수, k: 종류, o: {w, h, home, pose, cls} */
   F.html = (p, k = 'h', o = {}) => { const [w, h] = [o.w || blank[k][0], o.h || blank[k][1]], t = FC.TEAMS[o.t || p.t] || FC.TEAMS.FA; return `<canvas class="fc fc-${k} ${o.cls || ''}" data-f="${esc(String(p.id))}" data-k="${k}" ${o.t ? `data-t="${o.t}"` : ''} ${o.pose ? `data-p="${o.pose}"` : ''} ${o.away ? 'data-w="1"' : ''} width="${KIND[k].w}" height="${KIND[k].h}" style="width:${w}px;height:${h}px;--c:${t.c}" role="img" aria-label="${esc(p.n)}"></canvas>`; };
-  if (!T || !G3 || !root.document) { F.init = () => { }; return; }
+  if (!T || !G3 || !root.document) { F.init = F.redo = () => { }; return; }
   const C = new Map(), Q = []; const KD = new T.Vector3(); let R = null, sc, cam, busy = false, bad = false, find = () => null; const G4 = FC.G4;
   const boot = () => {
     if (R || bad) return !!R; try { if (!G3.ok()) throw 0; const cv = document.createElement('canvas'); R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = .84; R.setPixelRatio(1); R.setClearColor(0, 0); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); R = null; bad = true; }); } catch (e) { bad = true; R = null; return false; }
@@ -45,10 +45,10 @@
     g.save(); g.scale(1, -1); g.textAlign = 'center'; g.fillStyle = u.w; const t = u.m || ''; g.font = `${(.40 / Math.max(3.6, t.length) * 1.5).toFixed(3)}px Graduate,serif`; g.fillText(t, 0, -1.30, .34); if (p.no != null) { g.font = '.095px Graduate,serif'; g.fillText(p.no, .10, -1.17); } g.restore(); return c;
   };
   const keyOf = c => [c.dataset.f, c.dataset.k, c.dataset.t || '', c.dataset.w || '', c.dataset.p || ''].join('|');
-  const put = (c, im) => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); c.classList.add('ok'); };
+  const put = (c, im) => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); c.classList.toggle('pic', !!im._p); c.classList.add('ok'); };
   const step = async () => {
     let c; while ((c = Q.shift())) if (c.isConnected && !c.classList.contains('ok')) break; if (!c) { busy = false; return; } const k = keyOf(c), pump = () => { busy = false; next(); }; let im = C.get(k);
-    if (!im) { const p = find(c.dataset.f); if (!p) { c.classList.add('no'); return pump(); } const g = [p, c.dataset.k, c.dataset.t || (p.t && FC.TEAMS[p.t] ? p.t : 'FA'), !c.dataset.w, c.dataset.p]; try { im = boot() && !bad ? await shot(...g) : flat(...g); } catch (e) { bad = bad || !G4.ok; try { im = flat(...g); } catch (x) { c.classList.add('no'); return pump(); } } C.set(k, im); if (C.size > 260) C.delete(C.keys().next().value); }
+    if (!im) { const p = find(c.dataset.f); if (!p) { c.classList.add('no'); return pump(); } const g = [p, c.dataset.k, c.dataset.t || (p.t && FC.TEAMS[p.t] ? p.t : 'FA'), !c.dataset.w, c.dataset.p]; try { if (c.dataset.k !== 'f' && FC.Pic && FC.Pic.has(p)) { im = await FC.Pic.draw(p, KIND[c.dataset.k]).catch(() => null); if (im) im._p = 1; } if (!im) im = boot() && !bad ? await shot(...g) : flat(...g); } catch (e) { bad = bad || !G4.ok; try { im = flat(...g); } catch (x) { c.classList.add('no'); return pump(); } } C.set(k, im); if (C.size > 260) C.delete(C.keys().next().value); }
     put(c, im); pump();
   };
   const next = () => { if (!busy && Q.length) { busy = true; requestAnimationFrame(step); } }, pump = next;
@@ -58,5 +58,7 @@
     find = f; if (F.on) return; F.on = true; if (root.IntersectionObserver) io = new IntersectionObserver(L => { for (const e of L) if (e.isIntersecting) { io.unobserve(e.target); Q.push(e.target); } pump(); }, { rootMargin: '120px' });
     new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.matches('canvas.fc')) see(n); else n.querySelectorAll('canvas.fc').forEach(see); } }).observe(document.body, { childList: true, subtree: true }); document.querySelectorAll('canvas.fc').forEach(see);
   };
+  /* 사진을 넣거나 지웠을 때 그 선수의 그림칸을 다시 채운다 */
+  F.redo = id => { for (const k of [...C.keys()]) if (id == null || k.startsWith(id + '|')) C.delete(k); if (F.on) document.querySelectorAll('canvas.fc').forEach(c => { if (id == null ? FC.Pic && FC.Pic.has(find(c.dataset.f)) || c.classList.contains('pic') : c.dataset.f === String(id)) { c.classList.remove('ok', 'no'); see(c); } }); };
   F.KIND = KIND; F.flat = flat; F.clear = () => C.clear(); F.get = k => C.get(k); F.shot = shot; F.boot = boot;
 })(typeof window !== 'undefined' ? window : globalThis);
