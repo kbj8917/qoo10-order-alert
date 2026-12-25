@@ -51,11 +51,14 @@
       const g = 1 - .95 * bump(x, y, z, ex * s, ey, ez, .021, .015, .04); P[j] = x + dx * g; P[j + 1] = y + dy * g; P[j + 2] = z + dz * g;
     }
   }
+  /* 목: 뼈대 모형의 목은 얼굴 너비의 0.8배를 넘어 통나무처럼 보였다. 턱 밑에서 옷깃까지 옆으로만 좁힌다(중계 화면에서 잰 비율 0.72~0.78). 언더셔츠 깃(g4-cloth.js)과 목걸이(g4-hat.js)도 같은 식으로 따라 좁아진다 */
+  G.neckS = (y, z = -1) => 1 - .095 * sst(1.497, 1.540, y) * sst(1.622, 1.592, y) * (y > 1.572 ? 1 - sst(1.572, 1.580, y) * sst(.022, .060, z) : 1);
+  const slim = (P, n) => { for (let i = 0; i < n; i++) { const j = i * 3, y = P[j + 1]; if (y > 1.497 && y < 1.622) P[j] *= G.neckS(y, P[j + 2]); } };
   const fnorm = (P, F, W, n) => { const A = new Float32Array(n * 3); for (let i = 0; i < F.length; i += 3) { const a = W[F[i]] * 3, b = W[F[i + 1]] * 3, c = W[F[i + 2]] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const v of [a, b, c]) { A[v] += x; A[v + 1] += y; A[v + 2] += z; } } for (let i = 0; i < n; i++) norm3(A, i * 3); return A; };
   /* 그 단계에서 쓰는 점만 추려 돌려준다. 값의 단위는 옛 얼굴 파일과 같다(P 는 2/32767 m, N·M 은 127) */
   G.headGeo = (H, lod, face) => {
     const o = H.o, L = S.L[Math.min(2, lod)], u = L.u, m = u.length, n = S.n, P = new Float32Array(n * 3), N = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) { P[i] = o.P[i] / ST; N[i] = o.N[i] / 127; }
-    if (face && face.some(v => v)) { const A = fnorm(P, o.F, o.W, n); morph(P, S.ns, face, o.meta.eye); const C = fnorm(P, o.F, o.W, n); for (let i = 0; i < S.ns; i++) { const w = o.W[i] * 3, j = i * 3; for (let k = 0; k < 3; k++) N[j + k] += C[w + k] - A[w + k]; norm3(N, j); } }
+    { const A = fnorm(P, o.F, o.W, n); if (face && face.some(v => v)) morph(P, S.ns, face, o.meta.eye); slim(P, S.ns); const C = fnorm(P, o.F, o.W, n); for (let i = 0; i < S.ns; i++) { const w = o.W[i] * 3, j = i * 3; for (let k = 0; k < 3; k++) N[j + k] += C[w + k] - A[w + k]; norm3(N, j); } }
     const R = { P: new Float32Array(m * 3), N: new Float32Array(m * 3), T: new Int8Array(m * 4), UV: new Uint16Array(m * 2), X: new Uint8Array(m * 3), E: new Uint8Array(m), O: new Uint8Array(m), H: new Uint8Array(m), F: L.f, meta: o.meta }; for (let k = 0; k < 4; k++) R['M' + k] = new Int8Array(m * 3);
     for (let i = 0; i < m; i++) { const v = u[i]; for (let k = 0; k < 3; k++) { R.P[i * 3 + k] = P[v * 3 + k] * ST; R.N[i * 3 + k] = N[v * 3 + k] * 127; R.X[i * 3 + k] = o.X[v * 3 + k]; for (let q = 0; q < 4; q++) R['M' + q][i * 3 + k] = o['M' + q][v * 3 + k]; } for (let k = 0; k < 4; k++) R.T[i * 4 + k] = o.T[v * 4 + k]; R.UV[i * 2] = o.UV[v * 2]; R.UV[i * 2 + 1] = o.UV[v * 2 + 1]; R.E[i] = o.E[v]; R.O[i] = o.O[v]; R.H[i] = o.H[v]; }
     return R;

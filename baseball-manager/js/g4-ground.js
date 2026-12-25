@@ -22,7 +22,7 @@
     GOC: { g: [.055, .104, .044], c: [.240, .118, .058], t: [.137, .033, .027], tk: 1, mw: [6.4, 3.2], ma: .35, tf: 1, tc: [.055, .104, .044], lt: 'SEOUL', lk: 3 }
   };
   const TURF = { PTBR: 1, PTOR: 1, PARI: 1, PMIA: 1, PTEX: 1 };
-  const gk = (p, k) => { const b = { g: GB, c: CB, t: TB, tk: 0, mw: [4.8, 2.6], ma: 1, tf: 0, tc: [.073, .123, .048], lt: '', lk: 0 }, o = Object.assign(b, GK[p.id]); if (!GK[p.id]) { const h = FC.hash(p.id), f = (n, a) => 1 + (((h >> n) & 15) / 15 - .5) * a; o.g = GB.map((v, i) => v * f(i * 3, .10)); o.c = [CB[0] * f(2, .14), CB[1] * f(6, .14), CB[2] * f(9, .2)]; o.t = [TB[0] * f(4, .2), TB[1] * f(8, .2), TB[2] * f(11, .2)]; o.mw = [4 + ((h >> 5) & 3) * .7, 2.4]; o.ma = 1.15; o.ip = (h >> 9) % 3; if (TURF[p.id]) { o.tf = 1; o.tc = [.064, .120, .050]; o.g = o.tc; o.ma = .4; o.tk = 1; } } return o; };
+  const gk = (p, k) => { const b = { g: GB, c: CB, t: TB, tk: 0, mw: [4.8, 2.6], ma: 1, tf: 0, tc: [.073, .123, .048], lt: '', lk: 0 }, o = Object.assign(b, GK[p.id]); if (!GK[p.id]) { const h = FC.hash(p.id), f = (n, a) => 1 + (((h >> n) & 15) / 15 - .5) * a; o.g = GB.map((v, i) => v * f(i * 3, .10)); o.c = [CB[0] * f(2, .14), CB[1] * f(6, .14), CB[2] * f(9, .2)]; o.t = [TB[0] * f(4, .2), TB[1] * f(8, .2), TB[2] * f(11, .2)]; o.mw = [4 + ((h >> 5) & 3) * .7, 2.4]; o.ma = 1.15; o.ip = (h >> 9) % 3; if (TURF[p.id]) { o.tf = 1; o.tc = [.064, .120, .050]; o.g = o.tc; o.ma = .4; o.tk = 1; } } else if (p.id !== 'GOC') o.ma *= .65; /* 국내 구장의 깎은 줄무늬는 옅다: 밝고 어두운 띠의 차이가 한 할쯤 */ return o; };
 
   /* ---------- 그림 자료 ---------- */
   /* 때에 따라(표의 값에 곱한다) [밤, 낮], 저녁은 그 사이. 낮 해는 이미 세므로 바탕색을 밝히지 않는다. 실제 중계 그림에서 잰 가운데 값(낮 잔디 124,156,75 · 낮 흙 185,134,104 · 밤 흙 144,102,83 · 밤 잔디 121,147,86)에 맞춘 것이라, 노출을 바꾸면 여기만 고치면 된다 */
@@ -79,7 +79,7 @@ vec3 grassC(vec2 p, vec2 uv, vec2 m, vec2 h, float gz, vec4 n1, vec4 n2, float e
   float mo = clamp(dot(h, le) * uGp.w, -1., 1.), hs = (A.y + B.y) * .07 + (le.x + le.y) * .035;
   vec3 g = mix(uG, uTc, tf) * mix(vec3(.775, .825, .76), vec3(1.225, 1.175, 1.28), .5 + .5 * mo * (.55 + .45 * gz)); g *= 1. + hs * uGp.w;
   float mac = (n1.r - .5) * .17 + (n2.b - .5) * .10; g *= 1. + mac * mix(1., .35, tf);
-  float we = wearG(p) * (.45 + uWr * .55), dry = smoothstep(.60, .92, n1.b * .55 + n2.r * .42 + we * .46) * (1. - tf); vec3 st = vec3(.205, .172, .070); g = mix(g, st * (.8 + .4 * n2.b), dry * .44); g = mix(g, g * vec3(1.12, 1.03, .80), smoothstep(.45, .85, n1.b) * .35 * (1. - tf));
+  float we = wearG(p) * (.45 + uWr * .55), dry = smoothstep(.72, 1.05, n1.b * .55 + n2.r * .42 + we * .46) * (1. - tf); vec3 st = vec3(.205, .172, .070); g = mix(g, st * (.8 + .4 * n2.b), dry * .30); g = mix(g, g * vec3(1.12, 1.03, .80), smoothstep(.45, .85, n1.b) * .35 * (1. - tf));
   return g; }
 `;
   /* ---------- 땅 셰이더 ---------- */
@@ -168,7 +168,7 @@ vec3 field(out vec2 nm){
     /* 물기와 마른 자리 */
     float wt = (n1.r - .5) * .36 + (n2.b - .5) * .26 + (lc.g - .5) * 2.6 * wr + (uWr - .55) * .16 - .16 * exp(-r * r * .10); lu *= exp2(wt); lu *= 1. - .10 * tt;
     /* 물 뿌린 자리: 호스가 지나간 넓은 얼룩이 짙다. 경기 전과 5회가 끝난 뒤에 뿌리고 이닝이 갈수록 마른다 */
-    float dm = smoothstep(.38, .76, n1.g * .80 + n1.a * .10 + n2.a * .08 + (n3.r - .5) * .04 + uSe.y * .10) * uSe.y; lu *= 1. - .30 * dm; wt -= dm * .55;
+    float dm = smoothstep(.38, .76, n1.r * .80 + n1.a * .10 + n2.a * .08 + (n3.r - .5) * .04 + uSe.y * .10) * uSe.y; lu *= 1. - .18 * dm; wt -= dm * .55;
     /* 발자국이 뭉개 놓은 크고 작은 얼룩: 마른 흙은 밝고 뒤집힌 흙은 어둡다 */
     #ifndef LQ
     { float sc = (.35 + .65 * uWr) * (.45 + .9 * tm) * (1. - .40 * smoothstep(.008, .040, fw)); lu *= 1. + (.30 * smoothstep(.52, .74, n2.g * .42 + n3.g * .58) - .30 * smoothstep(.52, .74, n2.r * .36 + n3.a * .64)) * sc; }
@@ -184,6 +184,8 @@ vec3 field(out vec2 nm){
     #ifndef LQ
     if (r < 4.6 || mr < 2.86) { vec2 o = r < 4.6 ? p : m; float sg = clamp(ve.y / cd, .05, 1.), am = (1. - smoothstep(.25, .55, sg)) * smoothstep(.016, .036, fw) * (1. - .85 * smoothstep(.011, .022, fw * sg)) * clamp(tm * 1.25 - .05, 0., 1.); mat2 V = mat2(-h.y, h.x * sg, h.x, h.y * sg); vec2 e = V * o, ex = V * dx, ey = V * dy; vec4 z1 = GR(uNz, e * .9 + .13, ex * .9, ey * .9), z2 = GR(uNz, e * .37 + vec2(.5, 0.), ex * .37, ey * .37); am *= .45 + 1.1 * smoothstep(.35, .65, z2.r); lu *= (1. - .62 * min(1., smoothstep(.56, .80, z1.a * .75 + z2.a * .25) * am)) * (1. + .55 * min(1., smoothstep(.60, .84, 1.02 - z1.a * .7 - z2.b * .3) * am)); }
     #endif
+    /* 넓게 잡은 중계 화면의 흙은 거의 한 가지 색이다: 화소 하나가 1~3 cm 를 덮으면 자국과 얼룩은 걷히고 물기 같은 큰 결만 남는다. 파인 홈·마운드·누 둘레는 덜 걷는다 */
+    lu = mix(lu, exp2(wt + dm * .55) * (1. - .10 * tt) * (1. - .18 * dm), .50 * smoothstep(.006, .030, fw) * (1. - .6 * lw));
     vec3 dt = uC * pow(vec3(clamp(lu, .12, 2.6)), vec3(.94, 1.03, 1.10)) * (1. + wt * vec3(.0, .07, .12));
     /* 트랙 */
     if (trk > .001) { vec3 k = uT * mix(pow(vec3(lu), vec3(.95, 1., 1.05)), vec3(1. + (A.b * 2. - 1.) * .55 + (n4.g - .5) * .20 + (n2.r - .5) * .22), uTk); dt = mix(dt, k, trk * (1. - dirt)); nm *= 1. - trk * (1. - dirt) * .4; }
@@ -405,7 +407,7 @@ void main(){ float a; vec3 c = vC.rgb * uL; if (vZ.y > 7.5) { float d = dot(vU, 
   Park.prototype.dig = function () { if (this.dug4 || !HT || !this.gP) return; this.dug4 = 1; const f = (o, H) => { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, H(P.getX(i), -P.getZ(i))); P.needsUpdate = true; }; f(this.gP, (x, y) => { const r = Math.hypot(x, y + .55); return r > PR - .01 ? -.006 : hPlate(x, y) * clamp((PH - .12 - r) / .3, 0, 1); }); f(this.gM, (x, y) => { const r = Math.hypot(x, y - 17.94); return r > MR - .02 ? -.004 : G3.gh(x, y) + .003 + hMound(x, y) * clamp((MR - .1 - r) / .3, 0, 1); }); if (this.gd) { this.g.remove(this.gd); this.gd.geometry.dispose(); this.gd.material.dispose(); this.gd = clods(this, NC[2]); this.gd.count = NC[this.gq]; this.gd.visible = this.gq > 0; } };
   Park.prototype.props = function () { if (!this.gk) return op.call(this); op.call(this); bases(this); };
   /* 경기마다: 잔디 얼룩과 닳은 자리, 끌개 돈 자리, 어느 타석이 더 파였는지, 물을 얼마나 뿌렸는지 */
-  Park.prototype.reseed = function () { if (!this.gu) return; const R = new FC.Rng((this.gsd() ^ 0x6a09) >>> 0), S = () => R.f(-1, 1), g = this.gu; g.uSd.value.set(R.next(), R.next(), S(), S()); g.uSe.value.set((R.p(.5) ? 1 : -1) * R.f(.15, .85), 0, R.f(.65, 1.35), S()); this.wet4 = R.f(.45, 1.15) * (this.p.dome ? .6 : 1); this.damp4(0); };
+  Park.prototype.reseed = function () { if (!this.gu) return; const R = new FC.Rng((this.gsd() ^ 0x6a09) >>> 0), S = () => R.f(-1, 1), g = this.gu; g.uSd.value.set(R.next(), R.next(), S(), S()); g.uSe.value.set((R.p(.5) ? 1 : -1) * R.f(.15, .85), 0, R.f(.65, 1.35) * (this.k.ft ? .4 : 1) /* 미국 구장 잔디는 거의 안 닳는다 */, S()); this.wet4 = R.f(.45, 1.15) * (this.p.dome ? .6 : 1); this.damp4(0); };
   Park.prototype.damp4 = function (t) { this.gu.uSe.value.y = this.wet4 * (t < 5 ? .85 * Math.exp(-t * .42) : .75 * Math.exp(-(t - 5) * .5)); };
   Park.prototype.score = function (s) { os.call(this, s); if (this.gu && s && s.inn) { const t = s.inn - 1 + (s.top ? 0 : .5); this.gu.uWr.value = clamp(.30 + t / 8 * .7, .3, 1); this.damp4(t); } };
   const ox = Park.prototype.dispose; Park.prototype.dispose = function () { this.gone = 1; ox.call(this); };

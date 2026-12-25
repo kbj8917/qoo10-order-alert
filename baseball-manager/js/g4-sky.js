@@ -43,9 +43,11 @@ void main(){
     PLAA: ['mt', 2010, .46, .30, 0, .62], PSEA: ['us', 1005, 1.5, .66, 1], PATL: ['us', 2010, .62, .40], PNYM: ['us', 2010, .52, .72, 0, .55], PPHI: ['us', 1340, .72, .68, 0, .52], PWSH: ['us', 1340, .58, .06, 1], PCHC: ['us', 1340, .66, .10], PCIN: ['us', 1005, 1.0, .50], PMIL: ['mt', 2010, .18, .62, 0, .66], PPIT: ['us', 1005, 1.6, .28], PSTL: ['us', 1005, 1.1, .35, 1], PCOL: ['mt', 2010, .66, .34, 0, .58], PLAD: ['mt', 2010, .52, .36, 1, .56], PSDP: ['us', 1005, 1.5, .30], PSFG: ['mt', 2010, .30, .60, 0, .66]
   };
   const BF = `
-uniform sampler2D uD, uL; uniform vec3 uG, uHz, uW; uniform float uHk, uOk; varying vec2 vU; varying float vZ;
+uniform sampler2D uD, uL; uniform vec3 uG, uHz, uW; uniform float uHk, uOk, uFz; varying vec2 vU; varying float vZ;
 void main(){
-  vec4 a = texture2D(uD, vU); vec3 c = a.rgb * uG; vec3 l = texture2D(uL, vU).rgb; c += l * uW;
+  vec4 a = texture2D(uD, vU); vec3 c = a.rgb;
+  /* 사진 속 먼 산줄기는 하늘보다 밝은 하늘색이라 오려 붙인 종이처럼 뜬다: 푸르고 밝은 자리를 하늘보다 어둡게, 회색 쪽으로 */
+  float y = dot(c, vec3(.2126, .7152, .0722)), fz = uFz * smoothstep(.015, .07, c.b - c.r) * smoothstep(.28, .66, y); c = mix(c, vec3(y), fz * .25) * (1. - .46 * fz) * uG; vec3 l = texture2D(uL, vU).rgb; c += l * uW;
   c = mix(c, uHz, uHk * exp(-max(vZ, 0.) * .016)); float al = a.a * uOk; if (al < .004) discard; gl_FragColor = vec4(c, al);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -59,7 +61,7 @@ void main(){
         if (this.dead) return; const tx = m => { const t = this.keep(new T.Texture(m)); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.wrapT = T.ClampToEdgeWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; };
         const R = 640, H = b.w * o.meta.h / o.meta.w * hs, rep = Math.max(1, Math.round(2 * Math.PI * R / b.w)), z0 = -9, N = 96, ps = [], uv = [], ix = []; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, x = Math.sin(a) * R, y = Math.cos(a) * R + 60; ps.push(x, z0, -y, x, z0 + H, -y); uv.push(i / N * rep * fx + sh, 0, i / N * rep * fx + sh, 1); if (i < N) { const k = i * 2; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(ps, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); const blk = n ? null : this.keep(new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)); if (blk) blk.needsUpdate = true;
-        const m = new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, fog: false, vertexShader: 'varying vec2 vU; varying float vZ; void main(){ vU = uv; vZ = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: BF, uniforms: { uD: { value: tx(d) }, uL: { value: n ? tx(n) : blk }, uG: { value: new T.Vector3(...G0[0]) }, uHz: { value: new T.Vector3(...G0[1]) }, uHk: { value: rg && rg[5] || G0[2] }, uW: { value: new T.Vector3(1, 1, 1).multiplyScalar(n ? G0[3] : 0) }, uOk: { value: 1 } } });
+        const m = new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, fog: false, vertexShader: 'varying vec2 vU; varying float vZ; void main(){ vU = uv; vZ = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: BF, uniforms: { uD: { value: tx(d) }, uL: { value: n ? tx(n) : blk }, uG: { value: new T.Vector3(...G0[0]) }, uHz: { value: new T.Vector3(...G0[1]) }, uHk: { value: rg && rg[5] || G0[2] }, uW: { value: new T.Vector3(1, 1, 1).multiplyScalar(n ? G0[3] : 0) }, uFz: { value: b.f === 'us' ? 0 : 1 }, uOk: { value: 1 } } });
         old.geometry.dispose(); old.material.dispose(); old.geometry = g; old.material = m; old.visible = true; if (this.onSky) this.onSky();
       }); }).catch(() => { });
   };

@@ -85,7 +85,7 @@
     /* 구장 바꾸기. 같은 구장이면 그대로 쓴다 */
     setPark(o) {
       const k = [o.park.id, o.home, o.away, o.time, o.crowd].join('|'); if (k !== this.pk || !this.park.cm && G3.crowdMeta && G3.crowdMeta()) /* 관중 자료가 오기 전에 세운 구장은 다시 세운다 */ { if (this.park) this.park.dispose(); this.park = new G3.Park(Object.assign({ q: this.q }, o)); this.park.ms(this.hdr()); this.sc.add(this.park.g); this.pk = k; }
-      const E = this.park.E; this.hemi.color.set(E.hs); this.hemi.groundColor.set(E.hg); this.hemi.intensity = E.hi; this.sun.color.set(E.sun); this.sun.intensity = E.si; this.r.toneMappingExposure = E.ex; this.sc.fog.color.set(E.fog); this.r.setClearColor(E.fog); this.sd = new V3(...E.sd).normalize(); this.rim.color.set(E.rc); this.rim.intensity = E.ri; this.rim.position.set(-this.sd.x * 60, 46, -this.sd.z * 60 - 8); if (FC.G4 && FC.G4.env) { if (!this.hdr() || !FC.G4.envPark) this.sc.environment = FC.G4.env(this.r, E.k); if (FC.G4.setEnv) FC.G4.setEnv(E.env); }
+      const E = this.park.E; this.hemi.color.set(E.hs); this.hemi.groundColor.set(E.hg); this.hemi.intensity = E.hi; this.sun.color.set(E.sun); this.sun.intensity = E.si; this.r.toneMappingExposure = E.ex; this.iris = 1; this.sc.fog.color.set(E.fog); this.r.setClearColor(E.fog); this.sd = new V3(...E.sd).normalize(); this.rim.color.set(E.rc); this.rim.intensity = E.ri; this.rim.position.set(-this.sd.x * 60, 46, -this.sd.z * 60 - 8); if (FC.G4 && FC.G4.env) { if (!this.hdr() || !FC.G4.envPark) this.sc.environment = FC.G4.env(this.r, E.k); if (FC.G4.setEnv) FC.G4.setEnv(E.env); }
       if (FC.G4 && FC.G4.light) { FC.G4.light(this); this.envK = null; this.envUp(); } return this.park;
     }
 
@@ -118,8 +118,9 @@
     /* 렌즈: 좁게 당겨 찍을수록 뒤가 흐려진다. v.ap 조리개 배수(0 이면 끔), v.nb 앞쪽 흐림 세기 */
     draw() {
       if (FC.G4 && FC.G4.starDraw) { this.envUp(); FC.G4.starDraw(this); }
-      if (!this.hdr() || !this.po.rt) { this.r.render(this.sc, this.cam); return; } const E = this.park.E, v = this.v, d = Math.hypot(v.p[0] - v.t[0], v.p[1] - v.t[1], v.p[2] - v.t[2]), rf = .075 * (v.ap == null ? 1 : v.ap) / (4 * Math.max(.2, v.h)), mx = clamp(rf * .85, .003, .030), F = this.fl, sf = this.lens === false ? 0 : clamp((rf * 25 / (d + 25) - .0016) / .0005, 0, 1); /* 25m 뒤가 한두 화소도 안 흐려지면 심도를 건너뛴다. 당길 때 갑자기 흐려지지 않게 문턱에서 서서히 */
-      this.po.render(this.sc, this.cam, { exp: E.ex * (this.ex || 1), bloom: E.bl * (this.blm || 1), ao: this.q > 1 ? .85 : 0, grade: this.gr || E.gr, ch: E.ch, tint: E.ti, dof: { f: this.fd || d, k: rf / mx * sf, m: mx / .0165, n: v.nb == null ? .7 : v.nb }, pan: this.panned(), flash: F && F[3] > .004 ? F : null });
+      const E = this.park.E, ir = this.iris || 1; if (this.park.iris) this.park.iris(ir); const v = this.v, d = Math.hypot(v.p[0] - v.t[0], v.p[1] - v.t[1], v.p[2] - v.t[2]), rf = .075 * (v.ap == null ? 1 : v.ap) / (4 * Math.max(.2, v.h)), mx = clamp(rf * .85, .003, .030), hd = this.hdr() && this.po.rt;
+      if (this.park.lens) { const H = this.cv.height; this.park.lens(this.fd || d, hd || this.lens === false ? 0 : 1.6 * rf * H, 1.2 * mx * H); } if (!hd) { const r = this.r; r.toneMappingExposure = E.ex * ir; r.render(this.sc, this.cam); r.toneMappingExposure = E.ex; return; } const F = this.fl, sf = this.lens === false ? 0 : clamp((rf * 25 / (d + 25) - .0016) / .0005, 0, 1); /* 25m 뒤가 한두 화소도 안 흐려지면 심도를 건너뛴다. 당길 때 갑자기 흐려지지 않게 문턱에서 서서히 */
+      this.po.render(this.sc, this.cam, { exp: E.ex * ir * (this.ex || 1), bloom: E.bl * (this.blm || 1), ao: this.q > 1 ? .85 : 0, grade: this.gr || E.gr, ch: E.ch, tint: E.ti, dof: { f: this.fd || d, k: rf / mx * sf, m: mx / .0165, n: v.nb == null ? .7 : v.nb }, pan: this.panned(), flash: F && F[3] > .004 ? F : null });
     }
     /* 카메라가 도는 빠르기 → 셔터가 열린 동안 배경이 흐르는 길이(화면 비율). 사람을 따라가면 뒤 배경이 옆으로 흘러 보인다 */
     panned() { const M = this.pm1 = this.pm1 || new T.Matrix4(), a = this.pa = this.pa || new V3(), b = this.pb = this.pb || new V3(), t = this.v.t, c = this.cam; a.set(t[0], t[2], -t[1]); b.copy(a).applyMatrix4(M); M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); a.applyMatrix4(M); const p = this.pn = this.pn || [0, 0], dt = this.real || .016; if (this.pcut || this.calm || !this.on || this.v.p[1] > 96) { this.pcut = 0; p[0] = p[1] = 0; return null; } const k = .0085 * .5 / Math.max(.008, dt) * clamp(Math.pow(2.6 / this.v.h, 1.5), .12, 1), x0 = (a.x - b.x) * k, y0 = (a.y - b.y) * k, l = Math.hypot(x0, y0), e = l > .003 ? Math.min(.011, l - .003) / l : 0, x = x0 * e, y = y0 * e; /* 넓은 화면과 느린 움직임에서는 흘리지 않는다 */ p[0] += (x - p[0]) * .5; p[1] += (y - p[1]) * .5; return p; }
@@ -142,7 +143,10 @@
     /* ---------- 카메라 ----------
        보기: {p 위치, t 바라보는 곳, w/h 그 거리에서 보여야 할 반너비·반높이(m), s 그림자 반경} */
     cut(v) { this.fn = null; this.tw = null; this.use(this.tele(v)); }
-    use(v) { this.v = { p: v.p.slice(), t: v.t.slice(), h: v.h || 1, w: v.w || (v.h || 1) * 1.3, s: v.s || 0, r: v.r || 0, ox: v.ox || 0, oy: v.oy || 0, ap: v.ap == null ? 1 : v.ap, nb: v.nb == null ? .7 : v.nb, nr: v.nr || 0 }; this.vt = [0, 0, 0]; this.vh = 0; this.pcut = 1; const d = this.fd = this.far(v); if (!this.calm && this.on && v.h < 1.5 && d > 20) this.fd = d * (1 + (Math.random() < .5 ? -.05 : .06)); }
+    use(v) {
+      /* 조리개: 낮에 그늘진 관중석을 찍는 화면(g3-direct.js fans)은 자르기 바로 앞에 노출을 연다. 연 만큼을 받아 두고 그 화면 하나에만 쓴다(되돌리는 것을 잊어도 다음 화면이 하얗게 뜨지 않는다) */
+      { const r = this.r, e = this.park ? this.park.E.ex : 1; this.iris = 1 + (r.toneMappingExposure / e - 1) * .75; r.toneMappingExposure = e; }
+      this.v = { p: v.p.slice(), t: v.t.slice(), h: v.h || 1, w: v.w || (v.h || 1) * 1.3, s: v.s || 0, r: v.r || 0, ox: v.ox || 0, oy: v.oy || 0, ap: v.ap == null ? 1 : v.ap, nb: v.nb == null ? .7 : v.nb, nr: v.nr || 0 }; this.vt = [0, 0, 0]; this.vh = 0; this.pcut = 1; const d = this.fd = this.far(v); if (!this.calm && this.on && v.h < 1.5 && d > 20) this.fd = d * (1 + (Math.random() < .5 ? -.05 : .06)); }
     far(v) { return Math.hypot(v.p[0] - v.t[0], v.p[1] - v.t[1], v.p[2] - v.t[2]); }
     /* 중계 카메라는 관중석과 더그아웃 옆에서 긴 렌즈로 본다: 가까이 적힌 보기는 같은 방향으로 물러나 화각만 좁힌다(대상이 보이는 크기는 그대로).
        P: 지금 카메라 자리(이어지는 화면에서 카메라는 제자리에서 돌고 당기기만 한다), v.td 물러날 거리, v.nt 들고 다니는 카메라라 그대로 둔다, v.mv 크레인처럼 자리를 옮기는 카메라 */

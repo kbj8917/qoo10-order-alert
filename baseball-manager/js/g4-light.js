@@ -22,7 +22,7 @@ iblIrradiance = mix( dot( iblIrradiance, vec3( .2126, .7152, .0722 ) ) * hc, ibl
   G.brimGL = `
   if (kind < .5) { vec3 st = mix(vec3(1.),vec3(1.06,.95,.73),smoothstep(.10,.16,uSoft)*smoothstep(.30,.23,uSoft)); reflectedLight.indirectDiffuse *= st; reflectedLight.directDiffuse *= st; }
   if (isArm < .5 && uCap+uMk > .01) { float bc = max(uCap,uMk), bq = max(uHt,uMk), bt = clamp(.60-1.3*(uHv*viewMatrix[1].xyz).z,.12,1.25), be = (mix(.198,.180,bq)-vRest.z)*bt, bh = mix(1.733,1.718,bq)-vRest.y;
-    float bk = bc*smoothstep(be+.022,be-.030,bh)*smoothstep(-.004,.050,vRest.z)*(1.-.62*smoothstep(.050,.078,abs(vRest.x)))*smoothstep(.30,.23,uSoft), mk = .42*uMk*smoothstep(-.010,.040,vRest.z)*smoothstep(1.560,1.585,vRest.y);
+    float bk = bc*smoothstep(be+.022,be-.030,bh)*smoothstep(-.004,.050,vRest.z)*(1.-.62*smoothstep(.050,.078,abs(vRest.x)))*smoothstep(.30,.23,uSoft)*(1.-uRlB*rl), mk = .42*uMk*smoothstep(-.010,.040,vRest.z)*smoothstep(1.560,1.585,vRest.y);
     reflectedLight.indirectDiffuse *= (1.-bk*vec3(.50,.55,.57))*(1.-mk); reflectedLight.directDiffuse *= (1.-bk*vec3(.34,.40,.42))*(1.-mk); reflectedLight.indirectSpecular *= (1.-.64*bk)*(1.-mk); reflectedLight.directSpecular *= (1.-(kind > 1.5 ? .22 : .48)*bk)*(1.-mk); }`;
 
   /* ---------- 조명탑 ---------- [각도(홈에서 중견수 쪽이 0, 1루 쪽이 +), 거리, 높이 더하기, 밤의 세기] */

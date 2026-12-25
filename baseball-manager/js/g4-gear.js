@@ -18,20 +18,21 @@
   const own = (s, k) => { try { const F = FC.featOf && FC.featOf(s); return F && (k === 'glove' ? F.pt && hex(F.pt.glove) && F.pt.glove : F[k]); } catch (e) { return 0; } }; /* 표에 적힌 값 */
   G.gearLook = function (s, eq = {}) {
     const u = G.uni(s.team, s.home), L = s.look || {}, id = s.n || s.no || L.head || 'x', r = k => hsh(id + '|' + s.team, k), lum = G.lum, ump = s.team === 'UM', tc = lum(u.c) > .8 ? u.v && lum(u.v) < .8 ? u.v : K : u.c, ac = [u.v, u.t, u.x1, u.s].find(c => hex(c) && Math.abs(lum(c) - lum(tc)) > .14) || (lum(tc) > .5 ? K : W);
-    const wh = '#e9e9e7', o = {
+    const wh = '#e9e9e7', sc = u.s && lum(u.s) < .85 ? u.s : tc, o = {
       /* 모자·헬멧: vis 챙 휨, tilt·roll 기울기, tar 송진 얼룩, fin 광택 */
       vis: r(1) * 1.5 - .4, tilt: (r(2) - .35) * 3.6, roll: (r(3) - .5) * 2.2, tar: r(4) < ('HT SS LG NC LT KT OB HH WO SK'.includes(s.team) ? .14 : .3) ? .35 + r(5) * .45 : 0, fin: FIN[s.team] == null ? .9 : FIN[s.team], hel: u.hc || u.c, brim: u.hv || u.v, cfl: u.hc || u.c, cfE: '#141517', flap: L.flap == null ? 1 : L.flap ? 1 : 0, /* 헬멧 앞 작은 번호 */ fno: { LG: 1, HH: 1, OB: 1, SK: 1 }[s.team] || 0,
       /* 타격 장갑 [바탕, 무늬, 손목 끈], 손목 밴드 0|1 왼|2 오른|3 둘 */
       bg: L.bgc === 0 ? 0 : Array.isArray(L.bg) ? L.bg : L.bgc ? [L.bgc, lum(L.bgc) > .5 ? pk(r(8), [[K, 3], [tc, 3], [ac, 1]]) : pk(r(8), [[W, 3], [tc, 1], ['#c9a227', .5]])] : pk(r(35), [[[W, tc], 4], [[K, tc], 2], [[tc, W], 2], [[W, K], 2], [['#8f9296', tc], 1]]), wb: r(9) < .42 ? 1 + Math.floor(r(10) * 3) : 0, wbc: pk(r(11), [[tc, 4], [K, 3], [W, 1.5], [ac, 1.5]]),
       /* 팔꿈치·정강이 보호대 [껍데기, 테] */
       elb: L.elb === 0 || L.elb === false ? 0 : hex(L.elb) ? L.elb : pk(r(12), [[W, 4], [tc, 3], [K, 2], ['#e8c51e', .6]]), shin: L.shin === 0 || L.shin === false ? 0 : hex(L.shin) ? L.shin : r(13) < .6 ? pk(r(14), [[W, 4], [tc, 3], [K, 2]]) : 0,
-      /* 신발 [바탕, 무늬, 밑창, 끈], dust 묻은 흙 */ dust: .26 + r(31) * .40,
-      shoe: Array.isArray(L.shoe) ? L.shoe : pk(r(15), [[[W, u.s && lum(u.s) < .85 ? u.s : tc], 4], [[W, K], 2], [[K, W], 2], [[tc, W], 2]]), belt: u.bl || K, buck: r(16) < .7 ? '#b9bcc2' : '#c8a24a',
+      /* 신발 [바탕, 무늬, 밑창, 끈], dust 묻은 흙 */ dust: .38 + r(31) * .38,
+      shoe: own(s, 'shoe') && Array.isArray(L.shoe) ? L.shoe : pk(r(15), [[[W, sc], 2], [[W, K], 3], [[K, W], 3], [[sc, W], 3], [[tc, W], 1]]), /* 표에 없는 선수: 온통 흰 신발만 줄줄이 서 있지 않게 */ belt: u.bl || K, buck: r(16) < .7 ? '#b9bcc2' : '#c8a24a',
       /* 글러브 [가죽, 웹·덧댐, 끈, 안감], web B 바구니(투수) I 내야 H 외야 */
       glove: lea(own(s, 'glove') || pk(r(34), [['#1b1b1d', 34], ['#8a5226', 12], ['#b07a40', 16], ['#5a3420', 10], ['#1f2a44', 9], ['#a8202c', 8], ['#d8c29a', 4], ['#2c2e36', 4], ['#2456a8', 3]])), web: r(17) < .5 ? 'I' : 'H', /* 목걸이: 표에 있거나 넷 중 한둘만. 금·은 사슬이나 꼬아 만든 끈 */ chain: L.chain && (own(s, 'chain') || r(33) < .55) ? pk(r(18), [['#d9b44a', 4], ['#c9ccd2', 2], [lum(tc) < .5 ? tc : K, 2.4], [K, 1.6]]) : 0, gls: L.gls, sun: 0, /* 뒷주머니: m 슬라이딩 장갑, g 타격 장갑 */ pkt: L.bgc !== 0 && r(29) < .42 ? 1 : 0, pka: pk(r(30), [[W, 3], [K, 3], [tc, 2], ['#e8c51e', 1]]), lens: pk(r(19), [['#1a1c22', 3], ['#6b3a12', 1], ['#12355e', 1.4], ['#7a1c1c', .6]]), frm: pk(r(20), [[K, 4], [W, 1.5], [tc, 1.5]]),
       /* 포수: 껍데기와 천, 테 */
       cat: tc, catT: Math.abs(lum(ac) - lum(tc)) > .16 && r(21) < .62 ? ac : lum(tc) < .2 ? pk(r(32), [['#9a9da2', 2], ['#6e7278', 2]]) : K, cage: pk(r(22), [['#1c1d20', 2], ['#a9acb1', 3], ['#d8cfb4', 2], [tc, 1]]), catS: pk(r(28), [[tc, 3], [ac, 2], ['#e4e4e0', 1.5], [K, 1]])
     };
+    if (lum(o.shoe[0]) > .6 && Math.abs(lum(o.shoe[0]) - lum(o.shoe[1])) < .08) o.shoe = [o.shoe[0], r(43) < .5 ? sc : K]; /* 무늬까지 흰 신발은 흙으로 빚은 것 같다 */
     const gl = lum(o.glove), two = r(23) < .45; o.gl2 = two ? pk(r(24), gl > .15 ? [['#2a1a12', 2], ['#17181b', 2], [gl > .4 ? '#8a5a30' : '#a9793f', 1]] : [['#94602f', 2], ['#5e1a1c', 1.2], ['#b7a279', .8], ['#22304f', .8]]) : o.glove; o.gll = pk(r(25), gl > .15 ? [['#b48a52', 4], ['#3a2114', 3], ['#17181b', 1.4]] : [['#b8905a', 4], ['#cbbfa4', 1.2], ['#1c1c1e', 3], ['#6b1c1f', .6]]); o.gli = '#a3845a';
     /* 표에 없는 선수 일곱에 하나는 중계 화면에서 흔한 화사한 색으로 신발·보호대·타격 장갑을 맞춘다 */
     if (!ump && r(36) < .15) { const [a, b] = pk(r(37), [[['#e2c91c', K], 4], [['#bd2f28', W], 3], [['#1b8a9a', '#1a2b5c'], 2], [['#c4cb36', '#1e3f8a'], 1.4]]), z = k => !own(s, k); if (z('shoe') && r(38) < .6) o.shoe = [a, b]; if (o.elb && z('elb')) o.elb = a; if (o.shin && z('shin')) o.shin = a; if (o.bg && z('bg') && r(39) < .7) o.bg = [a, b, r(40) < .5 ? a : b]; }

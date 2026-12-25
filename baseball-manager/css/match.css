@@ -25,11 +25,12 @@ canvas.fc.no{background:var(--c)}
 .mtl{position:absolute;right:14px;top:14px;display:flex;gap:6px}.mb{width:46px;height:46px;display:grid;place-items:center;background:var(--hb);color:#fff;border-radius:5px}.mb:hover{background:var(--h3)}.mb[aria-pressed=true]{background:#fff;color:#141A17}
 
 /* 아래쪽: 가운데 조작부, 그 위에 자막과 투구 정보. 양옆은 선수 소개 자막 자리 */
-/* 넓은 화면에서 마우스를 쓰지 않으면 조작 단추가 물러나 중계 화면만 남는다 */
-.mx-dk,.mtl{transition:opacity .25s}.mx.idle{cursor:none}.mx.idle .mx-st{cursor:none}.mx.idle:not(.wt):not(.hand) .mx-dk:not(:focus-within),.mx.idle .mtl:not(:focus-within){opacity:0}
+/* 잠시 손을 대지 않으면 조작 단추가 물러나 중계 화면만 남는다. 글쇠로 단추를 고르는 중에는 남긴다 */
+.mx-dk,.mtl{transition:opacity .25s}.mx.idle{cursor:none}.mx.idle .mx-st{cursor:none}.mx.idle:not(.wt):not(.hand) .mx-dk:not(:has(:focus-visible)),.mx.idle .mtl:not(:has(:focus-visible)){opacity:0;pointer-events:none}
+/* 직접 치고 던지는 동안에는 나가기만 흐리게 남긴다 */.mx.hand:not(.dby) .mb{opacity:.6}.mx.hand:not(.dby) .mb:not([data-a=mquit]){display:none}
 .mx-bt{position:absolute;inset:auto 0 0 0;z-index:5;display:grid;grid-template:". cap pz" auto "bat dk pit" auto/minmax(0,320px) minmax(0,1fr) minmax(0,320px);gap:10px 14px;align-items:end;padding:14px 14px max(14px,env(safe-area-inset-bottom));pointer-events:none;transition:right .22s}
 .mx-bt>*{pointer-events:auto}.mx.wt .mx-bt{grid-template:". . pz" auto "bat cap pit" auto "dk dk dk" auto/minmax(0,320px) minmax(0,1fr) minmax(0,320px)}
-.mx.ply .mx-dk,.mx.old .mx-dk{opacity:0;pointer-events:none}.mx.ply .mx-dk:focus-within,.mx.ply .mx-dk:hover{opacity:1;pointer-events:auto}
+.mx.ply .mx-dk,.mx.old .mx-dk{opacity:0;pointer-events:none}.mx.ply .mx-dk:has(:focus-visible),.mx.ply .mx-dk:hover{opacity:1;pointer-events:auto}
 .mx.hand .pz,.mx.hand .cp,.mx.hand .lt,.mx.hand .fl{display:none}
 
 /* 선수 소개 자막: 구단색 이름 줄과 흰 성적 줄, 사진은 위로 솟는다 */
@@ -44,19 +45,19 @@ canvas.fc.no{background:var(--c)}
 /* 투구 정보는 한 줄, 타구가 나오면 구단색 머리글이 달린 표 */
 .pz{grid-area:pz;justify-self:end;align-self:end;background:#F1F3F0;color:#15191B;border-radius:4px;padding:7px 14px 8px;opacity:0;transition:opacity .15s;text-align:right;pointer-events:none;overflow:hidden}.pz.on{opacity:1}
 .pz-t{display:flex;align-items:baseline;justify-content:flex-end;gap:9px;font-weight:700;font-size:16px;white-space:nowrap}.pz-t i{width:11px;height:11px;border-radius:50%;align-self:center}.pz-t strong{font:700 32px/1 var(--nc)}.pz small{font:600 14px/1 Pretendard,sans-serif;margin-left:3px;color:#4A524C}.pz-t span{color:#4A524C}
-.pz.hit{padding:0;min-width:236px;text-align:left}.pz h3{font:400 21px/1.2 var(--ds);padding:7px 15px 8px;background:var(--c);color:var(--i);text-align:center}.pz-e{padding:4px 15px 6px}.pz-e div{display:grid;grid-template-columns:78px 1fr;align-items:baseline;gap:12px;padding:4px 0;border-top:1px solid #D5DAD4}.pz-e div:first-child{border:0}.pz-e dt{font-size:15px;font-weight:600;color:#4A524C}.pz-e dd{font:700 26px/1 var(--nc);text-align:right}
+.pz.hit{padding:0;min-width:236px;text-align:left}.pz h3{font:400 21px/1.2 var(--ds);padding:10px 15px 5px;background:var(--c);color:var(--i);text-align:center}.pz-e{padding:4px 15px 6px}.pz-e div{display:grid;grid-template-columns:78px 1fr;align-items:baseline;gap:12px;padding:4px 0;border-top:1px solid #D5DAD4}.pz-e div:first-child{border:0}.pz-e dt{font-size:15px;font-weight:600;color:#4A524C}.pz-e dd{font:700 26px/1 var(--nc);text-align:right}
 .pz .zn{--zf:#fff;--zl:#15191B;display:block;margin:0 0 6px auto}.pz.hit .zn{margin:8px auto 4px}
 
-/* 자막 */
-.cp{grid-area:cap;justify-self:center;background:rgba(16,20,17,.82);border-radius:5px;padding:9px 18px 10px 12px;font-size:18px;line-height:1.4;display:flex;gap:11px;align-items:baseline;max-width:min(620px,100%);opacity:0;transition:opacity .14s;pointer-events:none}.cp.on{opacity:1}
-.cp b{flex:none;font-size:14px;font-weight:700;color:var(--hm)}.cp.k1 span{font-weight:700}.cp.k2 span{font:400 25px/1.25 var(--ds)}
+/* 자막: 텔레비전의 자막 방송처럼 바탕 없이 흰 글씨에 검은 테두리만 두른다. 조작 단추가 없을 때는 맨 아래 한 줄로 내려가고, 다른 자막 판이 떠 있으면 비켜 준다 */
+.cp{grid-area:cap;justify-self:center;color:#fff;font-size:17px;font-weight:650;line-height:1.35;text-align:center;text-wrap:balance;max-width:min(860px,100%);opacity:0;transition:opacity .14s;pointer-events:none!important;text-shadow:0 0 3px #0B0F0C,1.5px 0 1px #0B0F0C,-1.5px 0 1px #0B0F0C,0 1.5px 1px #0B0F0C,0 -1.5px 1px #0B0F0C,1px 1px 1px #0B0F0C,-1px 1px 1px #0B0F0C,1px -1px 1px #0B0F0C,-1px -1px 1px #0B0F0C}.cp.on{opacity:1}
+.cp.k2{font:400 25px/1.25 var(--ds)}.mx.ply .cp,.mx.old .cp,.mx.idle:not(.wt) .cp{grid-area:dk;align-self:end;margin-bottom:2px}.mx .mx-bt:has(.lt.on,.pz.hit.on) .cp,.mx:has(.fl.on) .cp{opacity:0}
 
 /* 큰 글자: 작은 판정은 위쪽 판, 큰 장면은 화면을 가로지르는 띠 */
 .fl{position:absolute;inset:0;visibility:hidden}.fl.on{visibility:visible}
-.fl-w{position:absolute;left:50%;top:96px;transform:translateX(-50%);background:var(--c);color:var(--i,#fff);border-radius:5px;padding:9px 30px 12px;text-align:center;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}.fl-w>*{display:block}.fl-w b{font:400 50px/1.05 var(--ds)}.fl-w span{font-size:17px;font-weight:700;padding-top:2px}
+.fl-w{position:absolute;left:50%;top:96px;transform:translateX(-50%);background:var(--c);color:var(--i,#fff);border-radius:5px;padding:9px 30px 12px;text-align:center;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}.fl-w>*{display:block}.fl-w b{font:400 50px/1.05 var(--ds);position:relative;top:.12em}.fl-w span{font-size:17px;font-weight:700;padding-top:2px}
 .fl.on .fl-w{animation:flp .22s cubic-bezier(.16,1,.3,1)}@keyframes flp{from{opacity:0;transform:translateX(-50%) scale(1.18)}}
 .fl-w.big{left:0;right:0;top:27%;transform:none;border-radius:0;padding:18px 20px 26px;box-shadow:none}.fl-w.big b{font-size:clamp(66px,11.4cqw,156px);line-height:1}.fl-w.big span{font-size:clamp(18px,2cqw,27px);padding-top:8px}
-.cel .pz,.cel .mx-dk{display:none}.fl-w.big.low{top:auto;bottom:clamp(88px,13cqh,124px);padding:12px 20px 18px}.fl-w.big.low b{font-size:clamp(56px,8.4cqw,118px)}
+.cel .pz,.cel .mx-dk{display:none}.fl-w.big.low{top:auto;bottom:clamp(20px,5cqh,56px);padding:12px 20px 18px}.fl-w.big.low b{font-size:clamp(56px,8.4cqw,118px)}
 .fl.on .fl-w.big{animation:flb .2s cubic-bezier(.3,0,.1,1)}@keyframes flb{from{transform:scaleY(0)}}.fl.on .fl-w.big b{animation:flt .34s .06s backwards cubic-bezier(.16,1,.3,1)}@keyframes flt{from{transform:scale(1.7);opacity:0}}.fl.on .fl-w.big span{animation:fls .3s .22s backwards}@keyframes fls{from{opacity:0}}
 
 /* 화면을 덮는 그림: 시작, 이닝 교대, 다시 보기, 끝 */
@@ -104,6 +105,8 @@ canvas.fc.no{background:var(--c)}
 .dq>b{display:block;font:400 36px/1.1 var(--ds)}.dq>b.y{color:#FFD257}.dq>b.g{color:#7BDC96}.dq>span{font-size:16px;font-weight:600;color:var(--hm)}
 .tg{position:relative;height:12px;border-radius:2px;margin-top:10px;background:linear-gradient(90deg,#B4362B 0 12%,#C98A12 30%,#2E9E4F 44% 56%,#C98A12 70%,#B4362B 88%)}.tg i{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#fff}.tg u{position:absolute;top:-5px;width:8px;height:22px;margin-left:-4px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px #141A17}
 .tg-l{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px;margin-top:6px}.tg-l small{font-size:14px;color:var(--hm);white-space:nowrap}.tg-l strong{white-space:nowrap}
+/* 직접 친 결과: 점수판 바로 아래에 붙는 한 칸(자리와 폭은 ui-duel.js 가 점수판에 맞춘다) */
+.dq.u.u{right:auto;min-width:0;max-width:none;padding:5px 11px 8px;text-align:left;transform:translateY(-6px);display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:0 9px}.dq.u.u.on{transform:none}.dq.u>b{font-size:23px;line-height:1.25;white-space:nowrap}.dq.u>span{font-size:14px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dq.u .tg,.dq.u .tg-l{grid-column:1/-1}.dq.u .tg{margin-top:6px;height:7px}.dq.u .tg u{top:-4px;height:15px;width:6px;margin-left:-3px}.dq.u .tg-l{display:block;font-size:14px;margin-top:6px;font-weight:600;color:var(--hm)}
 .dtp{position:absolute;left:20px;top:194px;background:var(--hb);border-radius:5px;padding:8px 14px;font-size:15px;font-weight:600;display:none}.dtp.on{display:block}
 .dcd{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:min(392px,calc(100% - 28px));max-height:calc(100% - 96px);overflow:auto;background:var(--hb);border-radius:6px;padding:0 18px 16px;display:grid;gap:11px;pointer-events:auto;font-size:15px;line-height:1.4}
 .dcd-s{display:flex;justify-content:space-between;gap:10px;background:#fff;color:#141A17;margin:0 -18px;padding:10px 18px;font-size:16px}.dcd-h{display:flex;gap:14px;align-items:flex-end}.dcd-h>div:nth-child(2),.dcd-h.n>div:first-child{flex:1}.dcd-h h2{font-size:31px}.dcd-h .mut{color:var(--hm)}
@@ -117,13 +120,13 @@ canvas.fc.no{background:var(--c)}
 
 body.inm{overflow:hidden}
 @container st (max-width:1640px){.mx-bt:has(.lt.on) .ck{display:none}
-/* 옆에 놓을 자리가 없으면 소개 자막을 조작 단추 위로 올리고 해설 자막은 반대쪽으로 비킨다 */
-.lt{max-width:min(600px,calc(100cqw - 300px));margin-bottom:66px}.mx-bt:has(.lt.r.on) .cp{grid-column:1/3;justify-self:start;max-width:min(620px,calc(100cqw - 640px))}.mx-bt:has(.lt.l.on) .cp{grid-column:2/4;justify-self:end;max-width:min(620px,calc(100cqw - 640px))}}
+/* 옆에 놓을 자리가 없으면 소개 자막을 조작 단추 위로 올린다 */
+.lt{max-width:min(600px,calc(100cqw - 300px));margin-bottom:66px}}
 @container st (max-width:1240px){.mx-bt,.mx.wt .mx-bt{grid-template-columns:minmax(0,264px) minmax(0,1fr) minmax(0,264px)}
-.lt{--pw:152px;--ph:190px;max-width:540px}.lt-f{width:132px}.lt-n{padding:8px 15px 9px}.lt-n h3{font-size:29px}.lt-n span{font-size:27px}.lt-n p{font-size:15px}.lt-s>div{padding:0 11px}.mx-bt:has(.lt.r.on) .cp,.mx-bt:has(.lt.l.on) .cp{max-width:calc(100cqw - 590px)}}
+.lt{--pw:152px;--ph:190px;max-width:540px}.lt-f{width:132px}.lt-n{padding:8px 15px 9px}.lt-n h3{font-size:29px}.lt-n span{font-size:27px}.lt-n p{font-size:15px}.lt-s>div{padding:0 11px}}
 @container st (max-width:1000px){
 /* 좁은 화면: 타자와 투수를 나란히, 조작부는 맨 아래 */
-.lt{max-width:min(560px,calc(100cqw - 20px));margin-bottom:0}.mx-bt:has(.lt.r.on) .cp{grid-column:1/3;justify-self:start;max-width:calc(100cqw - 460px)}.mx-bt:has(.lt.l.on) .cp{grid-column:1/3;justify-self:end;max-width:calc(100cqw - 180px)}
+.lt{max-width:min(560px,calc(100cqw - 20px));margin-bottom:0}
 .mx-bt,.mx.wt .mx-bt{grid-template:"pz pz" auto "cap cap" auto "bat pit" auto "dk dk" auto/minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px 10px max(10px,env(safe-area-inset-bottom))}
 .lt.l,.lt.r{grid-area:3/1/4/3;justify-self:start}.lt.r{justify-self:end}
 .bug{left:10px;top:10px}.mtl{right:10px;top:10px}.mx-dk{justify-self:stretch}.dk{justify-content:center}.dx-o{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -132,11 +135,10 @@ body.inm{overflow:hidden}
 .bug{--th:30px;--rh:30px;left:8px;top:8px;width:218px}.bg-g{grid-template-columns:minmax(0,1fr) 94px}.bg-h{font-size:13px;line-height:22px}.bg-t{padding:0 9px 0 11px}.bg-t b{font-size:19px}.bg-t strong{font-size:29px}.bg-m{gap:2px 9px}.bg-i{font-size:22px}.bg-c{font-size:19px}.bg-m .dia3{width:38px;height:27px}.bg-o i{width:9px;height:9px}.bg-p,.bg-b{font-size:14px;padding:0 9px 0 11px;grid-template-columns:16px minmax(0,1fr) auto}.bg-p small,.bg-b small{font-size:15px}.bg-b span{font-size:13px}.bg-p span{font-size:17px}
 .mtl{right:8px;top:8px;flex-direction:column}.mb{width:44px;height:44px}
 .lt,.mx-bt:has(.lt.on) .lt{--pw:124px;--ph:155px;width:calc(100cqw - 20px);max-width:none}.lt-f{width:104px}.lt-n{flex-wrap:wrap;gap:1px 8px;padding:6px 12px 7px}.lt-n h3{font-size:25px;max-width:100%;overflow:hidden;text-overflow:ellipsis}.lt-n span{font-size:23px}.lt-n p{flex:1 1 auto;font-size:14px}.lt-n em{margin-left:0}.lt-n em{font-size:13px;line-height:20px;padding:0 7px}.lt-s{padding:7px 4px 8px}.lt-s>div{padding:0 9px}.lt-s .y{font-size:13px}.lt-s dt{font-size:13px}.lt-s dd{font-size:21px}.lt-s .y+div~.d{display:none}.lt-q{padding:0 12px 9px}.lt-q span,.lt-q small{font-size:13px;line-height:21px;padding:0 7px}.lt-q small{padding:0}
-.mx-bt:has(.lt.l.on) .cp,.mx-bt:has(.lt.r.on) .cp{grid-column:1/3;justify-self:end;max-width:calc(100cqw - 138px)}
-.cp{font-size:16px;padding:8px 13px 8px 10px;gap:8px}.cp b{font-size:13px}.cp.k2 span{font-size:21px}
+.cp{font-size:16px}.cp.k2{font-size:21px}
 .pz{padding:5px 11px 6px}.pz-t{font-size:15px;gap:8px}.pz-t strong{font-size:26px}
-/* 세로 화면: 타구 기록은 얇은 가로 띠로 놓아 공을 잡는 수비수를 가리지 않는다(타자 이름은 점수판에 있다) */
-.pz.hit{justify-self:stretch;min-width:0;display:flex;align-items:center}.pz.hit h3{display:none}.pz-e{flex:1;display:flex;justify-content:space-around;padding:6px 4px 7px}.pz-e div{display:block;border:0;padding:0 5px;text-align:center;white-space:nowrap}.pz-e dt{font-size:13px;line-height:17px}.pz-e dd{font-size:22px;text-align:center}.pz-e dd small{font-size:13px}.pz.hit .zn{margin:6px 0 6px 10px}
+/* 세로 화면: 타구 기록은 맨 아래에 얇은 가로 띠로 놓아 공을 잡은 수비수를 가리지 않는다(타자 이름은 점수판에 있다) */
+.mx.ply .pz.hit,.mx.old .pz.hit{grid-area:dk;align-self:end}.pz.hit{justify-self:stretch;min-width:0;display:flex;align-items:center}.pz.hit h3{display:none}.pz-e{flex:1;display:flex;justify-content:space-around;padding:6px 4px 7px}.pz-e div{display:block;border:0;padding:0 5px;text-align:center;white-space:nowrap}.pz-e dt{font-size:13px;line-height:17px}.pz-e dd{font-size:22px;text-align:center}.pz-e dd small{font-size:13px}.pz.hit .zn{margin:6px 0 6px 10px}
 .dk{padding:4px;gap:3px}.db{flex:1 1 auto;padding:0 10px;font-size:15px}.db.go{min-width:86px}.dk-v{display:none}.db.sp1{display:inline-flex}.dk:has(.ck) .db span.w{display:none}
 .dx{padding:11px 11px 12px;gap:9px}.dx-h h3{font-size:22px}.dx-h p{flex-basis:100%;order:3;font-size:15px}.oc{min-height:56px;padding:6px 9px}.oc b{font-size:15px}.oc span,.oc i{font-size:13px}.dx-f .bt{flex:1 1 30%;padding:8px 10px}.dx-f .gr{display:none}.dx .bt.p,.dx .bt.h{min-width:0;flex:1 1 44%;font-size:19px}
 .fl-w{top:138px;padding:7px 20px 9px}.fl-w b{font-size:36px}.fl-w span{font-size:15px}.fl-w.big{top:24%;padding:14px 12px 20px}.fl-w.big b{font-size:66px}
@@ -149,15 +151,20 @@ body.inm{overflow:hidden}
 .mx.card .mx-bt{visibility:hidden}.dk-p{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.dk-h.pit{grid-template-columns:minmax(0,1fr);justify-content:stretch}.dk-h.pit.px{grid-template-columns:minmax(0,1fr) clamp(150px,43cqw,190px)}.dk-h.px .dk-x{grid-area:1/2;height:calc(clamp(150px,43cqw,190px)*1.14)}.dk-r{grid-template-columns:minmax(0,1fr) auto;grid-column:1/-1;width:100%}.dk-r .sw{min-width:0}.dk-r .dk{padding:5px}.pc3{min-height:52px;padding:4px}.pc3 b{font-size:14px;gap:5px}.pc3 em{display:none}.pc3 span{font-size:13px}.dk-h{width:100%}.dk-g.g4{grid-template-columns:1fr 1fr}
 }
 @media(pointer:coarse){.sw.b{display:grid}}
+/* 낮은 창(노트북에서 창을 줄였을 때 등): 짧은 판정은 점수판 아래 왼쪽에, 타구 표는 왼쪽 아래에 작게. 가운데 선 사람의 얼굴과 오른쪽에서 들어오는 주자를 가리지 않는다 */
+@container st (min-height:521px) and (max-height:700px) and (min-width:700px){
+.fl-w:not(.big){left:10px;top:168px;transform:none;padding:6px 22px 9px;animation-name:flq!important}.fl-w b{font-size:38px}.fl-w.big b{font-size:clamp(66px,9.4cqw,120px)}
+.pz.hit{grid-area:bat;justify-self:start;min-width:190px}.pz.hit h3{font-size:18px;padding:7px 12px 3px}.pz.hit .pz-e{padding:2px 12px 4px}.pz.hit .pz-e div{grid-template-columns:64px 1fr;gap:8px;padding:3px 0}.pz.hit .pz-e dt{font-size:14px}.pz.hit .pz-e dd{font-size:21px}
+}
 @container st (max-height:520px) and (min-width:600px){
 .bug{--th:27px;--rh:25px;left:8px;top:8px;width:208px}.bg-g{grid-template-columns:minmax(0,1fr) 90px}.bg-h{font-size:13px;line-height:20px}.bg-t{padding:0 9px 0 11px}.bg-t b{font-size:18px}.bg-t strong{font-size:26px}.bg-m{gap:1px 9px}.bg-i{font-size:19px}.bg-c{font-size:17px}.bg-m .dia3{width:34px;height:24px}.bg-o i{width:8px;height:8px}.bg-p,.bg-b{font-size:14px;padding:0 9px 0 11px;grid-template-columns:15px minmax(0,1fr) auto}.bg-p small,.bg-b small{font-size:15px}.bg-b span{font-size:13px}.bg-p span{font-size:16px}
 .mtl{top:8px;right:8px;gap:4px}.mb{width:44px;height:44px}
 .mx-bt{grid-template:". cap pz" auto "bat dk pit" auto/minmax(0,190px) minmax(0,1fr) minmax(0,190px);gap:6px 8px;padding:8px}.mx.wt .mx-bt{grid-template:"cap" auto "dk" auto/minmax(0,1fr)}
 .lt.l{grid-area:1/1/3/2}.lt.r{grid-area:1/3/3/4}.lt,.mx-bt:has(.lt.on) .lt{--pw:104px;--ph:130px;max-width:400px;margin-bottom:56px}.lt-f{width:88px}.lt-n{gap:8px;padding:5px 12px 6px}.lt-n h3{font-size:22px}.lt-n span{font-size:21px}.lt-n p{font-size:13px}.lt-n em{font-size:13px;line-height:19px;padding:0 7px}.lt-s{padding:5px 3px 6px}.lt-s>div{padding:0 9px}.lt-s .y,.lt-s dt{font-size:13px}.lt-s dd{font-size:19px}.lt-s .d dd{font-size:14px;line-height:21px}.lt-q{display:none}
-.pz{padding:4px 10px 5px}.pz-t{font-size:14px;gap:7px}.pz-t strong{font-size:22px}.pz.hit{min-width:164px}.pz h3{font-size:16px;padding:3px 10px 4px}.pz-e{padding:1px 10px 2px}.pz-e div{grid-template-columns:58px 1fr;gap:6px;padding:2px 0}.pz-e dt{font-size:13px}.pz-e dd{font-size:18px}.cp{font-size:15px;padding:6px 12px;max-width:100%}.cp.k2 span{font-size:19px}.mx-bt:has(.lt.l.on) .cp{grid-column:1/4;justify-self:end;max-width:calc(100cqw - 430px)}.mx-bt:has(.lt.r.on) .cp{grid-column:1/4;justify-self:start;max-width:calc(100cqw - 430px)}
+.pz{padding:4px 10px 5px}.pz-t{font-size:14px;gap:7px}.pz-t strong{font-size:22px}.pz.hit{min-width:164px}.pz h3{font-size:16px;padding:5px 10px 2px}.pz-e{padding:1px 10px 2px}.pz-e div{grid-template-columns:58px 1fr;gap:6px;padding:2px 0}.pz-e dt{font-size:13px}.pz-e dd{font-size:18px}.cp{font-size:15px;max-width:100%}.cp.k2{font-size:19px}
 .db{min-height:44px;padding:0 10px;font-size:15px}.db.go{min-width:84px}.dk{padding:3px}.dk-v button{min-height:44px;min-width:42px}.db span.w{display:none}
 .dx{padding:8px 10px;gap:6px}.dx-h h3{font-size:19px}.dx-h p{font-size:14px;flex:1 1 240px;order:0}.dx-o{grid-auto-flow:column;grid-template-columns:none}.oc{min-height:48px;padding:4px 8px;grid-template-columns:1fr}.oc b{font-size:14px}.oc span{font-size:13px}.oc i{display:none}.dx .bt{min-height:44px;font-size:15px;padding:6px 12px}.dx .bt.p,.dx .bt.h{font-size:18px;min-width:110px}
-/* 가로로 든 휴대전화: 선수 얼굴을 가리지 않게 점수판 아래 왼쪽에 붙인다 */.fl-w:not(.big){left:8px;top:120px;transform:none;padding:4px 18px 7px;animation-name:flq!important}@keyframes flq{from{opacity:0;transform:translateX(-14px)}}.fl-w b{font-size:32px}.fl-w.big{top:20%;padding:8px 12px 13px}.fl-w.big b{font-size:74px}
+/* 가로로 든 휴대전화: 선수 얼굴을 가리지 않게 점수판 아래 왼쪽에 붙인다 */.fl-w:not(.big){left:8px;top:120px;transform:none;padding:4px 18px 7px;animation-name:flq!important}@keyframes flq{from{opacity:0;transform:translateX(-14px)}}.fl-w b{font-size:32px}.fl-w.big{top:20%;padding:8px 12px 13px}.fl-w.big b{font-size:74px}.fl-w.big.low{bottom:10px;padding:4px 12px 8px}.fl-w.big.low b{font-size:44px}.fl-w.big.low span{font-size:16px;padding-top:2px}
 .tc-s h2{--fs:12cqw;top:4cqh}.tc-s canvas.fc{width:auto!important;height:62cqh!important}.tc-p{bottom:28cqh}.tc-s.a .tc-p{left:calc(3cqw + 190px)}.tc-s.h .tc-p{right:calc(3cqw + 190px)}.tc-p b{font-size:22px}.tc-p span{display:none}.tc-m{padding:9px 16px 11px}.tc-m b{font-size:19px}
 .hb h2{font-size:21px;padding:7px 14px}.fs-l{font-size:13px}.fs-l th,.fs-l td{padding:3px 2px}.fs-l td{font-size:16px}.fs-l tbody th{font-size:15px;padding-left:10px}.hb .fs-l{margin:3px 0}.hb-n{padding:5px 12px 0}.hb-n canvas.fc{width:44px!important;height:54px!important}.hb-n span{padding-bottom:6px}.hb-n b{font-size:16px}.hb-n small{font-size:13px}
 .en-s div{padding:6px 14px}.en-s span{font-size:24px}.en-s b{font-size:40px}.en-b{padding:0 12px;gap:10px;flex-wrap:nowrap}.en-m canvas.fc{width:58px!important;height:70px!important}.en-m>div{padding-bottom:8px}.en-m b{font-size:20px}.en-b dl{padding:6px 0;font-size:14px}.en-b .bt{margin:6px 0}

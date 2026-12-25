@@ -62,7 +62,7 @@
     if (X.d && X.d.on && hr) { this.free(X.d); X.d = null; }
     if (X[3] && (home || hr)) st.wait(hr ? 5 : 1.5).then(() => { if (!ok(X[3])) return; if (hr) X[3].a.play(C.clap, { fade: .2, loop: 1 }); else { X[3].a.play(C.wave, { fade: .2, loop: 1 }); st.wait(2.6).then(() => ok(X[3]) && X[3].a.pose(S.coach, .4)); } });
     else if (X[3] && mv.some(m => m.to === 3)) st.wait(2.2).then(() => { if (ok(X[3])) { X[3].a.pose(S.halt, .25); st.wait(2.0).then(() => ok(X[3]) && X[3].a.pose(S.coach, .5)); } });
-    if (X[1] && bat && !bat.out) st.wait(bat.to >= 2 ? 1.6 : 3.6).then(() => { if (!ok(X[1])) return; if (bat.to >= 2 && !hr) { X[1].a.pose(S.point, .25); st.wait(2).then(() => ok(X[1]) && X[1].a.play(C.clap, { fade: .3, loop: 1 })); } else X[1].a.play(C.clap, { fade: .3, loop: 1 }); });
+    if (X[1] && bat && !bat.out) st.wait(bat.to >= 2 ? 1.6 : 1.3).then(() => { /* 단타에도 손 놓고 서 있지 않는다: 2루를 가리키며 돌게 하다가 손뼉을 친다 */ if (!ok(X[1])) return; if (!hr) { X[1].a.pose(S.point, .25); st.wait(bat.to >= 2 ? 2 : 1.9).then(() => ok(X[1]) && X[1].a.play(C.clap, { fade: .3, loop: 1 })); } else X[1].a.play(C.clap, { fade: .3, loop: 1 }); });
     return hit0.call(this, ev, sp, info, late);
   };
   /* 투구 동작이 시작된 순간을 화면 쪽에 알린다(타자 소개 자막을 거두는 때) */

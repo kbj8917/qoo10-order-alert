@@ -48,8 +48,8 @@
   const ctl = H => { U.ctl(H.G); pad(H); };
   /* 투구 조준판은 조작부가 비워 둔 칸에 맞춰 그린다 */
   const pad = H => { const V = H.V, e = $('#dpad'), s = $('#mst'); if (!V || !V.is3 || H.bat || !e || !s) return; const r = e.getBoundingClientRect(), b = s.getBoundingClientRect(); V.pb = r.width > 40 ? { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height } : null; };
-  /* 결과 글과 타이밍 자 */
-  const say = (a, b, c, tg) => { const e = $('#dq'); if (!e) return; e.className = a ? 'dq on' : 'dq'; if (a) e.innerHTML = `<b class="${c || ''}">${a}</b>${b ? `<span>${b}</span>` : ''}${tg ? `<div class="tg" role="img" aria-label="${tg.t}"><i></i><u style="left:${clamp(50 + tg.v * 38, 3, 97)}%"></u></div><div class="tg-l"><small>빠름</small><strong>${tg.t}</strong><small>늦음</small></div>` : ''}`; };
+  /* 결과 글과 타이밍 자: 화면 가운데를 가리지 않게 점수판 아래에 붙여 한 칸으로 보인다 */
+  const say = (a, b, c, tg) => { const e = $('#dq'), m = $('#msb'), u = m && m.offsetWidth; if (!e) return; e.className = `dq${u ? ' u' : ''}${a ? ' on' : ''}`; if (a && u) { e.style.left = m.offsetLeft + 'px'; e.style.top = m.offsetTop + m.offsetHeight + 4 + 'px'; e.style.width = u + 'px'; } if (a) e.innerHTML = `<b class="${c || ''}">${a}</b>${b ? `<span>${b}</span>` : ''}${tg ? `<div class="tg" role="img" aria-label="${tg.t}"><i></i><u style="left:${clamp(50 + tg.v * 38, 3, 97)}%"></u></div><div class="tg-l">${tg.t}</div>` : ''}`; };
   const tip = x => { const e = $('#dt'); if (e) { e.textContent = x || ''; e.className = x ? 'dtp on' : 'dtp'; } };
   const rest = (H, ms) => new Promise(r => { if (H.abort) return r(); const f = () => { clearTimeout(t); H.wk = null; r(); }, t = setTimeout(f, ms); H.wk = f; });
   const ask = (H, ph) => new Promise(r => { if (H.abort) return r(null); H.ph = ph; H.res = v => { H.res = null; r(v); }; ctl(H); });
@@ -62,7 +62,7 @@
   A.dgo = v => { const H = U.G.du; if (H && H.res) H.res(v || 'go'); };
   A.dpt = v => { const H = U.G.du; if (H && H.ph === 'aim') { H.c = v; ctl(H); } };
   A.dibb = () => { const H = U.G.du; if (H && H.res) H.res('ibb'); };
-  A.dhelp = () => { const H = U.G.du, b = !H || H.bat; U.modal(`<div class="stk"><h2>${b ? '타격 방법' : '투구 방법'}</h2>${b ? '<p>노란 원이 줄어들어 흰 원과 겹치는 순간에 화면을 누르면 스윙합니다. 누른 자리로 방망이가 나갑니다.</p><p>난이도가 보통 이상이면 공이 들어오는 위치에도 조준 원을 맞춰야 합니다. 볼이라고 생각하면 아무것도 누르지 마세요.</p><p>스윙이 끝나면 위쪽 자에 타이밍이 표시됩니다. 가운데 초록색에 가까울수록 정타입니다.</p><p>키보드에서는 방향키로 조준하고 스페이스로 스윙합니다. 설정에서 노림수를 고르면 노릴 공만 정하고 스윙은 자동으로 합니다.</p>' : '<p>구종을 고르고 오른쪽 조준판에서 던질 곳을 누른 다음 던지기를 누르세요. 투수가 발을 내디딜 때 줄어드는 원이 검은 원과 겹칩니다. 그 순간 한 번 더 누르면 노린 곳에 정확히 들어갑니다.</p><p>빨리 누르면 공이 뜨고 늦으면 낮게 갑니다. 조준판의 붉은 칸은 타자가 강한 코스, 푸른 칸은 약한 코스입니다.</p><p>같은 공을 같은 곳에 계속 던지면 타자가 적응합니다. 빠른 공과 느린 공을 섞어 보세요.</p>'}</div>`, { cls: 'sm1' }); };
+  A.dhelp = () => { const H = U.G.du, b = !H || H.bat; U.modal(`<div class="stk"><h2>${b ? '타격 방법' : '투구 방법'}</h2>${b ? '<p>노란 원이 줄어들어 흰 원과 겹치는 순간에 화면을 누르면 스윙합니다. 누른 자리로 방망이가 나갑니다.</p><p>난이도가 보통 이상이면 공이 들어오는 위치에도 조준 원을 맞춰야 합니다. 볼이라고 생각하면 아무것도 누르지 마세요.</p><p>스윙이 끝나면 점수판 아래에 타이밍이 표시됩니다. 가운데 초록색에 가까울수록 정타입니다.</p><p>키보드에서는 방향키로 조준하고 스페이스로 스윙합니다. 설정에서 노림수를 고르면 노릴 공만 정하고 스윙은 자동으로 합니다.</p>' : '<p>구종을 고르고 오른쪽 조준판에서 던질 곳을 누른 다음 던지기를 누르세요. 투수가 발을 내디딜 때 줄어드는 원이 검은 원과 겹칩니다. 그 순간 한 번 더 누르면 노린 곳에 정확히 들어갑니다.</p><p>빨리 누르면 공이 뜨고 늦으면 낮게 갑니다. 조준판의 붉은 칸은 타자가 강한 코스, 푸른 칸은 약한 코스입니다.</p><p>같은 공을 같은 곳에 계속 던지면 타자가 적응합니다. 빠른 공과 느린 공을 섞어 보세요.</p>'}</div>`, { cls: 'sm1' }); };
 
   /* ---------- 화면 열고 닫기 ---------- */
   U.heroTurn = async G => {
@@ -80,7 +80,7 @@
         un = bind(H, st); z = bat ? await batPA(H, v0) : await pitPA(H);
       }
     } catch (e) { z = null; if (root.console) console.error(e); }
-    if (un) un(); if (H.V) H.V.stop(); G.du = null; G.hand = 0; if (U.G !== G) return null; const b2 = $('#mov'), s2 = $('#mst'), m2 = $('#mx'); if (b2) { const k = H.xl && $('#dq'); b2.innerHTML = ''; if (k) { b2.append(k); setTimeout(() => k.remove(), 1100); } } if (s2) s2.classList.remove('hand'); const fly = z && G.f && G.f.is3 && (s.seq[s.seq.length - 1] || {}).r === 'X'; if (m2) { m2.classList.remove('hand', 'card'); m2.classList.toggle('ply', !!fly); } if (!fly) U.ctl(G);
+    if (un) un(); if (H.V) H.V.stop(); G.du = null; G.hand = 0; if (U.G !== G) return null; const b2 = $('#mov'), s2 = $('#mst'), m2 = $('#mx'); if (b2) { const k = H.xl && $('#dq'); b2.innerHTML = ''; if (k) { b2.append(k); setTimeout(() => k.remove(), 1100); } } if (s2) s2.classList.remove('hand'); const fly = z && G.f && G.f.is3 && (s.seq[s.seq.length - 1] || {}).r === 'X'; if (m2) { m2.classList.remove('hand', 'card'); m2.classList.toggle('ply', !!fly); if (fly && G.rest) G.rest(); } if (!fly) U.ctl(G);
     if (H.again && !z) { if (G.f && G.f.is3) G.f.busy = false; return { again: H.again }; }
     if (!z) { z = AB.rest(s); if (G.f && G.f.is3) G.f.busy = false; H.cut = 1; } if (z.np == null) z.np = s.seq.length; H.V = null; return { z, seq: s.seq, skip: H.cut, pf: H.pf, bat };
   };

@@ -18,6 +18,14 @@
   /* 주먹 맞대기: 두 사람이 1.05m 떨어져 마주 선다 */
   { const b = (z, y) => P(S.stand, { hip: [.01, .955, .01], pel: [.03, .10, 0], spn: [.05, .05, 0], ar: [-.01, y, z], aw: [0, 1], er: [-.8, -.7, -.2] }); C.bump = clip([[0, S.stand], [.34, S.stand], [.62, b(.36, 1.22)], [.80, b(.515, 1.27)], [1.00, b(.50, 1.27)], [1.24, b(.32, 1.16)], [1.58, S.stand]]); C.bump.hd = 'fist'; C.bump.ex = [.55, .2, 0]; }
 
+  /* 코치 쪽 주먹 맞대기: 왼손은 허리에 두고 몸을 조금 숙인다. 주먹은 .515m 앞에서 만난다 */
+  { const b = (z, y) => P(S.coach || S.stand, { hip: [.01, .945, 0], pel: [.05, .06, 0], spn: [.12, .06, 0], hed: [.05, 0, 0], ar: [-.01, y, z], aw: [1, 1], er: [-.8, -.7, -.2] }), z = S.coach || S.stand; C.bumpC = clip([[0, z], [.16, z], [.44, b(.36, 1.20)], [.62, b(.515, 1.27)], [.84, b(.50, 1.27)], [1.10, b(.30, 1.10)], [1.44, z]]); C.bumpC.hd = 'fist'; C.bumpC.ex = [.35, .1, 0]; }
+  /* 손뼉 한 번: 들었다가 앞으로 내밀어 .30초에 마주친다 */
+  { const h = (y, z, o) => P(S.five, Object.assign({ ar: [-.12, y, z] }, o)); C.five = clip([[0, h(1.30, .30)], [.16, h(1.70, .26, { spn: [.02, -.06, 0] })], [.30, S.five], [.42, h(1.50, .54)], [.72, P(S.stand, {})]]); C.five.hd = 'open'; C.five.ex = [.9, .5, 0]; }
+
+  /* 끌어안고 등을 두드린다. .55m 앞에 선 사람의 등에 두 손이 닿는다 */
+  { const h = S.hug = P(S.stand, { hip: [0, .925, .05], pel: [.06, 0, 0], spn: [.14, .06, .05], hed: [.10, .30, .08], fl: [.17, .092, .10, .2, 0], fr: [-.17, .092, -.10, -.25, 0], al: [.24, 1.44, .44], ar: [-.22, 1.30, .46], aw: [1, 1], el: [1, -.25, -.1], er: [-1, -.35, -.1] }); C.hug = clip([[0, h], [.30, P(h, { spn: [.16, -.04, .02], al: [.22, 1.52, .42], ar: [-.22, 1.22, .46] })], [.60, P(h, { hip: [.03, .905, .05], ar: [-.22, 1.34, .40] })], [.90, h]]); C.hug.hd = 'open'; C.hug.ex = [1, .35, 0]; }
+
   /* ---------- 도우미 ---------- */
   /* 머리 가운데 [x, y, z] */
   const head = m => { const a = m.a, r = a.rig, k = a.sc || 1, g = G3.gh(m.x, m.y) + (m.dz || 0); if (!r || !a.mode) return [m.x, m.y, 1.66 * k + g]; const p = r.at(G4.B.HD), c = Math.cos(m.ry), s = Math.sin(m.ry); return [m.x + p[0] * c + p[2] * s, m.y - p[2] * c + p[0] * s, p[1] + .08 + g]; };
@@ -34,10 +42,19 @@
   const rail = (s, u, r) => { const a = G3.DGS, ss = lerp(a[0], a[1], u), o = G3.FOf(ss) + r; return [s * RT * (ss + o), RT * (ss - o)]; };
   const sideOf = (f, home) => ((f.st.park && f.st.park.k.hs) || 1) * (home ? 1 : -1);
   /* 난간 앞의 종이 인형을 잠깐 치운다(그 자리에 진짜 선수를 세운다). 돌려주는 함수를 부르면 제자리로 */
-  const clear = (f, s, u0, u1) => {
+  const clear = (f, s, u0, u1) => { const A = rail(s, u0, 0), B = rail(s, u1, 0); return hide(f, A, B, [s * RT, -RT], 1.5); };
+  /* A 에서 B 까지, 안쪽(n) 으로 r1 까지의 종이 인형을 감춘다 */
+  const hide = (f, A, B, n, r1) => {
     const pk = f.st.park, mt = pk && pk.dgm, e = mt && pk.g.children.find(o => o.material === mt), a = e && e.geometry.attributes.iP; if (!a) return () => { };
-    const A = rail(s, u0, 0), B = rail(s, u1, 0), l = hyp(B[0] - A[0], B[1] - A[1]) || 1, t = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], n = [s * RT, -RT], L = []; for (let i = 0; i < a.count; i++) { const x = a.getX(i) - A[0], y = -a.getZ(i) - A[1], d = x * t[0] + y * t[1], r = x * n[0] + y * n[1]; if (r > -1 && r < 1.5 && d > -.75 && d < l + .75) { L.push([i, a.getY(i)]); a.setY(i, -90); } } if (L.length) a.needsUpdate = true;
+    const l = hyp(B[0] - A[0], B[1] - A[1]) || 1, t = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], L = []; for (let i = 0; i < a.count; i++) { const x = a.getX(i) - A[0], y = -a.getZ(i) - A[1], d = x * t[0] + y * t[1], r = x * n[0] + y * n[1]; if (r > -1 && r < r1 && d > -.75 && d < l + .75) { L.push([i, a.getY(i)]); a.setY(i, -90); } } if (L.length) a.needsUpdate = true;
     return () => { for (const [i, y] of L) a.setY(i, y); if (L.length) a.needsUpdate = true; };
+  };
+
+  /* 세로 화면은 폭이 좁아 출입구나 계단 통로가 한가운데를 차지하기 쉽다. 응원석을 따라 몇 걸음씩 옮겨 보고 사람이 가장 많이 앉은 자리로 카메라를 옮긴다 */
+  const crowdAt = (pk, v) => {
+    const D = (pk.decks || [])[0]; if (!D || !D.seats) return; const dx = v.t[0] - v.p[0], dy = v.t[1] - v.p[1], l = hyp(dx, dy) || 1, t = [dy / l, -dx / l], X = [0, 2.6, -2.6, 4.6, -4.6, 6.6, -6.6], N = X.map(() => 0);
+    for (let i = 0; i < D.rows; i++) D.seats(i, (x, y, z) => { if (Math.abs(z - v.t[2] - .9) > 3) return; const a = x - v.t[0], b = y - v.t[1], u = a * t[0] + b * t[1]; if (Math.abs(a * dx / l + b * dy / l) > 9) return; for (let j = 0; j < X.length; j++) if (Math.abs(u - X[j]) < 1.5) N[j]++; });
+    let j = 0; N.forEach((n, i) => { if (n > N[j] * 1.12) j = i; }); for (const q of [v.p, v.t]) { q[0] += t[0] * X[j]; q[1] += t[1] * X[j]; }
   };
 
   /* ---------- 감독 ---------- 구단마다 지어낸 얼굴 하나. 경기 중에 처음 필요해질 때 하나씩 만든다 */
@@ -97,15 +114,15 @@
         const lk = [rnd(-1, 1), s.k === 'after' ? 9 : 17, 1.4]; stand(f, m, sd, u, .40, good ? S.stand : any([S.rail, S.rail, S.cardArm, S.hipsHand]), lk); if (good) m.a.play(C.clap, { fade: 0, loop: 1 }); else m.a.gest(any(bad ? ['shake', 'sigh', 'nose', 'cap'] : ['nod', 'nose', 'cap', 'nod', 'chest']), { sp: .9 }); m.a.tick(.12); const L = [m];
         /* 곁에 선 사람: 이미 불러 둔 다음 타자 가운데 하나 */
         if (h === s.bat) { const q = (f.s.nx || [])[1], w = q && q.id && f.men.get(`${q.id}:bat:${h ? 1 : 0}`); if (w && !w.on && w.a.ok) { stand(f, w, sd, u + .052, .42, S.rail, lk); w.a.gest('neck'); L.push(w); } }
-        track(f, L, { p: [-sd * 24, 9, 2.0], h: L.length > 1 ? .84 : .76, h1: L.length > 1 ? .76 : .66, w: L.length > 1 ? 1.25 : .98, wt: L.length > 1 ? .94 : .78, nr: 24, s: 6, ap: 1.7, k: .26 }); return () => { back(); L.forEach(q => leave(f, q)); };
+        track(f, L, { p: [-sd * 24, 9, 2.0], h: L.length > 1 ? .84 : .76, h1: L.length > 1 ? .76 : .66, w: L.length > 1 ? 1.25 : .98, wt: L.length > 1 ? .94 : .60, nr: 24, s: 6, ap: 1.7, k: f.tall ? .20 : .26 }); return () => { back(); L.forEach(q => leave(f, q)); };
       }
     },
     /* 응원석. 점수가 난 뒤에는 그 팀 쪽 */
     fans: {
       cd: 70, w: (f, s) => f.st.park && f.st.park.fanCam && (s.crowd == null || s.crowd > .3) ? s.k === 'after' ? s.runs ? 2.4 : s.hit ? .7 : .25 : 1.2 + (s.lv > 1.3 ? .8 : 0) : 0,
       go(f, s) {
-        const pk = f.st.park, d = dm(f), own = s.runs || s.hit || s.bb ? s.bat : s.k === 'after' ? !s.bat : d.fo == null ? s.bat : !d.fo, kn = s.runs ? ['fans', 'stage'] : ['stage', 'fans', 'home', 'fans'].filter(k => k !== d.fk), k = any(kn), v = pk.fanCam(k, own ? 1 : 0), T0 = f.st.time, z = Math.random() < .5 ? [1.10, .92] : [.94, 1.08], x = rnd(-.5, .5); if (!v) return 0; d.fo = own; d.fk = k; if (pk.roar && (s.runs || s.lv > 1.2)) pk.roar(own ? 1 : 0, s.runs ? 1 : .7, 3);
-        const g = () => { const u = EZ(clamp((f.st.time - T0) / 3.4, 0, 1)), q = lerp(z[0], z[1], u), h = v.h * q * (f.tall ? .80 : .86), w = v.w * q * (f.tall ? .34 : .86); return { p: v.p, t: [v.t[0] + x * u * 2, v.t[1] + x * u, v.t[2] + (u - .5) * .15 + (f.tall ? 1.5 : 0)], h, w, s: v.s || 16, ap: .8, nr: 8 }; };
+        const pk = f.st.park, d = dm(f), own = s.runs || s.hit || s.bb ? s.bat : s.k === 'after' ? !s.bat : d.fo == null ? s.bat : !d.fo, kn = s.runs ? ['fans', 'stage'] : ['stage', 'fans', 'home', 'fans'].filter(k => k !== d.fk), k = any(kn), v = pk.fanCam(k, own ? 1 : 0), T0 = f.st.time, z = Math.random() < .5 ? [1.10, .92] : [.94, 1.08], x = rnd(-.5, .5); if (!v) return 0; if (f.tall && k !== 'stage') crowdAt(pk, v); d.fo = own; d.fk = k; if (pk.roar && (s.runs || s.lv > 1.2)) pk.roar(own ? 1 : 0, s.runs ? 1 : .7, 3);
+        const g = () => { const u = EZ(clamp((f.st.time - T0) / 3.4, 0, 1)), q = lerp(z[0], z[1], u), h = v.h * q * (f.tall ? .62 : .86), w = v.w * q * (f.tall ? .27 : .86); return { p: v.p, t: [v.t[0] + x * u * 2, v.t[1] + x * u, v.t[2] + (u - .5) * .15 + (f.tall ? .9 : 0)], h, w, s: v.s || 16, ap: .8, nr: 8 }; };
         /* 낮에 그늘진 자리를 찍을 때는 실제 카메라처럼 조리개를 연다 */ const E = pk.E, nx = v.t[0] - v.p[0], ny = v.t[1] - v.p[1], nl = hyp(nx, ny), sun = E.k === 'day' && pk.sunAt ? [[5.5, 3.6], [11, 6.2]].reduce((a, q) => a + pk.sunAt(nx / nl, ny / nl, q[0], q[1], 'in') / 2, 0) : 1; if (sun < 1) f.st.r.toneMappingExposure = E.ex * lerp(2.6, 1, sun);
         f.st.cut(g()); f.st.follow(g, 3, false); return () => { f.st.r.toneMappingExposure = E.ex; };
       }
@@ -119,8 +136,8 @@
     pen: {
       cd: 170, q: 1, w: (f, s) => { const m = s.rl && f.men.get(`${s.rl.id}:pit:${s.bat ? 0 : 1}`); return m && m.a.ok && !m.on && f.penAt(!s.bat) ? s.np > .92 ? 3 : 1.6 : 0; },
       go(f, s) {
-        const e = f.penAt(!s.bat), m = f.man(s.rl, 'pit', !s.bat); if (!m.a.ok) return 0; f.use(m); m.off = false; m.halt(); m.a.relax().calm(); m.place(e.c[0] - e.t[0] * 3.2 + e.n[0] * 1.15, e.c[1] - e.t[1] * 3.2 + e.n[1] * 1.15, ang(e.t[0], e.t[1])); const a = m.a, cl = a.pitchClip(0); a.play(cl, { fade: 0, t: Math.max(0, cl.rel - 1.15), end: () => { if (m.on) { m.bake(); a.pose(S.stand, .5); } } }); f.hold(m, 't'); f.st.wait(Math.min(1.15, cl.rel)).then(() => { if (f.bl.man === m) f.ball('none'); });
-        track(f, m, { p: [e.c[0] * .42 + e.t[0] * 9, e.c[1] * .42 + e.t[1] * 9, 3.0], h: 1.10, h1: 1.0, w: 1.15, wt: .8, nr: 20, s: 8, ap: 1.2, k: .10, kf: 4, dx: e.t[0] * .38, dy: e.t[1] * .38 }); return () => { f.ball('none'); f.free(m); };
+        const e = f.penAt(!s.bat), m = f.man(s.rl, 'pit', !s.bat); if (!m.a.ok) return 0; f.use(m); m.off = false; m.halt(); m.a.relax().calm(); /* 담장의 기둥은 가운데(c)에서 2.5m 마다 선다. 내딛는 몸이 두 기둥 사이에 들도록 서고, 카메라는 담장을 똑바로 마주 본다(비스듬하면 기둥이 투수를 가린다) */ const at = (d, r) => [e.c[0] + e.t[0] * d + e.n[0] * r, e.c[1] + e.t[1] * d + e.n[1] * r], M0 = at(-2.05, 1.15), back = hide(f, at(-2.6, 0), at(.2, 0), e.n, 1.95); m.place(M0[0], M0[1], ang(e.t[0], e.t[1])); const a = m.a, cl = a.pitchClip(0); a.play(cl, { fade: 0, t: Math.max(0, cl.rel - 1.15), end: () => { if (m.on) { m.bake(); a.pose(S.stand, .5); } } }); f.hold(m, 't'); f.st.wait(Math.min(1.15, cl.rel)).then(() => { if (f.bl.man === m) f.ball('none'); });
+        track(f, m, { p: [...at(1.5, -38), 2.8], h: 1.10, h1: 1.0, w: 1.15, wt: .72, nr: 20 /* 담장에서 스무 걸음 안쪽에 선 외야수는 지나쳐 본다 */, s: 8, ap: 1.2, k: .10, kf: 4, dx: e.t[0] * .22, dy: e.t[1] * .22 }); return () => { back(); f.ball('none'); f.free(m); };
       }
     },
     /* 기다리는 야수 */
@@ -146,8 +163,8 @@
     const f = this, B0 = BASE[b], X = this.X && this.X[b], c = b !== 2 && X && X.on ? X : null, sd = b === 3 ? -1 : 1, a = m.a; m.halt(); a.calm(); a.batFree = true; if (a.bat) a.bat.visible = false; a.lkW = 0;
     if (!c) { const h = ang(-m.x, -m.y) + rnd(-.35, .35), D = 36; a.pose(any([S.hipsHand, S.stand]), 0, { br: 1 }); a.gest(any(['strap', 'helm', 'belt']), { sp: .9 }); a.lookAt(m.x > 0 ? 24 : -24, 15, 1.5, .8); a.tick(.2); track(this, m, { p: [m.x + Math.sin(h) * D, m.y - Math.cos(h) * D, 4.2], h: .98, h1: .88, w: .95, wt: .8, nr: 16, s: 8, T: T1 }); return () => { a.lkW = 0; const q = f.lead(b); m.place(q[0], q[1], ang(-q[0] * .55, (b === 2 ? 6 : 12) - q[1])); a.pose(S.hipsHand, 0); }; }
     /* 주자는 베이스를 밟고, 코치는 파울 쪽에서 마주 본다. 카메라는 홈 쪽 관중석의 낮은 자리 */
-    const fk = b === 3 ? '3B' : '1B', fm = this.F[fk]; if (fm && fm.on) { fm.halt(); fm.place(B0[0] * .80, B0[1] + 6.5, ang(-B0[0], -B0[1])); fm.a.pose(S.hipsHand, 0, { br: 1 }); } const n = [sd * RT, -RT], x = B0[0] - n[0] * .10, y = B0[1] - n[1] * .10, K = [c.x, c.y, c.ry]; m.place(x, y, ang(n[0], n[1])); c.halt(); c.a.relax(); c.nx = this.st.time + 9; c.place(x + n[0] * 1.06, y + n[1] * 1.06, ang(-n[0], -n[1])); this.X[b] = null; /* 코치의 비켜서기·공 보기(g3-people.js)를 이 화면 동안만 쉰다 */ const z = 1.6; a.lookAt(c.x, c.y, z, .8); c.a.lookAt(m.x, m.y, z, .9);
-    a.play(C.bump, { fade: 0, end: () => { if (m.on) { a.pose(S.hipsHand, .4); a.lookAt(0, 18, 1.6, .8); a.gest('strap', { sp: 1 }); } } }); c.a.play(C.bump, { fade: 0, end: () => { if (c.on) c.a.play(C.clap, { fade: .25, end: () => c.a.pose(S.hipsHand, .4) }); } }); a.tick(.16); c.a.tick(.16);
+    const fk = b === 3 ? '3B' : '1B', fm = this.F[fk]; if (fm && fm.on) { fm.halt(); fm.place(B0[0] * .80, B0[1] + 6.5, ang(-B0[0], -B0[1])); fm.a.pose(S.hipsHand, 0, { br: 1 }); } const n = [sd * RT, -RT], x = B0[0] - n[0] * .10, y = B0[1] - n[1] * .10, K = [c.x, c.y, c.ry]; /* 둘이 거울처럼 마주 서지 않게, 코치는 카메라 쪽으로 35도쯤 몸을 연다. 주먹이 만나는 자리(F)는 그대로다 */ const h = [-RT * sd, -RT], F = [x + n[0] * .53, y + n[1] * .53], cf = [-n[0] * .82 + h[0] * .57, -n[1] * .82 + h[1] * .57]; m.place(x, y, ang(n[0] + h[0] * .16, n[1] + h[1] * .16)); c.halt(); c.a.relax(); c.nx = this.st.time + 9; c.place(F[0] - cf[0] * .53, F[1] - cf[1] * .53, ang(cf[0], cf[1])); this.X[b] = null; /* 코치의 비켜서기·공 보기(g3-people.js)를 이 화면 동안만 쉰다 */ const z = 1.6; a.lookAt(c.x, c.y, z, .8); c.a.lookAt(m.x, m.y, z, .9);
+    a.play(C.bump, { fade: 0, end: () => { if (m.on) { a.pose(S.stand, .4, { br: 1 }); a.lkW = 0; a.gest('strap', { sp: 1 }); } } }); c.a.play(C.bumpC, { fade: 0, end: () => { if (c.on) { c.a.pose(S.cardArm, .5, { br: 1 }); c.a.lookAt(0, 18.4, 1.6, .8); } } }); a.tick(.16); c.a.tick(.02);
     const e = [-RT * sd + .42 * n[0], -RT + .42 * n[1]], l = hyp(e[0], e[1]), D = 38; track(this, [m, c], { p: [x + e[0] / l * D, y + e[1] / l * D, 3.8], h: .80, h1: .72, w: 1.25, wt: 1.02, nr: 17, s: 8, T: T1, k: .22, ox: -.07 });
     return () => { if (fm && fm.on) { const q = f.spot(fk); fm.place(q[0], q[1], ang(-q[0], -q[1])); } if (f.X && !f.X[b]) f.X[b] = c; a.lkW = c.a.lkW = 0; c.nx = f.st.time + 2; c.place(K[0], K[1], K[2]); c.a.pose(S.coach, 0); const q = f.lead(b); m.place(q[0], q[1], ang(-q[0] * .55, 12 - q[1])); a.batFree = false; a.pose(S.hipsHand, 0); };
   };
@@ -157,10 +174,14 @@
     const f = this, st = this.st, sd = sideOf(this, home), u0 = .40, M = [], K = (this.s.nx || []).slice(1).map(p => p && p.id && this.men.get(`${p.id}:bat:${home ? 1 : 0}`)), Z = [...K, ...(o.pals || [])].filter((m, i, A) => m && m !== who && m.a.ok && A.indexOf(m) === i && (!m.on || o.take)).slice(0, st.q > 1 ? 3 : 2), bs = mgr(this, home); if (bs && !bs.on) Z.splice(1, 0, bs); if (!who || !who.a.ok || !Z.length) return 0;
     const back = clear(this, sd, u0 - .05, u0 + .22); Z.forEach((m, i) => { stand(this, m, sd, u0 + [0, .048, .130, .176][i], .40, S.five); m.tr = m.ry = ang(-sd * RT - sd * .35, RT - .35); m.a.joy(.9); M.push(m); });
     const w = who, a = w.a; this.use(w); w.off = false; w.halt(); w.dz = 0; a.relax().calm(); a.batFree = true; if (a.bat) a.bat.visible = false; a.joy(1); a.fc[2] = 0; const A = rail(sd, u0 - .13, -.78), E = rail(sd, u0 + .42, -.80); w.place(A[0], A[1], ang(E[0] - A[0], E[1] - A[1])); w.go(E, 4.3, { ta: .02, dec: .05 }); w.tick(.02); a.tick(.05);
-    /* 난간 쪽 손을 뻗어 가장 가까운 손바닥에 댄다 */
-    const hs = sd > 0 ? 'R' : 'L', k = hs === 'L' ? 1 : -1, cl = hs === 'L' ? G4.B.LCL : G4.B.RCL; let wt = 0; a.onTick = dt => { const r = a.rig, s = a.sc || 1; let n = null, b = 9; for (const m of M) { const l = hyp(m.x - w.x, m.y - w.y), q = m.hand('R'), v = [q[0] - w.x, q[1] - w.y], c = Math.cos(w.ry), z = Math.sin(w.ry), lx = v[0] * c + v[1] * z, lz = v[0] * z - v[1] * c; if (l < b && lz > -.25 && lz < 1.0) { b = l; n = [lx, q[2], lz]; } } wt = lerp(wt, n ? clamp(1.35 - Math.abs(n[2] - .32) * 1.1, .55, 1) : .35, 1 - Math.exp(-dt * 11)); const s0 = r.at(cl + 1), g = n || [k * .52, 1.5 * s, .42]; r.arm(hs, g[0], g[1] - .02, Math.min(g[2], .60), wt, null, [s0[0] + k * .5, s0[1] - .4, s0[2] - .2]); };
+    a.onTick = this.palm(w, M, sd > 0 ? 'R' : 'L');
     const G0 = rail(sd, .55, 0), c0 = [G0[0] + sd * RT * 21 - sd * RT * 19, G0[1] + RT * 21 + RT * 19]; track(this, w, { p: [c0[0], c0[1], 1.9], h: .98, h1: .90, w: 1.3, wt: .94, nr: 14, s: 8, ap: 1.5, kf: 3.2, dx: sd * .42, dy: .42, k: .16 });
     return () => { back(); a.onTick = null; M.forEach(m => leave(f, m)); if (!o.keep) leave(f, w); };
+  };
+
+  /* w 의 손(hs)을 뻗어 M 가운데 가장 가까운 사람의 손바닥에 댄다. 자세를 입힌 다음 매번 부를 함수를 돌려준다. g 는 뻗는 힘(0~1)이고, 없으면 지나는 내내 손을 들고 있다 */
+  Q.palm = function (w, M, hs, g) {
+    const a = w.a, k = hs === 'L' ? 1 : -1, cl = hs === 'L' ? G4.B.LCL : G4.B.RCL; let wt = 0; return dt => { const e = g ? g() : 1; if (e <= 0 && wt < .02) { wt = 0; return; } const r = a.rig, s = a.sc || 1; let n = null, b = 9; for (const m of M) { const l = hyp(m.x - w.x, m.y - w.y), q = m.hand('R'), v = [q[0] - w.x, q[1] - w.y], c = Math.cos(w.ry), z = Math.sin(w.ry), lx = v[0] * c + v[1] * z, lz = v[0] * z - v[1] * c; if (l < b && lz > -.25 && lz < 1.0) { b = l; n = [lx, q[2], lz]; } } wt = lerp(wt, (n ? clamp(1.35 - Math.abs(n[2] - .32) * 1.1, .55, 1) : g ? 0 : .35) * e, 1 - Math.exp(-dt * (g ? 20 : 11))); const s0 = r.at(cl + 1), h = n || [k * .52, 1.5 * s, .42]; r.arm(hs, h[0], h[1] - .02, Math.min(h[2], .60), wt, null, [s0[0] + k * .5, s0[1] - .4, s0[2] - .2]); };
   };
 
   /* 불펜 자리: 담장 안쪽 가운데 c, 담장을 따라가는 방향 t, 담장 바깥 방향 n */
@@ -212,10 +233,10 @@
   };
   const kz = Q.kzone; Q.kzone = function (c, W, H) { if (this.wp) { if (this.st.clearOv) this.st.clearOv(); this.kw = false; const k = this.nk; this.wipeDraw(c, W, H); this.nk = k; return; } kz.call(this, c, W, H); };
 
-  /* 홈런 다시 보기: 전환 그림을 사이에 두고 중견수 뒤와 옆, 두 자리에서 느리게. on(1) 표를 띄우고 on(0) 걷는다 */
-  Q.reel = async function (ev, q, on) {
-    const st = this.st, ok = () => !this.dead; let r = null; this.busy = true; await this.wipe(() => { on(1); r = this.replay(ev, q, 2.0, 1); }); await r; if (!ok()) return;
-    await this.wipe(() => { r = this.replay(ev, q, 2.7); }); await r; if (!ok()) return; this.busy = true; await this.wipe(() => { on(0); st.sp = 1; const s = { k: 'after', runs: 1, bat: !ev.top, lv: 1 }; try { (st.park.fanCam ? SH.fans : SH.board).go(this, s, 2); } catch (e) { st.cut(this.vPitch()); } }); await st.wait(.45); this.busy = false;
+  /* 홈런 다시 보기: 전환 그림을 사이에 두고 중견수 뒤와 옆, 두 자리에서 느리게. on(1) 표를 띄우고 on(0) 걷는다. back 이 있으면 관중석 대신 그 장면으로 돌아간다(끝내기) */
+  Q.reel = async function (ev, q, on, back) {
+    const st = this.st, ok = () => !this.dead; let r = null; this.busy = true; await this.wipe(() => { if (back) st.fx.clear(); /* 엉겨 붙을 때 뿌린 꽃가루가 다시 보기에 남지 않게 */ on(1); r = this.replay(ev, q, 2.0, 1); }); await r; if (!ok()) return;
+    await this.wipe(() => { r = this.replay(ev, q, 4.4); /* 끝에 방망이 던지기까지 */ }); await r; if (!ok()) return; this.busy = true; await this.wipe(() => { on(0); st.sp = 1; if (back) { back(); return; } const s = { k: 'after', runs: 1, bat: !ev.top, lv: 1 }; try { (st.park.fanCam ? SH.fans : SH.board).go(this, s, 2); } catch (e) { st.cut(this.vPitch()); } }); await st.wait(back ? 1.2 : .45); if (!back) this.busy = false;
   };
 
   /* 경기를 시작할 때와 수비가 바뀔 때: 야수들이 자리로 뛰어가고 투수는 몸을 푼다. sec 안에 모두 자리에 선다 */

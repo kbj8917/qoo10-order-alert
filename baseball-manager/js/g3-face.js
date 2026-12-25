@@ -40,7 +40,7 @@
     const [A, C2] = F2; el((A[0] + C2[0]) / 2 + .14, (A[1] + C2[1]) / 2 - .10, .96, -.28, .62, .30, .30); g.restore();
   };
   const shot = async (p, k, team, home, pose) => {
-    const kd = KIND[k], S = G3.POSES, full = k === 'f', r = full || pose ? role(p) : 'fld', q = Object.assign({}, p, { team, role: r }), lk0 = G4.look(q), look = lk0.gls === 's' ? Object.assign({}, lk0, { gls: 0 }) : lk0; /* 초상에서는 색안경을 벗는다(얼굴이 가려진다) */ await G4.boot([look.head]);
+    const kd = KIND[k], S = G3.POSES, full = k === 'f', r = full || pose ? role(p) : 'fld', q = Object.assign({}, p, { team, role: r }), lk0 = G4.look(q), look = lk0.gls === 's' || lk0.blk && !full ? Object.assign({}, lk0, { gls: lk0.gls === 's' ? 0 : lk0.gls, blk: full ? lk0.blk : 0 }) : lk0; /* 초상에서는 색안경을 벗고(얼굴이 가려진다) 눈 밑 검은 칠도 지운다(구단 프로필 사진처럼) */ await G4.boot([look.head]);
     const a = new G3.Actor({ id: p.id, n: p.n, no: p.no, team, home, role: r, bt: p.bt === 'L' ? 'L' : 'R', th: p.th || 'R', look }); await a.up; used(a.man.H);
     if (k !== 'h' && G4.headHi) await G4.headHi(a.man.H, 1); /* 크게 보이는 초상에는 큰 얼굴 그림 */
     if (!R && !boot()) throw new Error('초상'); const w = Math.round(kd.w * kd.s), h = Math.round(kd.h * kd.s); if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
@@ -67,14 +67,21 @@
     g.save(); g.scale(1, -1); g.textAlign = 'center'; g.fillStyle = u.w; const t = u.m || ''; g.font = `${(.40 / Math.max(3.6, t.length) * 1.5).toFixed(3)}px Graduate,serif`; g.fillText(t, 0, -1.30, .34); if (p.no != null) { g.font = '.095px Graduate,serif'; g.fillText(p.no, .10, -1.17); } g.restore(); return c;
   };
   const keyOf = c => [c.dataset.f, c.dataset.k, c.dataset.t || '', c.dataset.w || '', c.dataset.p || ''].join('|');
-  const put = (c, im) => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); c.classList.toggle('pic', !!im._p); c.classList.add('ok'); };
+  /* 그림칸은 화면에 보이는 크기의 1.25배에서 2.5배 사이로 둔다(한 배에 가까우면 다시 맞추느라 흐려진다). 큰 그림을 브라우저가 한 번에 몇 분의 일로 줄이면 눈의 반짝임만 흰 점으로 남으므로, 반씩 줄여 가며 고르게 섞는다(간직하는 그림은 큰 그대로) */
+  const shown = c => { const K = KIND[c.dataset.k]; return K ? Math.max(c.clientWidth / K.w, c.clientHeight / K.h) * (root.devicePixelRatio || 1) : 1; };
+  const put = (c, im, k = shown(c)) => {
+    const K = KIND[c.dataset.k] || im; let n = 1, s = im; if (k > 0) while (n < 8 && k * n * 2 <= .8) { n *= 2; const h = document.createElement('canvas'); h.width = Math.round(K.w / n); h.height = Math.round(K.h / n); h.getContext('2d').drawImage(s, 0, 0, h.width, h.height); s = h; }
+    c.width = Math.round(K.w / n); c.height = Math.round(K.h / n); c.getContext('2d').drawImage(s, 0, 0, c.width, c.height); c.classList.toggle('pic', !!im._p); c.classList.add('ok');
+  };
+  /* 이미 그려 둔 그림이 여럿이면 크기를 한꺼번에 읽은 뒤에 옮긴다(하나씩 읽고 바꾸면 칸마다 화면 배치를 다시 계산한다) */
+  let WT = null; const putAll = (c, im) => { if (!WT) { WT = []; queueMicrotask(() => { const L = WT, K = L.map(q => shown(q[0])); WT = null; L.forEach((q, i) => put(q[0], q[1], K[i])); }); } WT.push([c, im]); };
   const step = async () => {
     let c; while ((c = Q.shift())) if (c.isConnected && !c.classList.contains('ok')) break; if (!c) { busy = false; return; } const k = keyOf(c), pump = () => { busy = false; next(); }; let im = C.get(k);
     if (!im) { const p = find(c.dataset.f); if (!p) { c.classList.add('no'); return pump(); } let tmp = 0; const t0 = Date.now(), g = [p, c.dataset.k, c.dataset.t || (p.t && FC.TEAMS[p.t] ? p.t : 'FA'), !c.dataset.w, c.dataset.p]; try { if (c.dataset.k !== 'f' && FC.Pic && FC.Pic.has(p)) { im = await FC.Pic.draw(p, KIND[c.dataset.k]).catch(() => null); if (im) im._p = 1; } if (!im) { const on = bad <= Date.now() && boot(); im = on ? await shot(...g) : flat(...g); tmp = !on && bad < Infinity; } } catch (e) { tmp = 1; /* 통신이 끊긴 동안의 그림은 간직하지 않는다. 받는 데 오래 걸려 실패했으면 20초 동안은 나머지도 평면으로 그린다 */ if (Date.now() - t0 > 900) bad = Date.now() + 2e4; try { im = flat(...g); } catch (x) { c.classList.add('no'); return pump(); } } if (!tmp) { C.set(k, im); mem += im.width * im.height * 4; while (mem > (SM ? 24e6 : 56e6) && C.size > 8) { const [k0, o] = C.entries().next().value; mem -= o.width * o.height * 4; C.delete(k0); } } }
     put(c, im); pump();
   };
   const next = () => { if (!busy && Q.length) { busy = true; requestAnimationFrame(step); } }, pump = next;
-  let io = null; const see = c => { const im = C.get(keyOf(c)); if (im) return put(c, im); io ? io.observe(c) : (Q.push(c), pump()); };
+  let io = null; const see = c => { const im = C.get(keyOf(c)); if (im) return putAll(c, im); io ? io.observe(c) : (Q.push(c), pump()); };
   /* find: 선수 번호로 선수를 찾는 함수 */
   F.init = f => {
     find = f; if (F.on) return; F.on = true; if (root.IntersectionObserver) io = new IntersectionObserver(L => { for (const e of L) if (e.isIntersecting) { io.unobserve(e.target); Q.push(e.target); } pump(); }, { rootMargin: '120px' });

@@ -29,7 +29,7 @@
     const kd = e => { const d = $('#dlg'); if (d && d.open) return; const k = e.key; if (T.kind === 'dive') { if (k === ' ' || k === 'Enter') { e.preventDefault(); if (!e.repeat) take(); } } else if (k === 'ArrowUp') { e.preventDefault(); take('go'); } else if (k === 'ArrowDown') { e.preventDefault(); take('no'); } };
     s.addEventListener('pointerdown', dn); const dk = $('#mct'); if (dk) dk.addEventListener('pointerdown', dn); document.addEventListener('keydown', kd);
     const post = st.post; if (T.kind === 'dive') st.post = (g, W, H) => { st.clearOv(); ring(T, g, W, H); }; const un = st.every(() => { if (T.kind === 'dive') return; const u = $('#clut'); if (u) u.style.width = `${clamp(1 - (x.now() - x.t0) / Math.max(.1, x.t1 - x.t0), 0, 1) * 100}%`; map(T); });
-    T.off = () => { T.off = null; un(); G.f.cov = .1; s.removeEventListener('pointerdown', dn); if (dk) dk.removeEventListener('pointerdown', dn); document.removeEventListener('keydown', kd); if (T.kind === 'dive') { st.post = post; st.clearOv(); } if (G.clu === T) G.clu = null; if (U.G === G) { s.classList.remove('hand'); mx.classList.remove('hand'); if (mx.classList.contains('ply')) $('#mct').innerHTML = ''; else U.ctl(G); } };
+    T.off = () => { T.off = null; un(); G.f.cov = .1; s.removeEventListener('pointerdown', dn); if (dk) dk.removeEventListener('pointerdown', dn); document.removeEventListener('keydown', kd); if (T.kind === 'dive') { st.post = post; st.clearOv(); } if (G.clu === T) G.clu = null; if (U.G === G) { s.classList.remove('hand'); mx.classList.remove('hand'); if (mx.classList.contains('ply')) { $('#mct').innerHTML = ''; if (G.rest) G.rest(); } else U.ctl(G); } };
   }
   /* 홈 승부가 정해졌다. 고르지 않았으면 코치가 정한 쪽을 보여 주고 조작부를 닫는다 */
   function done(T, ev) {
