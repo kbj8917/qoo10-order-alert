@@ -7,6 +7,7 @@
   G.initBody = async function () {
     if (D) return; await FC.Bin.load('m-body'); const o = FC.Bin.get('m-body'); G.initRig(o); D = o; for (const p of o.meta.parts) PARTS[p[0] + p[1]] = p;
     const f = (k, sr) => FC.Bin.img('m-body', k).then(b => { const t = new T.Texture(b); t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = lvl().aniso; t.colorSpace = sr ? T.SRGBColorSpace : T.NoColorSpace; t.needsUpdate = true; tex[k] = t; });
+    if (G.initCloth) await G.initCloth(D, PARTS); /* 천을 계산한 유니폼: js/g4-cloth.js */
     await Promise.all([f('kit_n'), f('kit_b'), f('arm_c', 1), f('arm_n'), FC.Bin.img('m-body', 'shoe').then(async b => { const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const g = c.getContext('2d'); g.translate(0, c.height); g.scale(1, -1); g.drawImage(b, 0, 0); tex.shoe = c; })]);
   };
   const st = 2 / 32767;
@@ -39,6 +40,7 @@
   /* 옷 한 벌: hat = cap | hL(왼귀) | hR | hB | none */
   G.kitGeo = function (lod, hat) {
     const key = lod + hat; if (geoC[key]) return geoC[key]; const L = lod; let names = ['jersey', 'pants', 'under', 'collar', 'belt', 'shoes', 'socks']; if (hat === 'cap') names.push('cap'); else if (hat !== 'none') { names.push('helmet'); if (hat !== 'hR') names.push('flapL'); if (hat !== 'hL') names.push('flapR'); }
+    if (G.gearOwn) names = names.filter(n => !G.gearOwn.includes(n)); /* 장비 쪽에서 그리는 부품 */
     const ps = names.map(n => PARTS[n + L] || PARTS[n + 0]); let n = 0, f = 0; for (const p of ps) { n += p[3]; f += p[5]; } const o = blank(n), idx = new Uint16Array(f), Z = new Float32Array(n); o.cl = 1; o.V = new Float32Array(n * 2); let v = 0, i = 0; for (const p of ps) { Z.fill(ZB[p[0]] || 0, v, v + p[3]); const F = fill(o, p, D, v, p[0] === 'jersey' ? cuff : null); for (let k = 0; k < F.length; k++) idx[i + k] = F[k] + v; i += F.length; v += p[3]; } const g = toGeo(o, idx); g.setAttribute('aZ', new T.BufferAttribute(Z, 1)); return geoC[key] = g;
   };
   /* --- 얼굴 --- */
@@ -59,6 +61,7 @@
     }
   }
   G.skinGeo = function (H, lod, face) {
+    if (H.v2) { H = { o: G.headGeo(H, lod, face) }; face = null; } /* 새 머리: js/g4-head.js */
     const o = H.o, hn = o.P.length / 3, ap = PARTS['arms' + (lod ? 1 : 0)], n = hn + ap[3], g = blank(n), M = [0, 1, 2, 3].map(() => new Float32Array(n * 3)), K = new Float32Array(n * 3).fill(1), idx = new Uint16Array(o.F.length + ap[5]);
     for (let i = 0; i < hn; i++) {
       for (let k = 0; k < 3; k++) { g.P[i * 3 + k] = o.P[i * 3 + k] * st; g.N[i * 3 + k] = o.N[i * 3 + k] / 127; for (let m = 0; m < 4; m++) M[m][i * 3 + k] = o['M' + m][i * 3 + k] / 127 * o.meta.ms[m]; } for (let k = 0; k < 4; k++) g.T[i * 4 + k] = o.T[i * 4 + k] / 127; g.U[i * 2] = o.UV[i * 2] / 65535 * 1.1; g.U[i * 2 + 1] = o.UV[i * 2 + 1] / 65535 * 1.1;
@@ -141,7 +144,7 @@
   G.envK = 1; G.setEnv = k => { G.envK = k; for (const m of G.men) for (const x of [m.km, m.sm]) if (x) x.envMapIntensity = k; for (const m of G.gearMats ? G.gearMats() : []) m.envMapIntensity = k; };
   /* --- 선수 한 명 --- */
   const DUM = [];
-  function skel() { const s = new T.Skeleton([]); s.bones = DUM; const n = G.NB; s.boneMatrices = new Float32Array(16 * 16 * 4); s.boneTexture = new T.DataTexture(s.boneMatrices, 16, 16, T.RGBAFormat, T.FloatType); s.boneTexture.needsUpdate = true; s.update = () => { }; s.dispose = () => s.boneTexture.dispose(); return s; }
+  function skel() { const s = new T.Skeleton([]); s.bones = DUM; const n = G.NB; s.boneMatrices = new Float32Array(32 * 16 * 4); s.boneTexture = new T.DataTexture(s.boneMatrices, 32, 16, T.RGBAFormat, T.FloatType); s.boneTexture.needsUpdate = true; s.update = () => { }; s.dispose = () => s.boneTexture.dispose(); return s; }
   G.men = new Set(); G.sunDir = new T.Vector3(-.4, .5, .75).normalize();
   class Man {
     /* s: {n,no,team,home,look,hat} */
@@ -149,7 +152,7 @@
     async load() { const H = this.H = await G.loadHead(this.s.look.head); await G.initBody(); this.build(); return this; }
     build() {
       const s = this.s, L = s.look, kit = G.kitTex(s.team, s.home), H = this.H; let nt = null; if (s.no != null || s.n) { this.ncv = document.createElement('canvas'); this.renum0(); nt = this.nt = new T.CanvasTexture(this.ncv); nt.colorSpace = T.SRGBColorSpace; nt.anisotropy = lvl().aniso; nt.premultiplyAlpha = true; }
-      this.km = kitMat(kit, nt); this.sm = skinMat(H); const ku = this.km.userData.u, su = this.sm.userData.u; ku.uFat.value = su.uFat.value = (L.fat || 0) * .045; ku.uHigh.value = L.high ? 1 : 0;
+      this.km = G.kitMat(kit, nt); this.sm = G.skinMat(H, this); const ku = this.km.userData.u, su = this.sm.userData.u; ku.uFat.value = su.uFat.value = (L.fat || 0) * .045; ku.uHigh.value = L.high ? 1 : 0;
       const tn = L.tone || [1, 1, 1]; su.uTone.value.setRGB(...tn); const li = x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4, c = i => li(H.tone[i]); su.uNeck.value.setRGB(...H.nt.map(li)); su.uArm.value.setRGB(c(0) / .533 * tn[0], c(1) / .296 * tn[1], c(2) / .209 * tn[2]);
       const col = (h, w) => { const q = new T.Color(h); return new T.Vector4(q.r, q.g, q.b, w); }; if (L.slv) su.uSlv.value = col(kit.u.u, 1); su.uSlvR.value = L.slv === 2 ? 1 : L.slv === 3 ? 2 : 0; if (s.bg) su.uGlv.value = col(s.bg, 1); if (L.beard) su.uBeard.value = col(L.beardc || '#1b1512', L.beard); su.uBlk.value = L.blk ? 1 : 0;
       this.km.envMapIntensity = this.sm.envMapIntensity = G.envK; this.setLod(0);

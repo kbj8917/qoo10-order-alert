@@ -95,8 +95,8 @@
       this.lh = s.bt === 'L'; this.lt = s.th === 'L'; this.mir = bat ? this.lh : this.lt; this.gh = this.lt ? 'R' : 'L'; this.thr = this.lt ? 'L' : 'R'; this.sc = L.h || 1;
       const m = this.man = new G.Man({ n: r === 'ump' ? '' : G.backN(s), no: r === 'ump' ? null : s.no, team: s.team, home: s.home, look: L, hat: bat ? (o.cap ? 'cap' : this.lh ? 'hR' : 'hL') : r === 'cat' ? 'none' : 'cap', bg: bat && !o.cap ? L.bgc : 0 }); this.root.add(m.obj); m.obj.visible = false; this.rig = m.rig; this.cur = m.pose; this.prv = new G.Pose(); this.tg = new G.Pose(); this.t2 = new G.Pose(); this.ca = new Float32Array(N);
       this.bl = new Blend(); this.pend = 0; this.pdt = .016; this.t = (hs % 997) / 97; this.ph = (hs % 89) / 89; this.v = 0; this.mode = null; this.lkW = this.lkC = 0; this.lk = new T.Vector3(); this.fc = [0, 0, 0, 0]; this.bk = 1 + (hs % 40) / 10; this.batFree = false; this.first = true; this.lean = 0; this.far = false; this.gy = null;
-      if (bat) { const lst = this.lh ? HLc : HR; this.hc = G.clips[L.sw && G.clips[L.sw] ? L.sw : pick(lst, hs >>> 3)]; this.hm = this.hc && (this.hc.side === 'L') !== this.lh; }
-      if (r === 'pit') { const sl = L.arm != null ? L.arm : SLOT[s.n] || 0, g = this.lt ? PL : PR, l = sl ? g[0] : (hs >>> 4) % 5 < 2 ? g[1] : g[2]; this.slot = sl; this.pc = G.clips[pick(l, hs >>> 6)]; this.pm = (this.pc.side === 'L') !== this.lt; }
+      if (bat) { const lst = this.lh ? HLc : HR; this.hc = G.clips[L.sw] || G.pickHit && L.st && typeof L.st === 'object' && G.pickHit(lst, L.st, hs) || G.clips[pick(lst, hs >>> 3)]; this.hm = this.hc && (this.hc.side === 'L') !== this.lh; }
+      if (r === 'pit') { const pt = L.pt, sl = L.arm != null ? L.arm : SLOT[s.n] || pt && { s: 1, u: 2 }[pt.slot] || 0, g = this.lt ? PL : PR, l = sl ? g[0] : (hs >>> 4) % 5 < 2 ? g[1] : g[2]; this.slot = sl; this.pc = !sl && pt && G.pickPit && G.pickPit([...g[1], ...g[2]], pt, hs) || G.clips[pick(l, hs >>> 6)]; this.pm = (this.pc.side === 'L') !== this.lt; }
       this.up = m.load().then(() => { if (this.dead) return; this.dress(); this.ok = true; m.obj.visible = true; this.push(); }).catch(() => { });
     }
     dress() {
@@ -152,7 +152,7 @@
         case 'clip': { m.t += dt * m.sp; G3.evalClip(m.c, m.t, this.ca); if (this.mod) this.mod(this.ca, dt); solve(this.ca, P, this); if (m.t >= m.c.d) { if (m.loop) m.t -= m.c.d; else if (m.end) { done = m.end; m.end = null; } } break; }
         default: { const c = this.ca; if (m.f) m.f(this.t, c); else c.set(m.p); if (this.mod) this.mod(c, dt); solve(c, P, this); if (m.br) this.breathe(P, m.br); }
       }
-      if (this.batFree) P.bat = 0; while (m.ev && m.ev.length && m.t >= m.ev[0][0]) m.ev.shift()[1](this);
+      if (this.sty) this.sty(P, m); if (this.batFree) P.bat = 0; while (m.ev && m.ev.length && m.t >= m.ev[0][0]) m.ev.shift()[1](this);
       this.lkC = lerp(this.lkC, this.lkW, 1 - Math.exp(-dt * 7)); if (this.lkC > .01) this.gaze(P);
       /* 손과 방망이의 관계를 기억해 두었다가, 섞은 뒤에 다시 맞춘다 */
       let hb = null; if (P.bat && (this.pend || this.bl.on || this.aimW)) hb = this.batRel(P);
@@ -162,7 +162,9 @@
     }
     push(dt) { if (!this.ok) return; const r = this.rig, P = this.cur, s = this.sc, m = this.man, H = this.fingers(); r.hands(H[0], H[1], dt); if (this.bat) { const v = !!P.bat && !this.batFree; this.bat.visible = v; if (v) m.placeBat([this.cur.bp[0] * s, this.cur.bp[1] * s, this.cur.bp[2] * s], this.cur.bq, s); } m.commit(this.far); }
     /* px: 화면에서의 키(실제 화소) */
-    size(px) { const m = this.man; if (!this.ok) return; const l = m.lod === 0 ? (px < 150 ? 1 : 0) : (px > 185 ? 0 : 1); this.far = l === 1; if (l !== m.lod) m.setLod(l); }
+    size(px) { const m = this.man; if (!this.ok) return;
+      if (G.headPx) G.headPx(m.H, px); /* 크게 잡힌 얼굴만 큰 그림 */
+      const l = m.lod === 0 ? (px < 150 ? 1 : 0) : (px > 185 ? 0 : 1); this.far = l === 1; if (l !== m.lod) m.setLod(l); }
     fingers() { const r = this.s.role, P = this.cur, o = ['rest', 'rest'], g = this.gh === 'L' ? 0 : 1; if (P.bat && !this.batFree) { o[0] = P.bl == null || P.bl > .5 ? 'bat' : 'rest'; o[1] = P.br == null || P.br > .5 ? 'bat' : 'rest'; } else if (this.mode && this.mode.k === 'run') o[0] = o[1] = 'fist'; else if (this.mode && this.mode.hd) o[0] = o[1] = this.mode.hd; if (r !== 'bat' && r !== 'ump') { o[g] = 'glove'; if (this.ball) o[1 - g] = 'ball'; } if (this.hs2) { o[0] = this.hs2[0] || o[0]; o[1] = this.hs2[1] || o[1]; } return o; }
     breathe(P, k) { const t = this.t, s = Math.sin(t * 1.9), a = s * .010 * k; Q.mul(P.q, 8, Q.ax(1, 0, 0, -a), 0, P.q, 8); Q.mul(P.q, 12, Q.ax(1, 0, 0, -a * 1.3), 0, P.q, 12); P.pel[1] += s * .0025 * k; P.pel[0] += Math.sin(t * .63 + this.hs) * .005 * k; }
     /* 타격 준비: 첫 장면에서 천천히 흔들린다 */
@@ -236,10 +238,12 @@
     if (p.role === 'ump' || p.team === 'UM') { head = 'u1'; tone = [1, 1, 1]; beard = 0; }
     const hf = lk ? new FC.Rng(FC.hash(head + (lk.fv || 0) + 'v')) : h, f = k => hf.g(0, k), face = [f(.55), f(.6), f(.6), f(.6), f(.5), f(.6), clamp((A.g - 1) * 5 + f(.35), -1, 1.6), f(.55)].map(x => clamp(x, -1.4, 1.5));
     const bmi = X && X.kg ? X.kg / (X.cm / 100) ** 2 : 0, fat = bmi ? clamp((bmi - 26) * (X.mus ? .06 : .16), -.4, 1.15) : clamp((A.g - 1) * 6.5, -.35, 1.1); if (bmi) face[6] = clamp((bmi - 27) * .22 + f(.2), -1, 1.5);
+    if (G.headId) head = G.headId(head, p, { age, fr, big: A.g > 1.075, lk, X }); /* 새 머리 이름으로 */
     return Object.assign({ head, tone, beard, beardc: X && X.bc || HAIR[head] || (fr ? '#231812' : '#14110f'), face, h: X && X.cm ? clamp(X.cm / 182, .89, 1.1) : A.h, fat, gls: X ? X.gls : lk ? lk.gls : age && h.p(.02) ? 1 : 0, slv: A.slv, high: X && X.head ? !!X.high || h.p(.1) : A.high, blk: X && X.blk ? 1 : A.black && h.p(.35) ? 1 : 0, glove: A.glove, bat: A.bat, elb: h.p(.55), bgc: h.pick(['#e9e9ea', '#1c1d21', '#e9e9ea', (G.uni(p.team || p.t || 'HT', true) || {}).c || '#1c1d21']), sw: A.sw, arm: A.arm }, o);
   };
   /* 자료 불러오기: 몸, 장비, 동작, 얼굴. on(0~1) 진행 */
   let BT = null; G.boot = (heads, on) => {
+    if (!heads && G.headNeed) heads = G.headNeed(); /* 새 머리: 이번 경기에 나올 얼굴만 */
     const L = heads || [...G.HEADS.k, ...G.HEADS.f, 'u1'], tot = 3 + L.length; let n = 0; const up = p => p.then(x => { n++; if (on) on(n / tot); return x; });
     if (!BT) BT = up(G.initBody()).then(() => Promise.all([up(G.initGear()), up(G.loadClips())])).then(() => { G.fixClips(); G.ok = true; }).catch(e => { BT = null; throw e; }); return BT.then(() => Promise.all(L.map(id => up(G.loadHead(id))))).then(() => { G.full = true; });
   };

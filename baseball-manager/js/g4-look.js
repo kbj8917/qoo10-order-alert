@@ -1,0 +1,68 @@
+/* 선수별 특징을 3D 선수에 입히기.
+   표(data-feat.js)에 있는 선수는 표대로, 없는 선수는 선수마다 늘 같은 값으로 정한다. 표에 없는 선수의 비율은
+   표에 있는 KBO·메이저리그 선수들에게서 나온 비율(타격 장갑, 보호대, 팔토시, 양말, 방망이 색 …)을 따른다. */
+(function (root) {
+  'use strict';
+  const FC = root.FC, G3 = FC.G3, G = FC.G4, { clamp } = FC;
+  const HC = { k: '#14110f', d: '#231812', b: '#4a3222', y: '#a9824a', r: '#6f351e', g: '#8b8781' }, W = '#f2f2f0', K = '#17181b';
+  /* 수염 종류마다의 진하기 */
+  const BD = { n: 0, w: .28, u: .5, s: .8, f: 1, g: .85, m: .85 };
+  const HK = c => { let b = 'k', m = 1e9; for (const k of 'kdbyr') { let d = 0; for (const i of [1, 3, 5]) d += (parseInt(c.slice(i, i + 2), 16) - parseInt(HC[k].slice(i, i + 2), 16)) ** 2; if (d < m) { m = d; b = k; } } return b; };
+  const lum = c => G3.lum(c), hex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+  /* 구단 색: [모자 색, 두 번째 색, 받쳐 입은 옷 색] */
+  const club = p => { const u = G.uni(p.team || p.t || 'HT', p.home == null ? true : p.home) || {}, a = hex(u.c) ? u.c : K; let b = [u.v, u.t, u.w, u.k].find(x => hex(x) && x !== a && Math.abs(lum(x) - lum(a)) > .12) || (lum(a) > .5 ? K : W); return [a, b, hex(u.u) ? u.u : a]; };
+
+  /* ---------- 표에 없는 선수의 기본값 ---------- */
+  const deflt = (p, fr, age, mlb) => {
+    const h = new FC.Rng(FC.hash((p.id || p.n || 'x') + 'ft')), [a, b, u] = club(p), acc = lum(a) > .75 || lum(a) < .1 ? b : a, o = {};
+    const two = (l, k) => h.w(l).split('/').map(x => ({ w: W, k: K, a, b, c: acc })[x]);
+    o.bg = two(mlb ? [['w/c', 42], ['c/w', 22], ['w/k', 8], ['c/b', 10], ['k/w', 6]] : [['w/c', 52], ['w/k', 18], ['c/w', 10], ['w/w', 8], ['k/w', 6]]);
+    o.shoe = two(mlb ? [['w/c', 40], ['c/w', 22], ['w/k', 12], ['k/w', 8], ['c/c', 6]] : [['w/w', 24], ['w/c', 38], ['w/k', 18], ['k/w', 10], ['c/k', 4]]);
+    o.batc = h.pick([['#c99a5e', '#c99a5e'], ['#c99a5e', '#c99a5e'], ['#d6ae74', '#1c1b1d'], ['#1d1b1c', '#c39355'], ['#1d1b1c', '#1d1b1c'], ['#6d2320', '#1c1b1d'], ['#7b4527', '#c99a5e'], ['#d8b27c', '#d8b27c']]);
+    const guard = mlb ? [[acc, 40], [K, 20], [W, 30]] : [[acc, 30], [K, 20], [W, 42], ['#e8c51e', 5]]; o.elb = h.p(mlb ? .64 : .92) ? h.w(guard) : 0; o.shin = h.p(mlb ? .42 : .74) ? o.elb && h.p(.7) ? o.elb : h.w(guard) : 0;
+    o.slv = h.w(mlb ? [[0, 16], [1, 16], [2, 18], [3, 50]] : [[0, 23], [1, 30], [2, 6], [3, 41]]); o.slvc = mlb ? h.w([[u, 70], [K, 22], [W, 8]]) : h.w([[K, 62], [u, 26], ['#8f949b', 6], [W, 6]]);
+    o.high = h.p(mlb ? .24 : .17) ? 1 : 0; o.flap = h.p(mlb ? .62 : .87) ? 1 : 0; o.chain = h.p(mlb ? .42 : .28) ? 1 : 0; o.blk = h.p(p.k === 'P' ? .02 : mlb ? .2 : .12) ? 1 : 0;
+    o.hs = fr ? h.w([[0, 3], [1, 18], [2, 36], [3, 20], [4, 8], [5, 15]]) : h.w([[1, 3], [2, age > 31 ? 62 : 50], [3, age > 31 ? 32 : 44], [4, 4], [5, 2]]);
+    o.bd = fr ? h.w([['n', age < 25 ? 34 : 18], ['w', 9], ['u', 11], ['s', 23], ['f', age < 25 ? 6 : 15], ['g', 17], ['m', 7]]) : h.w([['n', age < 27 ? 94 : 80], ['w', 9], ['u', 4], ['s', 2], ['g', .6]]);
+    const f = (l, k) => h.w(l); o.f = { shape: f([['o', 39], ['l', 22], ['r', 19], ['s', 12], ['w', 5], ['a', 3]]), cheek: f([['n', 50], ['l', 29], ['f', 21]]), eye: f(fr ? [['n', 75], ['s', 22], ['l', 3]] : [['s', 42], ['n', 56], ['l', 2]]), lid: f(fr ? [['d', 9], ['s', 1]] : [['s', 7], ['d', 3]]), brow: f([['n', 54], ['k', 30], ['t', 16]]), nose: f(fr ? [['m', 66], ['b', 29], ['n', 5]] : [['m', 76], ['n', 14], ['b', 10]]), lip: f([['n', 60], ['f', 25], ['t', 15]]), tone: fr ? f([[0, 5], [1, 54], [2, 14], [3, 16], [4, 11]]) : f([[0, 7], [1, 70], [2, 23]]), age: clamp(age, 20, 41) };
+    o.hc = fr ? o.f.tone >= 3 ? HC.k : HC[h.w([['k', 24], ['d', 30], ['b', 34], ['y', 8], ['r', 4]])] : HC[h.w([['k', 90], ['d', 6], ['b', 3]])]; o.bc = o.hc; o.hk = HK(o.hc);
+    o.st = { open: h.w(mlb ? [[.1, 58], [0, 12], [.2, 20], [.3, 7], [-.1, 3]] : [[0, 62], [.1, 24], [.2, 6], [.35, 3], [-.1, 5]]), low: clamp(.3 + h.g(0, .1), .08, .55), hand: h.w([['h', mlb ? 86 : 75], ['m', mlb ? 14 : 25]]), tilt: h.w([['d', mlb ? 69 : 55], ['u', mlb ? 26 : 44], ['f', 4]]), leg: h.w(mlb ? [['l', 59], ['s', 30], ['t', 7], ['h', 4]] : [['l', 44], ['s', 41], ['t', 8], ['h', 7]]), wag: h.f(.1, .6) };
+    o.pt = { glove: null, slot: null, kick: h.w([['n', 56], ['h', 40], ['l', 4]]), from: h.w([['w', 80], ['s', 20]]), tempo: h.w([['n', 66], ['q', 22], ['s', 12]]), slv: h.w(mlb ? [['n', 56], ['b', 38], ['g', 6]] : [['b', 70], ['n', 28], ['g', 2]]) };
+    return o;
+  };
+
+  /* ---------- 얼굴 고르기: 큰 특징이 가장 비슷한 가상의 얼굴 ---------- */
+  const SH = { rw: .35, ol: .45, sa: .35, sw: .45, ro: .6, oa: .6, la: .7, ow: .8 }, NUM = { cheek: 'lnf', eye: 'snl', lid: 'sd', brow: 'tnk', nose: 'nmb', lip: 'tnf' }, WT = { cheek: .9, eye: .8, lid: .7, brow: .7, nose: .8, lip: .5 };
+  /* 머리 색 차이, 얼굴 그림에 이미 있는 수염(b)과 선수의 수염(a)의 차이. 없는 수염은 나중에 심을 수 있어 덜 센다 */
+  const HD = { kd: .3, kb: .8, db: .5, by: .7, br: .8, yr: .8, ky: 1.6, kr: 1.5, dr: 1.2, dy: 1.3 }, BL = { n: 0, w: .15, u: .4, m: .6, g: .8, s: 1, f: 1.5 }, BC = (a, b) => { const d = BL[b] - BL[a]; return d > 0 ? d * 2.4 : -d * .5; };
+  const far = (a, b) => { let d = 0; if (a.shape && b.shape && a.shape !== b.shape) d += 1.9 * (SH[a.shape + b.shape] || SH[b.shape + a.shape] || 1); for (const k in WT) if (a[k] && b[k]) d += WT[k] * Math.abs(NUM[k].indexOf(a[k]) - NUM[k].indexOf(b[k])); if (a.tone != null && b.tone != null) d += (a.tone - b.tone) ** 2 * 1.7 + Math.abs(a.tone - b.tone) * .5; if (a.hc && b.hc && a.hc !== b.hc) d += 1.1 * (HD[a.hc + b.hc] || HD[b.hc + a.hc] || 1); if (a.bd && b.bd) d += BC(a.bd, b.bd); if (a.age && b.age) d += Math.abs(a.age - b.age) / 7; return d; };
+  /* G.LAB = { 얼굴 번호: { shape, cheek, eye, lid, brow, nose, lip, tone, age, g:'k'|'f' } }. data-heads.js 의 lab 에서 만든다 */
+  if (!G.LAB) { const a = (FC.HEADS || []).filter(h => h.lab && h.g !== 'u'); if (a.length > 3) G.LAB = Object.fromEntries(a.map(h => [h.id, Object.assign({ g: h.g }, h.lab)])); }
+  G.faceFar = far;
+  /* 고른 얼굴과 선수의 특징이 다른 만큼 얼굴형을 옮긴다: [턱 너비, 턱 끝, 광대, 코 높이, 코 너비, 눈썹뼈, 볼살, 길이] */
+  const FS = { r: [.25, -.2, 0, 0, 0, 0, .55, -.75], o: [0, 0, 0, 0, 0, 0, 0, 0], l: [-.2, .4, 0, .1, -.1, 0, -.25, 1], s: [1, .3, .1, 0, 0, .1, .1, -.1], a: [-.3, .4, .8, .2, -.1, .1, -.5, .2], w: [.55, 0, 1, -.2, .25, 0, .35, -.55] };
+  const vec = f => { const v = (FS[f.shape] || FS.o).slice(); v[6] += { l: -.7, f: .85 }[f.cheek] || 0; v[4] += { n: -.75, b: .9 }[f.nose] || 0; v[3] += { n: .3, b: -.2 }[f.nose] || 0; v[5] += { k: .35, t: -.25 }[f.brow] || 0; if (f.age) { v[6] += clamp((f.age - 28) / 24, -.3, .5); } return v; };
+  G.faceVec = (f, lab, h) => { const a = vec(f), b = vec(lab), k = h ? () => h.g(0, .32) : () => 0; return a.map((x, i) => clamp((x - b[i]) * .85 + k(), -1.4, 1.5)); };
+  G.pickHead = (p, f, fr) => {
+    const L = G.LAB; if (!L) return null; const own = FC.FACE && FC.FACE[p.id]; if (own && L[own]) return own; const g = fr ? 'f' : 'k', h = new FC.Rng(FC.hash((p.id || p.n || 'x') + 'hd')); let best = null, bd = 1e9; for (const id in L) if (L[id].g === g) { const d = far(f, L[id]) + h.f(0, 1.5); if (d < bd) { bd = d; best = id; } } return best;
+  };
+
+  /* ---------- 입히기 ---------- */
+  const look0 = G.look;
+  G.look = (p, o = {}) => {
+    const L = look0(p); if (p.role === 'ump' || p.team === 'UM') { const A = FC.HEADS || [], u = A.filter(h => h.g === 'u'), w = u.length ? u : A.filter(h => h.g === 'k' && h.lab && h.lab.age > 26); /* 심판 얼굴이 따로 없으면 나이 든 얼굴로 */ if (w.length) L.head = w[FC.hash(p.id || 'u') % w.length].id; return Object.assign(L, o); } const lk = p.lk, X = !lk && FC.lookOf && FC.lookOf(p), F = lk ? null : FC.featOf && FC.featOf(p), mlb = !!p.mlb || (FC.MID && FC.MID.includes(p.team || p.t));
+    const fr = X && X.head ? X.head[0] === 'f' : p.fr === 1 || !!(p.frn || p.imp), age = (F && F.f && F.f.age) || (p.by ? 2026 - p.by : 28), D = deflt(p, fr, age, mlb), get = k => F && F[k] != null ? F[k] : D[k];
+    const f = Object.assign({}, D.f); if (F && F.f) for (const k in F.f) if (F.f[k] != null && F.f[k] !== '-') f[k] = F.f[k]; if (X && !F && X.tone != null && !fr) f.tone = clamp(X.tone, 0, 2); f.hc = get('hc') && f.hc || (F && F.hc ? HK(F.hc) : D.hk); f.bd = F && F.bd ? F.bd : X && X.beard ? 'f' : D.bd; L.f = f;
+    if (!lk) { const id = G.pickHead(p, f, fr); if (id) { L.head = id; const bm = X && X.kg && X.cm ? X.kg / (X.cm / 100) ** 2 : 0; L.face = G.faceVec(f, G.LAB[id], new FC.Rng(FC.hash((p.id || p.n || 'x') + 'fv'))); if (bm) L.face[6] = clamp(L.face[6] * .6 + (bm - 27) * .13, -1.2, 1.5); const t = G.LAB[id].tone, dt = f.tone != null && t != null ? clamp(f.tone - t, -1.5, 1.5) : 0, k = Math.pow(.86, dt); L.tone = [k, k * (dt > 0 ? .985 : 1), k * (dt > 0 ? .965 : 1.01)]; } }
+    Object.assign(L, { bg: get('bg'), shoe: get('shoe'), batc: F && F.bat || D.batc, slvc: get('slvc') || D.slvc, chain: get('chain') || 0 }); L.bgc = L.bg[0]; L.bat = L.batc[0];
+    L.elb = F ? (F.elb != null ? F.elb : D.elb) : D.elb; L.shin = F ? (F.shin != null ? F.shin : D.shin) : D.shin; L.slv = get('slv') || 0; L.flap = get('flap') ? 1 : 0; L.high = get('high') ? 1 : 0; L.blk = get('blk') ? 1 : 0; L.gls = F ? F.gls || 0 : X && X.gls ? 'c' : L.gls ? 'c' : 0;
+    L.hs = get('hs'); if (L.hs == null) L.hs = 2; L.hairc = get('hc') || HC.k; const bd = get('bd') || 'n', tb = X && X.beard ? X.beard : 0; L.bdt = F && F.bd ? F.bd : tb ? tb >= .8 ? 'f' : tb >= .5 ? 's' : 'u' : bd; L.beard = F && F.bd ? BD[F.bd] : X ? tb : BD[bd]; L.beardc = get('bc') || L.hairc;
+    L.st = Object.assign({}, D.st, F && F.st); L.pt = Object.assign({}, D.pt, F && F.pt); for (const k in L.pt) if (L.pt[k] === '-' || L.pt[k] == null) L.pt[k] = D.pt[k]; for (const k in L.st) if (L.st[k] === '-' || L.st[k] == null) L.st[k] = D.st[k];
+    if (F && F.pt && F.pt.glove) L.glove = F.pt.glove; if (p.k === 'P') { const s = L.pt.slv; L.slv = s === 'b' ? 3 : s === 'g' ? 1 : s === 't' ? 2 : 0; }
+    if (lk) { /* 직접 만든 선수의 얼굴: 예전 저장에 적힌 얼굴 이름은 새 얼굴 가운데 늘 같은 하나로 바꾼다 */
+      const H = (FC.HEADS || []).filter(h => h.g !== 'u'), sk = lk.skin == null ? 1 : lk.skin; if (H.length > 3 && !H.some(h => h.id === L.head)) { const l = H.filter(h => h.g === (sk >= 4 ? 'f' : 'k')); if (l.length) L.head = l[FC.hash((lk.head || 'x') + (lk.fv || 0)) % l.length].id; }
+      const lab = G.LAB && G.LAB[L.head]; if (lab && lab.tone != null && sk < 4) { const dt = clamp([.3, 1, 1.8, 2.6][sk] - lab.tone, -1.5, 1.8), k = Math.pow(.86, dt); L.tone = [k, k * (dt > 0 ? .985 : 1), k * (dt > 0 ? .965 : 1.01)]; } }
+    if (lk) { /* 선수 모드에서 직접 고른 값이 먼저다 */ if (lk.glove) L.glove = lk.glove; if (lk.bat) { L.bat = lk.bat; L.batc = [lk.bat, K]; } if (lk.high != null) L.high = lk.high ? 1 : 0; if (lk.black != null) L.blk = lk.black ? 1 : 0; L.gls = lk.gls ? 'c' : 0; L.beard = [0, .35, 1][lk.beard || 0]; L.bdt = ['n', 'u', 'f'][lk.beard || 0]; L.beardc = L.hairc = HC.k; }
+    return Object.assign(L, o);
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

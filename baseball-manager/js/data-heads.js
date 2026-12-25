@@ -1,0 +1,25 @@
+/* 얼굴 목록(자동으로 만든 표). g 무리(k 동아시아, f 그 밖). 모두 이미지 생성 모델로 지어낸 얼굴이고 실제 사람이 아니다 */
+(function () { const FC = window.FC = window.FC || {}; FC.HEADS = [
+{"id":"nb11","g":"f","lab":{"shape":"s","cheek":"n","eye":"n","lid":"d","brow":"n","nose":"b","lip":"f","tone":4,"age":28,"bd":"g","hs":2,"hc":"k"}},
+{"id":"nb12","g":"f","lab":{"shape":"l","cheek":"l","eye":"n","lid":"d","brow":"k","nose":"b","lip":"f","tone":3,"age":30,"bd":"m","hs":5,"hc":"k"}},
+{"id":"nk01","g":"k","lab":{"shape":"o","cheek":"n","eye":"n","lid":"s","brow":"n","nose":"m","lip":"n","tone":1,"age":27,"bd":"n","hs":2,"hc":"k"}},
+{"id":"nk02","g":"k","lab":{"shape":"r","cheek":"n","eye":"s","lid":"s","brow":"n","nose":"b","lip":"n","tone":1,"age":23,"bd":"n","hs":2,"hc":"k"}},
+{"id":"nk03","g":"k","lab":{"shape":"s","cheek":"n","eye":"n","lid":"s","brow":"k","nose":"m","lip":"n","tone":2,"age":30,"bd":"u","hs":1,"hc":"k"}},
+{"id":"nk11","g":"k","lab":{"shape":"o","cheek":"n","eye":"n","lid":"s","brow":"t","nose":"m","lip":"n","tone":1,"age":22,"bd":"n","hs":3,"hc":"k"}},
+{"id":"nk12","g":"k","lab":{"shape":"s","cheek":"f","eye":"s","lid":"s","brow":"n","nose":"b","lip":"n","tone":3,"age":36,"bd":"w","hs":1,"hc":"k"}},
+{"id":"nk13","g":"k","lab":{"shape":"o","cheek":"n","eye":"n","lid":"d","brow":"n","nose":"m","lip":"f","tone":0,"age":27,"bd":"n","hs":3,"hc":"k"}},
+{"id":"nk14","g":"k","lab":{"shape":"r","cheek":"f","eye":"s","lid":"s","brow":"t","nose":"b","lip":"n","tone":1,"age":31,"bd":"n","hs":2,"hc":"k"}},
+{"id":"nk15","g":"k","lab":{"shape":"o","cheek":"n","eye":"n","lid":"s","brow":"n","nose":"m","lip":"f","tone":1,"age":25,"bd":"w","hs":3,"hc":"k"}},
+{"id":"nk16","g":"k","lab":{"shape":"l","cheek":"n","eye":"s","lid":"d","brow":"n","nose":"b","lip":"n","tone":3,"age":40,"bd":"u","hs":2,"hc":"k"}},
+{"id":"nl02","g":"f","lab":{"shape":"s","cheek":"n","eye":"n","lid":"d","brow":"k","nose":"b","lip":"f","tone":3,"age":31,"bd":"f","hs":1,"hc":"k"}},
+{"id":"nl11","g":"f","lab":{"shape":"o","cheek":"n","eye":"n","lid":"d","brow":"k","nose":"b","lip":"f","tone":2,"age":29,"bd":"s","hs":1,"hc":"k"}},
+{"id":"nl12","g":"f","lab":{"shape":"o","cheek":"n","eye":"n","lid":"d","brow":"k","nose":"m","lip":"n","tone":1,"age":32,"bd":"f","hs":3,"hc":"k"}},
+{"id":"nl13","g":"f","lab":{"shape":"l","cheek":"l","eye":"n","lid":"d","brow":"n","nose":"m","lip":"f","tone":3,"age":22,"bd":"n","hs":5,"hc":"k"}},
+{"id":"nl14","g":"f","lab":{"shape":"r","cheek":"f","eye":"n","lid":"d","brow":"k","nose":"b","lip":"f","tone":2,"age":33,"bd":"g","hs":1,"hc":"k"}},
+{"id":"nl15","g":"f","lab":{"shape":"s","cheek":"n","eye":"n","lid":"d","brow":"n","nose":"b","lip":"f","tone":4,"age":30,"bd":"g","hs":1,"hc":"k"}},
+{"id":"nl16","g":"f","lab":{"shape":"l","cheek":"l","eye":"n","lid":"d","brow":"n","nose":"m","lip":"n","tone":2,"age":27,"bd":"s","hs":5,"hc":"k"}},
+{"id":"nw11","g":"f","lab":{"shape":"s","cheek":"n","eye":"n","lid":"d","brow":"t","nose":"m","lip":"t","tone":1,"age":29,"bd":"s","hs":2,"hc":"y"}},
+{"id":"nw12","g":"f","lab":{"shape":"o","cheek":"n","eye":"n","lid":"d","brow":"t","nose":"m","lip":"t","tone":0,"age":32,"bd":"f","hs":2,"hc":"r"}},
+{"id":"nw13","g":"f","lab":{"shape":"l","cheek":"l","eye":"n","lid":"d","brow":"n","nose":"m","lip":"n","tone":0,"age":24,"bd":"u","hs":3,"hc":"d"}},
+{"id":"nw14","g":"f","lab":{"shape":"r","cheek":"n","eye":"n","lid":"d","brow":"n","nose":"m","lip":"t","tone":0,"age":36,"bd":"f","hs":0,"hc":"d"}}
+]; })();

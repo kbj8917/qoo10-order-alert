@@ -33,8 +33,8 @@
 - 메이저리그 선수는 [Dugout Nightly](https://dugoutnightly.com)(CC BY 4.0)의 2026 기록, [Lahman Baseball Database](https://sabr.org/lahman-database/)(CC BY-SA 3.0)의 2024~2025 기록과 신상, [Chadwick Register](https://github.com/chadwickbureau/register)(ODC-BY 1.0), [Statcast 투구 자료](https://huggingface.co/datasets/Jensen-holm/statcast-era-pitches)(MIT)를 다시 집계해 만들었습니다. `js/data-mlb.js`는 CC BY-SA 3.0입니다. KBO와의 수준 차이는 추정한 값입니다.
 - 등번호, 나이, 수비와 주력, 잠재력, 구종 구성, 일부 연봉, 군 복무 여부는 추정값이거나 게임을 위한 설정입니다. 실제와 다를 수 있습니다.
 - 신인, 새 외국인 선수, 감독과 구단 직원은 모두 가상 인물입니다.
-- 선수 얼굴은 실제 얼굴을 본뜨지 않은 가상의 얼굴입니다. 키와 체격, 피부 톤, 수염, 안경 같은 특징만 대략 맞췄고 일부는 추정입니다. KBO 유니폼은 2026 시즌 영상을 보며 색과 배치를 맞춰 새로 그렸고, 메이저리그 유니폼과 야구장은 색과 특징만 살려 단순하게 만들었습니다. 구단 로고 파일과 후원사 표시는 쓰지 않았습니다.
-- 사람 모형은 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)(MIT)를 고쳐 만들었습니다.
+- 선수와 관중의 얼굴은 모두 이미지 생성 모델(FLUX.2 [klein] 4B)로 지어낸 사람의 얼굴이며 실제 선수의 사진을 쓰거나 본뜨지 않았습니다. 널리 알려진 얼굴형, 체격, 피부 톤, 수염, 머리 모양, 안경, 장비 색 같은 특징만 대략 맞췄고 일부는 추정입니다. KBO 유니폼은 2026 시즌 영상을 보며 색과 배치를 맞춰 새로 그렸고, 메이저리그 유니폼과 야구장은 색과 특징만 살려 단순하게 만들었습니다. 구단 로고 파일과 후원사 표시는 쓰지 않았습니다.
+- 머리 모형은 [ICT-FaceKit](https://github.com/USC-ICT/ICT-FaceKit)(MIT), 몸 모형은 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)(MIT)를 고쳐 만들었습니다. 하늘·흙·잔디의 바탕은 Poly Haven과 ambientCG의 CC0 자료입니다. 자세한 조건은 [LICENSES.md](LICENSES.md)에 있습니다.
 - 투구와 타격 동작은 [The OpenBiomechanics Project](https://openbiomechanics.org)(Driveline Baseball)의 기록을 바꾼 것입니다. **CC BY-NC-SA 4.0이라 비영리로만 쓸 수 있고**, 원본에는 프로 스포츠 단체와 금융 분석 회사 관계자의 사용을 막는 조건이 더 붙어 있습니다. 전문은 [LICENSES.md](LICENSES.md)에 있습니다.
 - 달리기와 걷기 등은 [CMU 모션캡처 자료](http://mocap.cs.cmu.edu)를 바꾼 것입니다.
 - 관중과 타구 소리는 [FSD50K](https://zenodo.org/records/4060432)에 실린 CC0 녹음을 편집했습니다. 녹음한 이는 eeease, djnicke, benfree, FoolBoyMedia, jasinski, HowardV, phmiller42, blaukreuz, casemundy, Anthousai, newagesoup, stomachache, SoundCollectah입니다.

@@ -4,7 +4,7 @@
 
 ## 사람 모형 — Microsoft Rocketbox (MIT)
 
-- 쓰인 곳: `m3/h-*.js`, `m3/m-body.js`, `m3/m-gear.js`, `m3/m-park.js`(관중 그림)
+- 쓰인 곳: `m3/m-body.js`(몸과 손), `m3/m-cloth.js`(옷을 재단할 때 쓴 몸의 바탕), `m3/m-park.js`(관중 그림)
 - 원본: https://github.com/microsoft/Microsoft-Rocketbox , 변환본 https://github.com/ch-bas/rocketbox-threejs
 - 바꾼 점: 머리, 몸, 옷을 야구 유니폼에 맞게 다시 만들고 뼈대와 텍스처를 새로 짰습니다.
 
@@ -18,6 +18,38 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## 얼굴의 바탕 모형 — ICT-FaceKit (MIT)
+
+- 쓰인 곳: `m3/m-head.js`, `m3/h-n*.js` (머리와 목의 점 배치, 표정, 이와 혀)
+- 원본: https://github.com/USC-ICT/ICT-FaceKit (USC Institute for Creative Technologies)
+- 바꾼 점: 점 수를 줄이고 그림판(UV)을 새로 짰으며, 목과 머리통을 게임의 몸과 모자에 맞추고 지어낸 얼굴 그림에 맞춰 모양을 바꿨습니다.
+- 얼굴 그림은 모두 이미지 생성 모델로 지어낸 사람입니다. 실제 사람의 사진은 쓰지 않았습니다.
+- 만들 때 쓴 도구(파일에는 들어 있지 않음): MediaPipe Face Landmarker·Selfie Segmenter (Google, Apache-2.0), meshoptimizer (Arseny Kapoulkine, MIT)
+
+```
+MIT License
+
+Copyright (c) 2020 USC Institute for Creative Technologies
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ## 투구·타격 동작 — The OpenBiomechanics Project (CC BY-NC-SA 4.0 + 추가 제한)
@@ -36,12 +68,37 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - BVH 변환: Bruce Hahne (cgspeed). 받은 곳: https://github.com/una-dinosauria/cmu-mocap
 
+## 야구 글러브 — kaymanv, "Baseball Glove FBX Hp" (CC BY 4.0)
+
+- 쓰인 곳: `m3/m-gtx.js`의 글러브(몸통과 끈)
+- 원본: https://sketchfab.com/3d-models/e7c74c594c4044c5aac71dd3c19fb6e5 , 라이선스: https://creativecommons.org/licenses/by/4.0/
+- 바꾼 점: 손 모양에 맞게 휘고 면 수를 줄였으며, 굴곡과 그늘을 그림으로 구웠습니다. 웹(그물) 세 가지는 새로 만들었습니다.
+- 모자, 헬멧, 보호대, 신발, 미트, 마스크, 허리띠, 방망이, 공은 이 게임을 위해 직접 만든 형상이며 실제 상표를 쓰지 않습니다. 장비에 적힌 후원사와 상표(BARAM 등)는 지어낸 것입니다.
+## 지어낸 얼굴·관중·풍경 그림 — FLUX.2 [klein] 4B (Apache-2.0)
+
+- 쓰인 곳: `m3/h-*.js`(선수와 심판의 얼굴 살결), `m3/m-crowd.js`(관중), `m3/s-bg-*.js`(구장 밖 풍경)
+- Images generated with FLUX.2 [klein] 4B (Black Forest Labs, Apache-2.0): https://huggingface.co/black-forest-labs/FLUX.2-klein-4B . 돌린 것은 Intel의 int8 변환본(https://huggingface.co/OpenVINO/FLUX.2-klein-4B-int8-ov , Apache-2.0)이고, 글을 읽는 모델은 Qwen3-4B(Apache-2.0)입니다.
+- 그림에 나오는 사람과 장소는 모두 지어낸 것입니다. 실제 선수, 관중, 구장의 사진을 넣어 만들지 않았습니다.
+- 모델 라이선스: https://www.apache.org/licenses/LICENSE-2.0 (모델 파일은 들어 있지 않습니다)
+
+## 하늘 사진 (`m3/s-day*.js`, `m3/s-dusk*.js`, `m3/s-night.js`) — Poly Haven (CC0 1.0)
+
+- "Kloofendal 48d Partly Cloudy", "Kloofendal 38d Partly Cloudy", "Kloppenheim 06", "Belfast Sunset", "Evening Road 01"의 하늘 부분(pure sky), https://polyhaven.com/hdris
+- 바꾼 점: 하늘만 남겨 줄이고 밝기를 게임에 맞췄습니다.
+
 ## 유니폼 글자의 바탕 글꼴 (SIL Open Font License 1.1)
 
 - 쓰인 곳: `js/g4-word.js`
 - Oleo Script, Lobster, Yesteryear, Graduate, Alfa Slab One, Damion, Sancreek, New Rocker, Fugaz One — https://github.com/google/fonts
 - 라이선스 전문: https://openfontlicense.org . 글꼴 파일은 들어 있지 않습니다.
 - 글자 모양을 새로 고쳐 그린 것이며 구단의 공식 로고 파일은 쓰지 않았습니다.
+
+## 그라운드 표면 (`m3/m-ground.js`) — 모두 CC0 1.0
+
+- 흙의 잔무늬와 높낮이: Poly Haven "Baseball Playground"(Guillaume Monsergent, https://polyhaven.com/a/baseball_playground), "Red Sand"(Rohit Seervi, https://polyhaven.com/a/red_sand), "Damp Sand"(eye-candy.xyz, https://polyhaven.com/a/damp_sand). 받은 곳: https://huggingface.co/datasets/hanshuo123i/polyhaven-textures-1k
+- 잔디의 잔무늬: ambientCG "Grass005"(https://ambientcg.com/view?id=Grass005), "Grass008"(https://ambientcg.com/view?id=Grass008). 받은 곳: https://huggingface.co/datasets/nyuuzyou/ambientcg
+- 바꾼 점: 빛과 그림자를 걷어 내고 무늬가 이어지게 다시 짜서 흙 고르개 자국, 스파이크 자국, 흙덩이를 얹었습니다. 타석·마운드·누 둘레의 자국, 석회 줄, 잔디 잎, 인조잔디 글자는 직접 만들었습니다.
+- 라이선스: https://creativecommons.org/publicdomain/zero/1.0/
 
 ## 메이저리그 선수 기록 (`js/data-mlb.js`는 CC BY-SA 3.0)
 

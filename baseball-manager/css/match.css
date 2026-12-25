@@ -6,7 +6,7 @@
 .mx-st>canvas{position:absolute!important;inset:0;width:100%!important;height:100%!important}
 .g3c{z-index:0}.g3o{z-index:1;pointer-events:none}
 .mv{position:absolute;inset:0;z-index:2;pointer-events:none}.mv button,.mv a{pointer-events:auto}
-canvas.fc{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 66%,#fff),var(--c));border-radius:9px;flex:none;object-fit:cover}
+canvas.fc{background:radial-gradient(95% 80% at 50% 36%,#fbfcfc 0,color-mix(in srgb,var(--c) 5%,#e3e7ea) 52%,color-mix(in srgb,var(--c) 14%,#aab4bc) 100%);border-radius:9px;flex:none;object-fit:cover}
 canvas.fc.no{background:var(--c)}
 .mx canvas.fc{background:none;border-radius:0}
 

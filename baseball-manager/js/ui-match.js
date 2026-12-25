@@ -10,7 +10,7 @@
   const keep = (e, h) => { const a = document.activeElement, k = a && e.contains(a) && a.dataset.a ? [a.dataset.a, a.dataset.v || ''] : null; e.innerHTML = h; if (k) { const b = [...e.querySelectorAll(`[data-a="${k[0]}"]`)].find(x => (x.dataset.v || '') === k[1]); if (b && !b.disabled) b.focus({ preventScroll: true }); } };
   U.use3 = () => !!(G3 && G3.Show && !U.no3 && U.opt.gfx !== '2d' && G3.ok());
   /* 3D 자료 불러오기. 이미 있으면 바로 끝난다 */
-  U.load3 = on => U.use3() ? FC.G4.boot(null, on).catch(() => { U.no3 = 1; U.toast('3D 자료를 불러오지 못해 간단한 화면으로 진행합니다.'); }) : Promise.resolve();
+  U.load3 = (on, hs) => U.use3() ? FC.G4.boot(hs || null, on).catch(() => { U.no3 = 1; U.toast('3D 자료를 불러오지 못해 간단한 화면으로 진행합니다.'); }) : Promise.resolve();
 
   const OFF = [['', '강공'], ['bunt', '번트'], ['steal', '도루'], ['hnr', '치고 달리기'], ['agg', '초구부터'], ['wait', '기다리기']], DEF = [['', '평소대로'], ['atk', '정면 승부'], ['cau', '유인구'], ['ibb', '고의4구'], ['in', '전진 수비']];
   const LV = 2.1; /* 승부처로 보는 상황 중요도 */
@@ -35,9 +35,9 @@
       const mk = () => {
         if (!live(G)) return res();
         if (U.use3()) { try { G.f = new G3.Show(el, { home: g.h.id, away: g.a.id, park: g.park, time: G.tod, crowd: G.crowd, on: (k, d) => onEv(G, k, d) }); G.f.st.setQ(U.opt.gfx); G.f.st.onlost = () => { U.toast('그래픽 연결이 끊겨 간단한 화면으로 바꿉니다.'); U.opt.gfx = '2d'; flat(G, el); }; } catch (e) { flat(G, el); } } else flat(G, el);
-        U.clean.push(() => { if (G.f) G.f.stop(); }); if (G.v) board(G); else snap(G); scene(G); paint(G); requestAnimationFrame(() => requestAnimationFrame(res));
+        U.clean.push(() => { if (G.f) G.f.stop(); }); if (G.v) board(G); else snap(G); scene(G); paint(G); (G.f.warm ? G.f.warm() : Promise.resolve()).then(() => requestAnimationFrame(() => requestAnimationFrame(res)));
       };
-      set('#mfs', titleCard(G)); $('#mfs').className = 'fs on ti3'; U.load3(p => { const e = $('#ldb'); if (e) e.style.width = Math.round(p * 100) + '%'; }).then(() => setTimeout(mk, 60));
+      set('#mfs', titleCard(G)); $('#mfs').className = 'fs on ti3'; U.load3(p => { const e = $('#ldb'); if (e) e.style.width = Math.round(p * 100) + '%'; }, U.use3() && FC.G4.headsOf ? FC.G4.headsOf(g) : null).then(() => setTimeout(mk, 60));
     });
     el.addEventListener('click', e => { if (e.target.closest('button,a,[data-a]')) return; if (G.f && G.f.is3 && !G.wait && !G.hand) G.f.st.hur = 4; }); paint(G);
     /* 마우스를 잠시 쓰지 않으면 조작 단추를 감춘다. 멈춰 있거나 손가락으로 쓰는 기기에서는 감추지 않는다 */
@@ -66,7 +66,7 @@
   const RC = { B: '#2E9E4F', L: '#E0A100', S: '#E0A100', F: '#D9772B', X: '#2F6FD0', H: '#D63B31' };
   U.zoneSvg = (seq, w = 104, m = 1) => { /* m: 투수가 보는 방향(중계 화면), 아니면 포수 쪽 */ const X = x => 52 + x * (m ? -26 : 26), Y = y => 60 - y * 33, n = seq.length; return `<svg class="zn" width="${w}" height="${Math.round(w * 1.17)}" viewBox="0 0 104 122" role="img" aria-label="투구 ${n}개의 위치"><rect x="26" y="27" width="52" height="66" fill="var(--zf,#fff)" stroke="var(--zl,#5B645D)" stroke-width="1.8"/><path d="M43.3 27v66M60.7 27v66M26 49h52M26 71h52" stroke="var(--zl,#5B645D)" stroke-opacity=".3"/><path d="M38 107h28l-3 6-11 5-11-5z" fill="var(--zl,#5B645D)" fill-opacity=".35"/>${seq.map((q, i) => { const l = i === n - 1, x = clamp(X(q.x), 8, 96), y = clamp(Y(q.y), 8, 113); return `<circle cx="${x}" cy="${y}" r="${l ? 8.6 : 6.8}" fill="${RC[q.r]}" fill-opacity="${l ? 1 : .55}" ${l ? 'stroke="#fff" stroke-width="1.6"' : ''}/><text x="${x}" y="${y + 3.6}" font-size="${l ? 10.5 : 9}" font-weight="700" text-anchor="middle" fill="#fff">${i + 1}</text>`; }).join('')}</svg>`; };
   const pz = G => {
-    if (is3(G)) G.f.kl = G.seq; const e = $('#mpz'); if (!e) return; const q = G.seq[G.seq.length - 1], E = G.E, y = q && (FC.PITCH[q.c] || {}), b = G.cur && G.cur.b, t = G.cur && T_(G.cur.bs.id); if (!G.seq.length && !E) { e.className = 'pz'; return; } e.className = `pz on${E ? ' hit' : ''}`; const row = (n, v, u) => `<div><dt>${n}</dt><dd>${v}<small>${u}</small></dd></div>`;
+    if (is3(G)) G.f.kl = G.seq; const e = $('#mpz'); if (!e) return; const q = G.seq[G.seq.length - 1], E = G.E, y = q && (FC.PITCH[q.c] || {}), b = G.cur && G.cur.b, t = G.cur && T_(G.cur.bs.id); if (!G.seq.length && !E) { e.className = 'pz'; return; } lower(G); /* 공이 들어오기 시작하면 선수 소개 자막은 걷는다(해설 자막과 구속 표시가 겹치지 않게) */ e.className = `pz on${E ? ' hit' : ''}`; const row = (n, v, u) => `<div><dt>${n}</dt><dd>${v}<small>${u}</small></dd></div>`;
     e.innerHTML = `${is3(G) ? '' : U.zoneSvg(G.seq, 88, !(G.hero && G.cur && G.cur.b.id === G.hero))}${E ? `${b ? `<h3 style="--c:${t.c};--i:${t.ink}">${esc(b.n)}</h3>` : ''}<dl class="pz-e">${q ? row(y.n || '직구', q.v, 'km/h') : ''}${row('타구 속도', E.v, 'km/h')}${row('발사각', E.a, '도')}${E.d > 40 ? row('비거리', `<span id="pzd">${G.fly == null ? E.d : G.fly}</span>`, 'm') : ''}</dl>` : `<div class="pz-t"><i style="background:${y.c || '#999'}"></i>${y.n || '직구'}<strong>${q.v}<small>km/h</small></strong><span>${Tx.RN[q.r]}</span></div>`}`;
   };
   /* 타구가 날아가는 동안 거리를 함께 센다. 담장 근처까지 가는 공은 크게 보여 준다 */
@@ -181,7 +181,7 @@
   const sit = G => { const g = G.g, st = g.fld.pst; return { inn: g.inn, d: g.bat.r - g.fld.r, p2: !!(g.bs[1] || g.bs[2]), n: g.bs.filter(Boolean).length, L: lefty(G), sp: st && st.start }; };
   const onEv = (G, k, d) => {
     if (!live(G) || G.skip) return; const v = G.v, q = G.q, us = G.side || G.hside, home = !v.top;
-    if (G.flx && /^(land|over|catch|wall|miss)$/.test(k)) G.flx(); if (k === 'rel') lower(G); else if (k === 'whiff') Snd.whiff(); else if (k === 'mitt') Snd.mitt(q && q.v); else if (k === 'go') Snd.cheer(.4);
+    if (G.flx && /^(land|over|catch|wall|miss)$/.test(k)) G.flx(); if (k === 'wind' || k === 'rel') lower(G); else if (k === 'whiff') Snd.whiff(); else if (k === 'mitt') Snd.mitt(q && q.v); else if (k === 'go') Snd.cheer(.4);
     else if (k === 'foul') { Snd.bat(-.6); put(G, q); Snd.sigh2(); } else if (k === 'hbp') { put(G, q); Snd.sigh(.5); }
     else if (k === 'call') { put(G, q); Snd.call(q); if (q.s >= 3) v.out = Math.min(3, v.out + 1), bug(G); }
     else if (k === 'contact') { put(G, q); clean(G, 1); G.E = d.E; far(G, d); if (G.nb) G.nb = 0; else Snd.bat(clamp((d.E.v - 110) / 60, -1, 1), d.E.v); pz(G); }
