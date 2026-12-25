@@ -68,14 +68,14 @@
     if (k !== 'h' && G4.headHi) await G4.headHi(a.man.H, 1); /* 크게 보이는 초상에는 큰 얼굴 그림 */
     if (!R && !boot()) throw new Error('초상'); const w = Math.round(kd.w * kd.s), h = Math.round(kd.h * kd.s); if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
     /* 몸은 왼쪽이나 오른쪽으로 6~17도 돌아 서고 어깨 높이도 조금 다르다. 국내 선수는 다섯에 둘, 외국 선수는 둘에 하나가 옅게 웃는다 */
-    const ry = z ? z.y + (H(2) - .5) * .28 : (H(1) < .5 ? -1 : 1) * (.10 + .20 * H(2)), kb = FC.TID && FC.TID.includes(team), sm = pose === 'joy' ? .9 : !full && H(3) < (kb ? .42 : .52) ? (kb ? .14 + .20 * H(4) : .22 + .25 * H(4)) : 0; sc.add(a.root); if (!full) { a.hs = 1; a.vk = [0, 2, 3][H(9) * 2.999 | 0]; /* 글러브가 그림 안으로 올라오지 않는 자세만 */ if (!z) a.mod = c => { c[G3.CH.spn[0] + 2] += (H(8) - .5) * .07; }; } a.at(0, 0, z && a.mir ? -ry : ry); a.first = true; if (sm) { a.fc[1] = sm; a.man.face[1] = sm; }
+    let bl = null; try { const ry = z ? z.y + (H(2) - .5) * .28 : (H(1) < .5 ? -1 : 1) * (.10 + .20 * H(2)), kb = FC.TID && FC.TID.includes(team), sm = pose === 'joy' ? .9 : !full && H(3) < (kb ? .42 : .52) ? (kb ? .14 + .20 * H(4) : .22 + .25 * H(4)) : 0; sc.add(a.root); if (!full) { a.hs = 1; a.vk = [0, 2, 3][H(9) * 2.999 | 0]; /* 글러브가 그림 안으로 올라오지 않는 자세만 */ if (!z) a.mod = c => { c[G3.CH.spn[0] + 2] += (H(8) - .5) * .07; }; } a.at(0, 0, z && a.mir ? -ry : ry); a.first = true; if (sm) { a.fc[1] = sm; a.man.face[1] = sm; }
     aim(a, kd, [(H(5) - .5) * .07, .07 * H(6) - .03, (H(7) - .5) * .11]); a.pose(z ? z.n : S.stand, 0, { br: 0 }); a.t = .4; if (z && z.ball) a.ball = 1; a.tick(.0001);
-    a.root.updateMatrixWorld(true); const B = G4.B, W = q => new T.Vector3(...q).applyMatrix4(a.root.matrixWorld), hd = W(a.rig.pt(B.HD, 0, .08, .02)), L = a.sc; let bl = null; if (a.ball) { bl = G4.ball(); a.hand(a.thr, bl.position); bl.scale.setScalar(L); sc.add(bl); }
+    a.root.updateMatrixWorld(true); const B = G4.B, W = q => new T.Vector3(...q).applyMatrix4(a.root.matrixWorld), hd = W(a.rig.pt(B.HD, 0, .08, .02)), L = a.sc; if (a.ball) { bl = G4.ball(); a.hand(a.thr, bl.position); bl.scale.setScalar(L); sc.add(bl); }
     /* 얼굴이 그림 한가운데에 오게 카메라를 옮긴다. 전신은 발을 늘 같은 자리에 두고(작은 선수는 작게 선다) 키가 큰 선수만 조금 넓게 잡는다 */
     if (full) { const X = ['HD', 'PEL', 'LHA', 'RHA', 'LFA', 'RFA', 'LTO', 'RTO'].map(i => W(a.rig.at(B[i])).x), x = (Math.min(...X) + Math.max(...X) + X[0] + X[1]) / 4, u = Math.max(0, L - 1) * .8; cam.fov = kd.f * (1 + u); cam.position.set(x + kd.p[0], kd.p[1], kd.p[2]); cam.lookAt(x + kd.t[0], kd.t[1] + u * .98, 0); }
     else { const u = 1 + (L - 1) * .7, y = v => hd.y + (v - G4.R[B.HD * 3 + 1] - .08) * u; cam.fov = kd.f; cam.position.set(hd.x + kd.p[0] * u, y(kd.p[1]), kd.p[2] * u); cam.lookAt(hd.x + kd.t[0] * u, y(kd.t[1]), 0); }
-    cam.aspect = kd.w / kd.h; cam.updateProjectionMatrix(); light(full ? 'f' : 'b'); G4.sunDir.copy(KD); R.render(sc, cam); if (bl) sc.remove(bl);
-    const c = document.createElement('canvas'); c.width = kd.w; c.height = kd.h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, w, h, 0, 0, kd.w, kd.h); tidy(g, kd.w, kd.h, full); if (full) floor(g, a, kd); a.dispose(); return c;
+    cam.aspect = kd.w / kd.h; cam.updateProjectionMatrix(); light(full ? 'f' : 'b'); G4.sunDir.copy(KD); R.render(sc, cam);
+    const c = document.createElement('canvas'); c.width = kd.w; c.height = kd.h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, w, h, 0, 0, kd.w, kd.h); tidy(g, kd.w, kd.h, full); if (full) floor(g, a, kd); return c; } finally { /* 중간에 실패해도 이 사람이 다음 초상에 남아 서 있지 않게 */ if (bl) sc.remove(bl); a.dispose(); }
   };
   const keyOf = c => [c.dataset.f, c.dataset.k, c.dataset.t || '', c.dataset.w || '', c.dataset.p || '', bad === Infinity && c.classList.contains('vsx-f') ? 1 : '' /* 초상판은 칸에 따라 크기가 다르다 */].join('|');
   /* 그림칸은 화면에 보이는 크기의 1.25배에서 2.5배 사이로 둔다(한 배에 가까우면 다시 맞추느라 흐려진다). 큰 그림을 브라우저가 한 번에 몇 분의 일로 줄이면 눈의 반짝임만 흰 점으로 남으므로, 반씩 줄여 가며 고르게 섞는다(간직하는 그림은 큰 그대로) */
@@ -87,7 +87,7 @@
     c.width = Math.round(K.w / n); c.height = Math.round(K.h / n); c.getContext('2d').drawImage(s, 0, 0, c.width, c.height); if (n > 1 && !im._p && c.dataset.k === 'h') crisp(c); c.classList.toggle('pic', !!im._p); c.classList.add('ok');
   };
   /* 그림칸을 더 만들 수 없을 만큼 메모리가 모자란 기기에서도 나머지 초상은 이어서 그린다 */
-  const set = (c, im, k) => { try { put(c, im, k); } catch (e) { c.classList.add('no'); } };
+  const set = (c, im, k) => { try { put(c, im, k); } catch (e) { later(c); } };
   /* 이미 그려 둔 그림이 여럿이면 크기를 한꺼번에 읽은 뒤에 옮긴다(하나씩 읽고 바꾸면 칸마다 화면 배치를 다시 계산한다) */
   let WT = null; const putAll = (c, im) => { if (!WT) { WT = []; queueMicrotask(() => { const L = WT, K = L.map(q => shown(q[0])); WT = null; L.forEach((q, i) => set(q[0], q[1], K[i])); }); } WT.push([c, im]); };
   /* 3D 를 쓸 수 없는 기기에는 늘, 3D 초상이 보이는 칸에 2초 안에 나오지 않으면 그동안만 미리 그려 둔 초상판(js/g4-plate.js)을 보여 준다. 판도 못 받으면 빈 칸으로 두고 3, 6, 12, 20초 뒤에 다시 해 본다. 만화 그림은 어디에도 쓰지 않는다 */
