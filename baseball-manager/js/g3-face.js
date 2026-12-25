@@ -23,7 +23,7 @@
     const pm = new T.PMREMGenerator(R), tm = R.toneMapping; R.toneMapping = T.NoToneMapping; const e = pm.fromScene(S, .02).texture; R.toneMapping = tm; pm.dispose(); S.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); return e; };
   const light = n => { const L = LI[n]; sc.environment = EV[n] || (EV[n] = env(n)); key.intensity = L.k; key.position.set(...L.p); KD.set(L.p[0], L.p[1] - 1.1, L.p[2]).normalize(); rims.forEach((l, i) => l.intensity = L.r[i]); sc.userData.re = n === 'f' ? .42 : .5; sc.userData.brim = n === 'f' ? .4 : 1; /* 전신은 주광이 높아 챙 그늘이 이미 짙다 */ };
   const boot = () => {
-    if (R || bad > Date.now()) return !!R; try { if (!G3.ok()) throw 0; const cv = document.createElement('canvas'); R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); R.toneMapping = G4 && G4.Post ? T.CustomToneMapping : T.ACESFilmicToneMapping; R.toneMappingExposure = .86; R.setPixelRatio(1); R.setClearColor(0, 0); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); R = null; for (const k in EV) delete EV[k]; /* 다음 초상 때 새로 만든다 */ }); } catch (e) { bad = G3.ok() ? Date.now() + 3e4 : Infinity; R = null; return false; }
+    if (R || bad > Date.now()) return !!R; try { if (!G3.ok()) throw 0; const cv = document.createElement('canvas'); R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); R.toneMapping = G4 && G4.Post ? T.CustomToneMapping : T.ACESFilmicToneMapping; R.toneMappingExposure = .86; R.setPixelRatio(1); R.setClearColor(0, 0); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!R || R.domElement !== cv) return; /* 이미 새것으로 바꾼 뒤에 온 옛 화면의 알림 */ R = null; for (const k in EV) delete EV[k]; /* 다음 초상 때 새로 만든다 */ }); } catch (e) { bad = G3.ok() ? Date.now() + 3e4 : Infinity; R = null; return false; }
     sc = new T.Scene(); Object.assign(sc.userData, { soft: .5, skq: 2, dsp: 1, re: .5 }); /* 초상은 늘 가까운 거리의 살결과 선명함으로 그린다(진행 중인 경기 화면의 설정을 따라가지 않게) */
     key = new T.DirectionalLight('#FFF8EE', 1.9); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); const c = key.shadow.camera; c.left = c.bottom = -1.2; c.right = c.top = 1.2; c.near = 1; c.far = 12; key.shadow.bias = -.0016; key.shadow.normalBias = .022; key.shadow.radius = 13; key.target.position.set(0, 1.1, 0); sc.add(key, key.target);
     rims = [-1, 1].map(x => { const rim = new T.DirectionalLight('#EFF4FF', 1); rim.position.set(x * 3.4, 2.7, -3); sc.add(rim); return rim; }); light('b'); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; cam = new T.PerspectiveCamera(20, 1, .1, 40); return true;
@@ -52,7 +52,7 @@
     for (let k = 0; k < L.length; k += 4) { const i = L[k]; d[i] = L[k + 1]; d[i + 1] = L[k + 2]; d[i + 2] = L[k + 3]; } if (L.length) g.putImageData(I, 0, 0);
   };
   /* 초상에 쓴 얼굴 그림은 최근 것만 그래픽 메모리에 남긴다 */
-  const LR = [], used = H => { if (!H || !H.c) return; const i = LR.indexOf(H); if (i >= 0) LR.splice(i, 1); LR.push(H); { const o = LR[LR.length - 4]; if (o && o.hi && G4.headHi) G4.headHi(o, 0); } /* 큰 그림은 방금 쓴 셋만 */ while (LR.length > (SM ? 6 : 12)) { const o = LR.shift(); if (o.hi && G4.headHi) G4.headHi(o, 0); G4.headFree ? G4.headFree(o) : o.c.dispose(); } };
+  const LR = [], used = H => { if (!H || !H.c) return; const i = LR.indexOf(H); if (i >= 0) LR.splice(i, 1); LR.push(H); { const o = LR[LR.length - 4]; if (o && o.hi && G4.headHi) G4.headHi(o, 0); } /* 큰 그림은 방금 쓴 셋만 */ while (LR.length > (SM ? 6 : 12)) { const o = LR.shift(); if (o.hi && G4.headHi) G4.headHi(o, 0); G4.headFree ? G4.headFree(o) : o.c.dispose(); if (G4.headDrop) G4.headDrop(o); } };
   /* 신발이 바닥에 닿은 그늘: 발 뼈가 놓인 자리를 그림 위로 옮겨, 그린 사람의 뒤쪽에 부드러운 타원으로 칠한다 */
   const floor = (g, a, kd) => {
     const B = G4.B, v = new T.Vector3(), M = a.root.matrixWorld, at = i => { const q = a.rig.at(i); return v.set(q[0], q[1], q[2]).applyMatrix4(M).clone(); }, pr = (x, z) => { v.set(x, 0, z).project(cam); return [(v.x + 1) / 2 * kd.w, (1 - v.y) / 2 * kd.h]; };
@@ -86,33 +86,41 @@
     const K = KIND[c.dataset.k] || im; let n = 1, s = im; if (k > 0) while (n < 8 && k * n * 2 <= .8) { n *= 2; const h = document.createElement('canvas'); h.width = Math.round(K.w / n); h.height = Math.round(K.h / n); h.getContext('2d').drawImage(s, 0, 0, h.width, h.height); s = h; }
     c.width = Math.round(K.w / n); c.height = Math.round(K.h / n); c.getContext('2d').drawImage(s, 0, 0, c.width, c.height); if (n > 1 && !im._p && c.dataset.k === 'h') crisp(c); c.classList.toggle('pic', !!im._p); c.classList.add('ok');
   };
+  /* 그림칸을 더 만들 수 없을 만큼 메모리가 모자란 기기에서도 나머지 초상은 이어서 그린다 */
+  const set = (c, im, k) => { try { put(c, im, k); } catch (e) { c.classList.add('no'); } };
   /* 이미 그려 둔 그림이 여럿이면 크기를 한꺼번에 읽은 뒤에 옮긴다(하나씩 읽고 바꾸면 칸마다 화면 배치를 다시 계산한다) */
-  let WT = null; const putAll = (c, im) => { if (!WT) { WT = []; queueMicrotask(() => { const L = WT, K = L.map(q => shown(q[0])); WT = null; L.forEach((q, i) => put(q[0], q[1], K[i])); }); } WT.push([c, im]); };
+  let WT = null; const putAll = (c, im) => { if (!WT) { WT = []; queueMicrotask(() => { const L = WT, K = L.map(q => shown(q[0])); WT = null; L.forEach((q, i) => set(q[0], q[1], K[i])); }); } WT.push([c, im]); };
   /* 3D 를 쓸 수 없는 기기에는 늘, 3D 초상이 보이는 칸에 2초 안에 나오지 않으면 그동안만 미리 그려 둔 초상판(js/g4-plate.js)을 보여 준다. 판도 못 받으면 빈 칸으로 두고 3, 6, 12, 20초 뒤에 다시 해 본다. 만화 그림은 어디에도 쓰지 않는다 */
   const args = (c, p) => [p, c.dataset.k, c.dataset.t || (p.t && FC.TEAMS[p.t] ? p.t : 'FA'), !c.dataset.w, c.dataset.p], empty = c => c.isConnected && (c._tmp || !c.classList.contains('ok')), photo = (c, p) => FC.Pic && FC.Pic.has(p);
   const plate = c => { const p = find(c.dataset.f); return F.plate && p ? F.plate.draw(...args(c, p).slice(0, 4), c) : Promise.reject(new Error('초상판')); };
-  const soon = c => { if (c._s || bad === Infinity) return; c._s = setTimeout(() => { c._s = 0; const p = find(c.dataset.f); if (!c.isConnected || c.classList.contains('ok') || !p || photo(c, p)) return; plate(c).then(im => { if (c.isConnected && !c.classList.contains('ok')) { put(c, im); c._tmp = 1; } }).catch(() => 0); }, 2000); };
+  const soon = c => { if (c._s) return; c._s = setTimeout(() => { c._s = 0; const p = find(c.dataset.f); if (!c.isConnected || c.classList.contains('ok') || !p || photo(c, p)) return; plate(c).then(im => { if (c.isConnected && !c.classList.contains('ok') && !photo(c, p)) { set(c, im); c._tmp = bad < Infinity ? 1 : 0; /* 3D 를 쓸 수 없는 기기에서는 이것이 끝 그림이다 */ } }).catch(() => 0); }, 2000); };
+  /* 넣은 사진은 이 기기에 있으므로 3D 초상의 차례를 기다리지 않고 바로 그린다. 읽지 못하면 다른 초상처럼 차례를 기다린다 */
+  let MQ = Promise.resolve(); const mine = c => { MQ = MQ.then(() => mine1(c)).catch(() => 0); };
+  const mine1 = async c => { const p = find(c.dataset.f), im = p && await FC.Pic.draw(p, KIND[c.dataset.k], (FC.TEAMS[c.dataset.t || p.t] || {}).c).catch(() => null); if (!im) { if (empty(c)) { Q.push(c); soon(c); pump(); } return; } if (!photo(c, p)) return; /* 읽는 사이에 지웠다 */ im._p = 1; keep(keyOf(c), im); if (c.isConnected) { c._tmp = 0; set(c, im); } };
+  const keep = (k, im) => { const o = C.get(k); if (o) { mem -= o.width * o.height * 4; C.delete(k); } C.set(k, im); mem += im.width * im.height * 4; while (mem > (SM ? 34e6 : 60e6) && C.size > 8) { const [k0, q] = C.entries().next().value; mem -= q.width * q.height * 4; C.delete(k0); } };
+  const go = c => { const p = find(c.dataset.f); if (p && photo(c, p)) return mine(c); Q.push(c); soon(c); };
   const later = c => { c._n = (c._n || 0) + 1; setTimeout(() => { if (empty(c)) { Q.push(c); pump(); } }, [3, 6, 12, 20][Math.min(c._n, 4) - 1] * 1000); };
   const step = async () => {
     let c; while ((c = Q.shift())) if (empty(c)) break; if (!c) { busy = false; return; } const k = keyOf(c), pump = () => { busy = false; next(); }; let im = C.get(k);
     if (!im) {
-      const p = find(c.dataset.f); if (!p) { c.classList.add('no'); return pump(); } const t0 = Date.now(); let tmp = 0;
-      try { if (photo(c, p)) { im = await FC.Pic.draw(p, KIND[c.dataset.k], (FC.TEAMS[c.dataset.t || p.t] || {}).c).catch(() => null); if (im) im._p = 1; } if (!im) { if (bad <= Date.now() && boot()) { im = await shot(...args(c, p)); if (F.plate && F.plate.idle() > 3e4) F.plate.free(); } else { tmp = bad < Infinity; if (!tmp || !c._tmp) im = await plate(c); } } }
+      const p = find(c.dataset.f); if (!p) { c.classList.add('no'); return pump(); } const t0 = Date.now(), had = photo(c, p); let tmp = 0;
+      try { if (had) { im = await FC.Pic.draw(p, KIND[c.dataset.k], (FC.TEAMS[c.dataset.t || p.t] || {}).c).catch(() => null); if (im) im._p = 1; } if (!im) { if (bad <= Date.now() && boot()) { im = await shot(...args(c, p)); if (F.plate && F.plate.idle() > 3e4) F.plate.free(); } else { tmp = bad < Infinity; if (!tmp || !c._tmp) im = await plate(c); } } }
       catch (e) { tmp = 1; /* 받는 데 오래 걸려 실패했으면 20초 동안은 나머지도 바로 초상판으로 */ if (Date.now() - t0 > 900 && bad < Infinity) bad = Date.now() + 2e4; if (!c._tmp && bad < Infinity) im = await plate(c).catch(() => null); }
-      if (tmp) { if (im && empty(c)) { put(c, im); c._tmp = 1; } later(c); return pump(); }
-      C.set(k, im); mem += im.width * im.height * 4; while (mem > (SM ? 34e6 : 60e6) && C.size > 8) { const [k0, o] = C.entries().next().value; mem -= o.width * o.height * 4; C.delete(k0); }
+      if (!!photo(c, p) !== !!had) { c._tmp = 0; if (empty(c)) go(c); return pump(); } /* 그리는 사이에 사진을 넣거나 지웠다 */
+      if (tmp) { if (im && empty(c)) { set(c, im); c._tmp = 1; } later(c); return pump(); }
+      keep(keyOf(c) /* 그리는 사이에 3D 를 쓸 수 없다는 것을 알았으면 이름이 바뀐다 */, im);
     }
-    c._tmp = 0; put(c, im); pump();
+    c._tmp = 0; set(c, im); pump();
   };
-  const next = () => { if (!busy && Q.length) { busy = true; requestAnimationFrame(step); } }, pump = next;
-  let io = null; const see = c => { const im = C.get(keyOf(c)); if (im) return putAll(c, im); io ? io.observe(c) : (Q.push(c), soon(c), pump()); };
+  const next = () => { if (!busy && Q.length) { busy = true; requestAnimationFrame(() => step().catch(() => { busy = false; next(); })); } }, pump = next;
+  let io = null; const see = c => { const im = C.get(keyOf(c)); if (im) return putAll(c, im); io ? io.observe(c) : (go(c), pump()); };
   /* find: 선수 번호로 선수를 찾는 함수 */
   F.init = f => {
-    find = f; if (F.on) return; F.on = true; if (root.IntersectionObserver) io = new IntersectionObserver(L => { for (const e of L) if (e.isIntersecting) { io.unobserve(e.target); Q.push(e.target); soon(e.target); } pump(); }, { rootMargin: '120px' });
+    find = f; if (F.on) return; F.on = true; if (root.IntersectionObserver) io = new IntersectionObserver(L => { for (const e of L) if (e.isIntersecting) { io.unobserve(e.target); go(e.target); } pump(); }, { rootMargin: '120px', scrollMargin: '160px' /* 창 안에서 내리는 목록에도 */ });
     new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; if (n.matches('canvas.fc')) see(n); else n.querySelectorAll('canvas.fc').forEach(see); } }).observe(document.body, { childList: true, subtree: true }); document.querySelectorAll('canvas.fc').forEach(see);
   };
   /* 화면의 칸이 아니라 구장 전광판에 띄울 초상(넣은 사진이 있으면 그 사진). 자막이 이미 그린 그림이면 그대로 쓴다. 다 되면 f(그림) */
-  F.board = (p, t, away, f) => { if (!F.on) return; const d = document.createElement('div'); d.hidden = true; d.innerHTML = F.html(p, 'b', { t, away }); const c = d.firstChild, im = C.get(keyOf(c)); if (im) return f(im); const m = new MutationObserver(() => { if (c.classList.contains('ok')) { m.disconnect(); d.remove(); f(C.get(keyOf(c)) || c); } else if (c.classList.contains('no')) { m.disconnect(); d.remove(); } }); m.observe(c, { attributes: true, attributeFilter: ['class'] }); document.body.append(d); Q.push(c); soon(c); pump(); };
+  F.board = (p, t, away, f) => { if (!F.on) return; const d = document.createElement('div'); d.hidden = true; d.innerHTML = F.html(p, 'b', { t, away }); const c = d.firstChild, im = C.get(keyOf(c)); if (im) return f(im); const m = new MutationObserver(() => { if (c.classList.contains('ok')) { m.disconnect(); d.remove(); f(C.get(keyOf(c)) || c); } else if (c.classList.contains('no')) { m.disconnect(); d.remove(); } }); m.observe(c, { attributes: true, attributeFilter: ['class'] }); document.body.append(d); go(c); pump(); };
   /* 사진을 넣거나 지웠을 때 그 선수의 그림칸을 다시 채운다 */
   F.redo = id => { for (const [k, o] of [...C]) if (id == null || k.startsWith(id + '|')) { mem -= o.width * o.height * 4; C.delete(k); } if (F.on) document.querySelectorAll('canvas.fc').forEach(c => { if (id == null ? FC.Pic && FC.Pic.has(find(c.dataset.f)) || c.classList.contains('pic') : c.dataset.f === String(id)) { c.classList.remove('ok', 'no'); c._tmp = 0; see(c); } }); };
   F.KIND = KIND; F.PZ = poses; F.clear = () => { C.clear(); mem = 0; }; F.get = k => C.get(k); F.shot = shot; F.boot = boot; F.studio = () => ({ R, sc, cam });

@@ -12,13 +12,14 @@
     ['derby', '홈런 더비', '아웃 일곱 개 전에 담장 넘기기', R.derby.best ? `최고 ${R.derby.best}개` : ''],
     ['chal', '명장면 도전', '승부가 갈리는 열다섯 장면', st ? `별 ${st}/${U.CH.length * 3}` : ''],
     ['run', '도장깨기', '드림팀을 뽑아 여덟 구단 꺾기', R.run.best ? `최고 ${R.run.best}승` : ''],
-    ['rec', '기록실', '직접 친 기록과 업적', U.achN()[0] ? `업적 ${U.achN().join('/')}` : '']
+    ['rec', '기록실', '직접 친 기록과 업적', U.achN()[0] ? `업적 ${U.achN().join('/')}` : ''],
+    ['pics', '선수 사진', '사진을 넣어 실제 얼굴로 바꾸기', FC.Pic.size() ? `${FC.Pic.size()}장` : '']
   ].filter(m => !/derby|run|rec/.test(m[0]) || V[m[0]]); };
   const row = (m, on) => `<button class="tm-b k-${m[0]}${on ? ' on' : ''}" data-a="tt" data-v="${m[0]}" data-k="${m[0]}"><b>${m[1]}</b><span>${m[2]}</span>${m[3] ? `<em>${m[3]}</em>` : ''}</button>`;
   const cont = () => { const m = FC.Sv.metas[0]; return m ? `<button class="tm-b go on" style="--c:${T_(m.t).c}" data-a="load" data-v="${esc(m.id)}" data-k="mgr">${Art.cap(m.t || 'FA', 44)}<b>이어하기</b><span>${esc(m.nm)}, ${m.mode === 'ply' ? '선수 모드' : '감독 모드'}<br>${U.svT(m)}</span></button>` : ''; };
   const more = () => FC.Sv.metas.length ? `<button class="bt s" data-a="svs">저장 ${FC.Sv.metas.length}개 관리</button>` : '';
-  A.tt = v => v === 'now' ? A.now() : /mgr|ply|fr/.test(v) ? A.nw(v) : U.go(v);
-  V.title = () => { const c = cont(); return `<div class="tt"><div class="tt-s" aria-hidden="true"><div class="tt-v" id="ttv"></div></div><div class="tt-b"><header class="tt-h"><h1>풀카운트 <i>27</i></h1>${lamps}</header><nav class="tm" id="tm" aria-label="시작하기"><div id="svl">${c}</div>${M().map((m, i) => row(m, !c && !i)).join('')}</nav></div><footer class="tt-f"><span id="svm">${more()}</span><button class="bt s" data-a="codein">저장 코드로 불러오기</button><button class="bt s" data-a="pics">선수 사진 넣기</button><button class="bt s" data-a="about">자료와 고지</button><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share><p>팬이 만든 비공식 게임입니다. KBO, 메이저리그, 구단, 선수와 관련이 없습니다.</p></footer></div>`; };
+  A.tt = v => v === 'now' ? A.now() : v === 'pics' ? A.pics() : /mgr|ply|fr/.test(v) ? A.nw(v) : U.go(v);
+  V.title = () => { const c = cont(); return `<div class="tt"><div class="tt-s" aria-hidden="true"><div class="tt-v" id="ttv"></div></div><div class="tt-b"><header class="tt-h"><h1>풀카운트 <i>27</i></h1>${lamps}</header><nav class="tm" id="tm" aria-label="시작하기"><div id="svl">${c}</div>${M().map((m, i) => row(m, !c && !i)).join('')}</nav></div><footer class="tt-f"><span id="svm">${more()}</span><button class="bt s" data-a="codein">저장 코드로 불러오기</button><button class="bt s" data-a="about">자료와 고지</button><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share><p>팬이 만든 비공식 게임입니다. KBO, 메이저리그, 구단, 선수와 관련이 없고, 선수 얼굴은 가상 인물입니다.</p></footer></div>`; };
   FC.Sv.on = () => { const e = $('#svl'); if (e && U.v === 'title') { const c = cont(); e.innerHTML = c; $('#svm').innerHTML = more(); if (c) pick(e.firstElementChild, true); } };
 
   /* ---------- 고르기: 마우스를 올리거나 방향키로 옮기면 뒤 장면도 바뀐다 ---------- */
@@ -64,10 +65,10 @@
         chal: async ok => { while (ok()) { set(); await turn(u => ({ p: [17 - u * 6, -25, 13.5], t: [.5, 19, 0], h: 10.6, w: 15, s: 40, ox: wide() ? .13 : 0 }), 13); } },
         run: async ok => { while (ok()) { set(); const c = line(); await turn(u => ({ p: [V0[0], V0[1] + u * 1.5, V0[2]], t: [c[0], c[1], 1.26], h: 1.46 - u * .08, w: wide() ? 1.5 : 1.30, s: 8, ap: 1.8, nr: 14, mv: 1, ox: ox(.15) }), 12); } }
       };
-      scene = { want(k) { const id = ++tk, ok = say(id); f.hid++; st.slow = st.hur = st.sp = 1; if (row && k !== 'run') row.forEach(x => f.free(x)); if (f.bl && f.bl.res) f.bl.res(); f.ball('none'); (SH[k] || SH.now)(ok).catch(() => { }); } };
+      scene = { want(k) { if (k === 'pics') k = 'run'; /* 여러 구단 선수가 나란히 선 장면을 함께 쓴다 */ const id = ++tk, ok = say(id); f.hid++; st.slow = st.hur = st.sp = 1; if (row && k !== 'run') row.forEach(x => f.free(x)); if (f.bl && f.bl.res) f.bl.res(); f.ball('none'); (SH[k] || SH.now)(ok).catch(() => { }); } };
       f.hid = f.hid || 0; scene.want(cur || 'now'); await (f.warm ? f.warm() : Promise.race([f.B.a.up, new Promise(r => setTimeout(r, 9000))])); await new Promise(r => setTimeout(r, 160)); if (gone()) return; el.classList.add('on');
       /* 손가락으로 쓰는 기기에서는 장면이 저절로 돌아간다 */
-      if (!wide() || !root.matchMedia('(hover:hover)').matches) { const ks = M().map(x => x[0]); let i2 = 0; const go = setInterval(() => { if (gone()) { clearInterval(go); return; } if (root.document.hidden) return; i2 = (i2 + 1) % ks.length; if (scene) scene.want(ks[i2]); }, 9500); }
+      if (!wide() || !root.matchMedia('(hover:hover)').matches) { const ks = M().map(x => x[0]).filter(x => x !== 'pics'); let i2 = 0; const go = setInterval(() => { if (gone()) { clearInterval(go); return; } if (root.document.hidden) return; i2 = (i2 + 1) % ks.length; if (scene) scene.want(ks[i2]); }, 9500); }
     } catch (e) { if (f) try { f.stop(); } catch (x) { /* 이미 멈춤 */ } el.classList.remove('on'); if (root.console && root.FCDEV) console.error(e); }
   }
 })(typeof window !== 'undefined' ? window : globalThis);

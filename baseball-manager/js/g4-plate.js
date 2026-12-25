@@ -113,6 +113,7 @@
   };
   /* 목걸이와 안경: 회색으로 그려 둔 것에 색을 입힌다 */
   const EX = {}, extra = async (k, col, base) => { if (!M.ex || !M.ex[k]) return null; const o = B.get('p-b'), I = EX[k] || (EX[k] = await pixels(o['x' + k])), q = G.rgb(col), J = new ImageData(new Uint8ClampedArray(I.data), I.width, I.height), d = J.data; for (let i = 0; i < d.length; i += 4) for (let n = 0; n < 3; n++) d[i + n] = d[i + n] * q[n] / base[n]; return { I: J, x: M.ex[k][0], y: M.ex[k][1] }; };
+  const wide = (I, d) => { const w = I.width + d * 2, o = new ImageData(w, I.height); if (!d) o.data.set(I.data); else for (let y = 0; y < I.height; y++) o.data.set(I.data.subarray(y * I.width * 4, (y + 1) * I.width * 4), (y * w + d) * 4); return o; };
   /* 몸집: 가슴 아래를 옆으로만 늘이고 줄인다. 목둘레와 모자는 그대로. (x, y) 는 그림 왼쪽 위의 자리 */
   const girth = (I, x, y, kx) => {
     const A = I.data, w = I.width, [[ax, ay], [, by]] = M.fp, m = (by - ay) / .15, y0 = ay + (1.70 - 1.505) * m, y1 = ay + (1.70 - 1.40) * m, cx = ax - x, row = new Uint8ClampedArray(w * 4);
@@ -128,20 +129,21 @@
 
   /* ---------- 한 장 그리기. 돌려주는 그림의 크기는 3D 초상(shot)과 같다 ---------- */
   /* el: 그려 넣을 그림칸. 카드 뒤에 허리까지만 크게 비치는 칸(vsx-f)에서는 3D 전신과 같은 크기로, 나머지에서는 허벅지까지 크게 그린다 */
-  P.draw = async (p, k, team, home, el) => {
+  let run = 0; P.draw = async (...a) => { run++; try { return await one(...a); } finally { run--; } };
+  const one = async (p, k, team, home, el) => {
     const kd = F.KIND[k], full = k === 'f'; await Promise.all([base(), fonts()]); const m = M || await base(); if (!m.kS) { m.kS = m.ms / 65025; m.kD = m.md / 65025; EXP = m.exp || EXP; }
     const L = G.look(Object.assign({}, p, { team, role: 'fld' })), id = pick(L.head, p), H = await head(id), K = layer(team, home, k), h = H.at, c = canvas(kd.w, kd.h), g = c.getContext('2d'); last = Date.now(); g.imageSmoothingQuality = 'high';
     /* 상반신 화면의 화소 → 이 그림의 화소. 키만큼은 머리를 붙박이로 늘이고 줄인다 */
-    const hero = full && m.ff && el && el.classList.contains('vsx-f'), s = hero ? m.ff[0] * kd.w : full ? kd.w / m.w : k === 'h' ? kd.w / m.hb[2] : kd.w / (m.w - 2 * m.ox), z = 1 + m.zk * ((L.h || 1) - 1), dx = hero ? m.ff[1] * kd.w : s * (full ? m.ox : k === 'h' ? -m.hb[0] : 0), dy = hero ? m.ff[2] * kd.h : k === 'h' ? -s * m.hb[1] : 0; g.setTransform(s * z, 0, 0, s * z, s * m.pv[0] * (1 - z) + dx, s * m.pv[1] * (1 - z) + dy);
+    const hero = full && m.ff && el && el.classList.contains('vsx-f'), q = hero ? 1 : 1.22 /* 3D 전신보다 조금만 크게: 머리 자리는 같다 */, s = full ? q * m.ff[0] * kd.w : k === 'h' ? kd.w / m.hb[2] : kd.w / (m.w - 2 * m.ox), z = 1 + m.zk * ((L.h || 1) - 1), dx = full ? m.ff[1] * kd.w + s * (1 / q - 1) * (m.hb[0] + m.hb[2] / 2) : k === 'h' ? -s * m.hb[0] : 0, dy = full ? m.ff[2] * kd.h + s * (1 / q - 1) * m.hb[1] : k === 'h' ? -s * m.hb[1] : 0; g.setTransform(s * z, 0, 0, s * z, s * m.pv[0] * (1 - z) + dx, s * m.pv[1] * (1 - z) + dy);
     /* 옷 위에 번호를 얹고, 몸집만큼 옆으로 늘인다 */
-    const kx = Math.min(1.2, Math.max(.85, 1 + ((L.fat || 0) - m.fat) * m.kf)), fit = k !== 'h' && Math.abs(kx - 1) > .012, front = new ImageData(new Uint8ClampedArray(K.front), K.w, K.Y1), back = fit && K.back ? new ImageData(new Uint8ClampedArray(K.back.data), K.back.width, K.back.height) : K.back, arms = k === 'h' ? null : bare(L, h.slice(2, 5), K.Y1, K.u.u); if (k !== 'h') number(K, p.no, front.data); if (fit) { girth(front, K.x, 0, kx); if (back) girth(back, K.bx, K.by, kx); if (arms) girth(arms.I, arms.x, arms.y, kx); }
+    const kx = Math.min(1.2, Math.max(.85, 1 + ((L.fat || 0) - m.fat) * m.kf)), fit = k !== 'h' && Math.abs(kx - 1) > .012, pad = fit && kx > 1 ? Math.ceil(m.w * (kx - 1) * .5) + 2 : 0 /* 옆으로 늘어날 자리. 없으면 소매와 팔이 곧게 잘린다 */, arms = k === 'h' ? null : bare(L, h.slice(2, 5), K.Y1, K.u.u); let front = new ImageData(new Uint8ClampedArray(K.front), K.w, K.Y1), back = K.back; if (k !== 'h') number(K, p.no, front.data); if (fit) { front = wide(front, pad); girth(front, K.x - pad, 0, kx); if (back) { back = wide(back, pad); girth(back, K.bx - pad, K.by, kx); } if (arms) { arms.I = wide(arms.I, pad); arms.x -= pad; girth(arms.I, arms.x, arms.y, kx); } }
     const gl = G.gearLook({ n: G.backN({ id: p.id, n: p.n, no: p.no, team }), no: p.no, team, home, look: L }, {}) /* 3D 선수(G.Man)에게 주는 것과 같은 값이어야 목걸이·안경테가 같게 뽑힌다 */, cord = gl.chain && !/^#(d9b44a|c9ccd2)$/.test(gl.chain), lay = (I, x, y) => { if (I) g.drawImage(paper(I), x, y); }, own = gl.gls === 'c' && await extra('g', gl.frm || '#17181b', [138, 138, 138]), neck = gl.chain && await extra(cord ? 'c' : 'm', gl.chain, cord ? [138, 138, 138] : [201, 204, 210]);
-    lay(back, K.bx, K.by); if (arms) lay(arms.I, arms.x, arms.y); lay(face(H.px, h, L), h[0] - 8, h[1]); if (own) lay(own.I, own.x, own.y); lay(front, K.x, 0); if (neck) lay(neck.I, neck.x, neck.y);
+    lay(back, K.bx - pad, K.by); if (arms) lay(arms.I, arms.x, arms.y); lay(face(H.px, h, L), h[0] - 8, h[1]); if (own) lay(own.I, own.x, own.y); lay(front, K.x - pad, 0); if (neck) lay(neck.I, neck.x, neck.y);
     /* 몸 전체 자리에는 허리까지의 그림: 아래는 부드럽게 사라진다 */
     if (full) { const y = s * (m.pv[1] * (1 - z) + m.h * z) + dy; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; const q = g.createLinearGradient(0, y - kd.h * (hero ? .10 : .16), 0, y - 2); q.addColorStop(0, '#000'); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.fillRect(0, 0, kd.w, kd.h); }
     return c;
   };
   /* 3D 가 되살아나 더는 쓰지 않으면 풀어 둔 자료를 비운다 */
   P.free = () => { M = null; heads.clear(); for (const k in kits) kits[k].clear(); for (const k in EX) delete EX[k]; for (const k in TMP) drop(TMP[k]); };
-  P.meta = () => M; P.idle = () => last ? Date.now() - last : 0; P.size = () => M ? Object.keys(M.heads).length : 0;
+  P.meta = () => M; P.idle = () => last && !run /* 아직 받고 있는 그림이 있으면 비우지 않는다 */ ? Date.now() - last : 0; P.size = () => M ? Object.keys(M.heads).length : 0;
 })(typeof window !== 'undefined' ? window : globalThis);

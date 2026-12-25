@@ -31,16 +31,18 @@
     if (U.after[k]) U.after[k](U.S); root.scrollTo(0, y); if (U.S && U.achS) U.achS(U.S);
     if (f) { const e = typeof f === 'string' ? $(f) : [...document.querySelectorAll(`[data-a="${f[0]}"]`)].find(x => (x.dataset.v || '') === f[1]); if (e) e.focus({ preventScroll: true }); }
   };
-  U.toast = x => { const b = $('#toast'), d = document.createElement('div'); d.textContent = x; b.append(d); while (b.children.length > 3) b.firstChild.remove(); setTimeout(() => d.remove(), 3200); };
+  /* 알림은 열려 있는 창보다 위에 뜬다 */
+  const lift = () => { const b = $('#toast'); if (b && b.showPopover && b.children.length) try { b.popover = 'manual'; if (b.matches(':popover-open')) b.hidePopover(); b.showPopover(); } catch (e) { /* 옛 브라우저 */ } };
+  U.toast = x => { const b = $('#toast'), d = document.createElement('div'); d.textContent = x; b.append(d); while (b.children.length > 3) b.firstChild.remove(); lift(); setTimeout(() => d.remove(), 3200); };
   U.close = () => { const d = $('#dlg'); if (d && d.open) d.close(); };
   /* 대화상자는 하나를 돌려쓴다. 닫힘 알림은 늦게 오므로 끝맺음 함수(end)를 따로 기억해 한 번만 부른다 */
   let mEnd = null; const mFin = U.mFin = () => { const e = mEnd; mEnd = null; if (e) e(); };
   U.modal = (html, o = {}) => {
     const d = $('#dlg'); mFin(); if (d.open) d.close(); d.className = o.cls || ''; d.innerHTML = `${o.no ? '' : `<button class="cl" data-a="close" aria-label="닫기">${Art.i('x')}</button>`}${html}`;
-    d.oncancel = e => { if (o.no) e.preventDefault(); }; d.onclick = e => { if (e.target === d && !o.no) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }; d.onclose = () => { if (d.open) return; d.innerHTML = ''; mFin(); }; mEnd = o.end || null; d.showModal(); d.scrollTop = 0; return d;
+    d.oncancel = e => { if (o.no) e.preventDefault(); }; d.onclick = e => { if (e.target === d && !o.no) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }; d.onclose = () => { if (d.open) return; d.innerHTML = ''; mFin(); }; mEnd = o.end || null; d.showModal(); d.scrollTop = 0; lift(); return d;
   };
   U.ask = (t, b, btns) => new Promise(res => { let v = null; U.modal(`<div class="stk"><h2>${esc(t)}</h2>${b ? `<p>${b}</p>` : ''}<div class="row wrap" style="justify-content:flex-end">${btns.map((x, i) => `<button class="bt ${x[2] || ''}" data-a="_ans" data-v="${i}">${esc(x[0])}</button>`).join('')}</div></div>`, { cls: 'sm1', end: () => res(v) }); U.act._ans = i => { v = btns[i][1]; U.close(); }; });
-  U.busy = async (x, fn) => { const b = document.createElement('div'); b.className = 'busy'; b.innerHTML = `<div role="status"><b></b><div class="mt"><i style="width:0"></i></div></div>`; b.querySelector('b').textContent = x; document.body.append(b); const i = b.querySelector('i'), t = b.querySelector('b'); await new Promise(r => setTimeout(r, 30)); try { return await fn((p, s) => { i.style.width = Math.round(p * 100) + '%'; if (s) t.textContent = s; return new Promise(r => setTimeout(r, 0)); }); } finally { b.remove(); } };
+  U.busy = async (x, fn) => { const b = document.createElement('div'); b.className = 'busy'; b.innerHTML = `<div role="status"><b></b><div class="mt"><i style="width:0"></i></div></div>`; b.querySelector('b').textContent = x; { const d = $('#dlg'); (d && d.open ? d : document.body).append(b); } const i = b.querySelector('i'), t = b.querySelector('b'); await new Promise(r => setTimeout(r, 30)); try { return await fn((p, s) => { i.style.width = Math.round(p * 100) + '%'; if (s) t.textContent = s; return new Promise(r => setTimeout(r, 0)); }); } finally { b.remove(); } };
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!e.target.closest('.tb-q')) { const q = $('.fnd'); if (q) q.innerHTML = ''; } if (!b || b.disabled) return; const f = U.act[b.dataset.a]; if (f) { e.preventDefault(); f(b.dataset.v, b, e); } });
   document.addEventListener('change', e => { const b = e.target.closest('[data-c]'); if (b && U.chg[b.dataset.c]) U.chg[b.dataset.c](b.type === 'checkbox' ? b.checked : b.value, b); });
   document.addEventListener('input', e => { const b = e.target.closest('[data-i]'); if (b && U.inp[b.dataset.i]) U.inp[b.dataset.i](b.value, b); });

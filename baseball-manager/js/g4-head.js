@@ -19,6 +19,8 @@
   G.headHi = async (H, on) => { if (!H || !H.v2) return; H.want = on ? 1 : 0; if (H.busy || H.hi === H.want) return; H.busy = 1; try { while (H.hi !== H.want) { const w = H.want, z = SZ(), [c, n, p] = await Promise.all([pic(H.id, 'c', z[w ? 2 : 0]), pic(H.id, 'n', z[w ? 3 : 1]), H.p ? pic(H.id, 'p', z[w ? 5 : 4]) : null]); swap(H.c, c); swap(H.n, n); if (p) swap(H.p, p); H.hi = w; } } catch (e) { H.hi = H.want; } H.busy = 0; };
   /* 그래픽 메모리에서만 내린다(다시 그리면 저절로 올라간다) */
   G.headFree = H => { for (const k of ['c', 'n', 'p']) if (H && H[k] && H[k].dispose) H[k].dispose(); };
+  /* 여러 구단의 명단을 돌아보면 얼굴이 수십 개씩 쌓인다. 많아지면 경기장에 서 있지 않은 얼굴은 아주 놓아 준다(다시 볼 때 새로 만든다) */
+  G.headDrop = H => { if (H && H.v2 && Object.keys(HC).length > (FC.G3 && FC.G3.small && FC.G3.small() ? 30 : 80) && !(performance.now() - H.seen < 4000)) delete HC[H.id]; };
   /* ---------- 머리 하나 ---------- */
   const norm3 = (N, i) => { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; };
   function tang(P, N, UV, F, n) {
@@ -59,7 +61,7 @@
   G.headGeo = (H, lod, face) => {
     const o = H.o, L = S.L[Math.min(2, lod)], u = L.u, m = u.length, n = S.n, P = new Float32Array(n * 3), N = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) { P[i] = o.P[i] / ST; N[i] = o.N[i] / 127; }
     { const A = fnorm(P, o.F, o.W, n); if (face && face.some(v => v)) morph(P, S.ns, face, o.meta.eye); slim(P, S.ns); const C = fnorm(P, o.F, o.W, n); for (let i = 0; i < S.ns; i++) { const w = o.W[i] * 3, j = i * 3; for (let k = 0; k < 3; k++) N[j + k] += C[w + k] - A[w + k]; norm3(N, j); } }
-    const R = { P: new Float32Array(m * 3), N: new Float32Array(m * 3), T: new Int8Array(m * 4), UV: new Uint16Array(m * 2), X: new Uint8Array(m * 3), E: new Uint8Array(m), O: new Uint8Array(m), H: new Uint8Array(m), F: L.f, meta: o.meta }; for (let k = 0; k < 4; k++) R['M' + k] = new Int8Array(m * 3);
+    const R = { P: new Float32Array(m * 3), N: new Float32Array(m * 3), T: new Int8Array(m * 4), UV: new Uint16Array(m * 2), X: new Uint8Array(m * 3), E: new Uint8Array(m), O: new Uint8Array(m), H: new Uint8Array(m), F: L.f, V: u /* 이 단계의 점마다 머리 본의 점 번호 */, meta: o.meta }; for (let k = 0; k < 4; k++) R['M' + k] = new Int8Array(m * 3);
     for (let i = 0; i < m; i++) { const v = u[i]; for (let k = 0; k < 3; k++) { R.P[i * 3 + k] = P[v * 3 + k] * ST; R.N[i * 3 + k] = N[v * 3 + k] * 127; R.X[i * 3 + k] = o.X[v * 3 + k]; for (let q = 0; q < 4; q++) R['M' + q][i * 3 + k] = o['M' + q][v * 3 + k]; } for (let k = 0; k < 4; k++) R.T[i * 4 + k] = o.T[v * 4 + k]; R.UV[i * 2] = o.UV[v * 2]; R.UV[i * 2 + 1] = o.UV[v * 2 + 1]; R.E[i] = o.E[v]; R.O[i] = o.O[v]; R.H[i] = o.H[v]; }
     return R;
   };
