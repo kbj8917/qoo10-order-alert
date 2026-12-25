@@ -18,12 +18,12 @@ iblIrradiance = mix( dot( iblIrradiance, vec3( .2126, .7152, .0722 ) ) * hc, ibl
   if (C.opaque_fragment && !C.opaque_fragment.includes('vec3( 2.6 )')) C.opaque_fragment = '#ifdef STANDARD\noutgoingLight = min( outgoingLight, vec3( 2.6 ) );\n#endif\n' + C.opaque_fragment;
 
   /* 모자챙 아래 그늘: 실제 중계 화면에서는 어느 구장에서나 이마와 눈이 챙 그늘에 들고 광대부터 밝다(이마는 볼의 0.15~0.2배, 눈은 0.4~0.5배). 두 광원과 둘레 빛만으로는 나오지 않는 앞쪽 탑들의 그늘을 식으로 더한다.
-     고개를 숙이면 그늘이 내려오고 들면 걷힌다. 포수·심판의 마스크 속은 얼굴 전체가 한 번 더 어둡다(uMk). 첫 줄은 밤·저녁·돔의 살색(st): 실제 화면의 빨강/파랑 비 1.83~1.97 에 맞춘다. 넓은 등을 쓰는 초상(uSoft .32)에는 쓰지 않고, 한낮에는 해가 만든 챙 그늘(hdSh)이 이미 있으므로 셋에 하나만 쓴다. g4-skin.js 의 AOF 끝에서 부른다(uCap uHt uHv uSoft vRest isArm kind) */
+     고개를 숙이면 그늘이 내려오고 들면 걷힌다. 포수·심판의 마스크 속은 얼굴 전체가 한 번 더 어둡다(uMk). 첫 줄은 밤·저녁·돔의 살색(st): 실제 화면의 빨강/파랑 비 1.83~1.97 에 맞춘다. 그늘은 이마에서 눈썹까지 짙고 눈두덩에서 풀린다(실제 얼굴 84개: 이마 .34, 눈두덩 .45, 눈 .32). 넓은 등을 쓰는 초상(uSoft .32)에는 쓰지 않는다. g4-skin.js 의 AOF 끝에서 부른다(uCap uHt uHv uSoft vRest isArm kind) */
   G.brimGL = `
   if (kind < .5) { vec3 st = mix(vec3(1.),vec3(1.06,.95,.73),smoothstep(.10,.16,uSoft)*smoothstep(.30,.23,uSoft)); reflectedLight.indirectDiffuse *= st; reflectedLight.directDiffuse *= st; }
   if (isArm < .5 && uCap+uMk > .01) { float bc = max(uCap,uMk), bq = max(uHt,uMk), bt = clamp(.60-1.3*(uHv*viewMatrix[1].xyz).z,.12,1.25), be = (mix(.198,.180,bq)-vRest.z)*bt, bh = mix(1.733,1.718,bq)-vRest.y;
-    float bk = bc*smoothstep(be+.022,be-.030,bh)*smoothstep(-.004,.050,vRest.z)*(1.-.62*smoothstep(.050,.078,abs(vRest.x)))*smoothstep(.30,.23,uSoft)*mix(.35,1.,smoothstep(.09,.15,uSoft))*(1.-uRlB*rl), mk = .42*uMk*smoothstep(-.010,.040,vRest.z)*smoothstep(1.560,1.585,vRest.y);
-    reflectedLight.indirectDiffuse *= (1.-bk*vec3(.50,.55,.57))*(1.-mk); reflectedLight.directDiffuse *= (1.-bk*vec3(.34,.40,.42))*(1.-mk); reflectedLight.indirectSpecular *= (1.-.64*bk)*(1.-mk); reflectedLight.directSpecular *= (1.-(kind > 1.5 ? .22 : .48)*bk)*(1.-mk); }`;
+    float bk = bc*smoothstep(be-.002,be-.040,bh)*smoothstep(-.004,.050,vRest.z)*(1.-.62*smoothstep(.050,.078,abs(vRest.x)))*smoothstep(.30,.23,uSoft)*mix(.95,1.,smoothstep(.09,.15,uSoft))*(1.-uRlB*rl)*(kind > 1.5 ? .55 : 1.), mk = .42*uMk*smoothstep(-.010,.040,vRest.z)*smoothstep(1.560,1.585,vRest.y);
+    reflectedLight.indirectDiffuse *= (1.-bk*(vec3(.50,.55,.57)+(kind > 1.5 ? 0. : .10*(1.-smoothstep(.10,.16,uSoft)))))*(1.-mk); reflectedLight.directDiffuse *= (1.-bk*(kind > 1.5 ? vec3(.34,.40,.42) : mix(vec3(.82,.84,.85),vec3(.40,.45,.47),smoothstep(.10,.16,uSoft))))*(1.-mk); /* 한낮에는 챙이 해를 막아 이마가 볼의 절반으로 어둡다 */ reflectedLight.indirectSpecular *= (1.-.64*bk)*(1.-mk); reflectedLight.directSpecular *= (1.-(kind > 1.5 ? .22 : .85)*bk)*(1.-mk); }`;
 
   /* ---------- 조명탑 ---------- [각도(홈에서 중견수 쪽이 0, 1루 쪽이 +), 거리, 높이 더하기, 밤의 세기] */
   const TW = [[-58, 124, 4, .75], [-32, 146, 4, .80], [32, 146, 4, .80], [58, 124, 4, 1.0], [104, 74, 0, 1.40], [-104, 74, 0, 1.9], [146, 62, 0, 1.55], [-146, 62, 0, 1.55]], KEY = 5, SEC = 3, CC = new V3(0, 0, -9);

@@ -101,7 +101,7 @@
     },
     /* 베이스 위의 주자. 1루와 3루에서는 코치와 주먹을 맞대고 이야기를 나눈다 */
     run: {
-      cd: 42, w: (f, s) => s.k !== 'after' && f.R.some(Boolean) ? 1.5 + (s.hit ? 1.6 : 0) : 0, /* 플레이 직후에는 누 위의 사람이 아직 앞 상황이다 */
+      cd: 42, w: (f, s) => f.R.some(Boolean) ? 1.5 + (s.hit ? 1.6 : 0) : 0, /* 플레이 직후의 R 은 ui-match.js 의 tail 이 새로 적는다 */
       go(f, s) {
         const L = f.R.map((m, i) => m && [i + 1, m]).filter(Boolean), [b, m] = (s.hit && L.find(q => q[1].id === s.hit)) || any(L); return f.talk(b, m, 4);
       }

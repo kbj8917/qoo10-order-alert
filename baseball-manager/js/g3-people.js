@@ -67,8 +67,8 @@
   };
   /* 투구 동작이 시작된 순간을 화면 쪽에 알린다(타자 소개 자막을 거두는 때) */
   const pitch0 = Q.pitch; Q.pitch = function (sp, q, o) { const r = pitch0.call(this, sp, q, o), h = this.hid; this.st.wait(.55).then(() => { if (h === this.hid && !this.dead) this.on('wind', q); }); return r; };
-  /* 활짝 웃으면 볼이 눈을 밀어 올려, 중계 거리에서는 눈이 없는 사람으로 보인다. 웃음을 조금 줄이고, 깜박이는 때가 아니면 윗눈꺼풀을 그만큼 더 연다 */
-  const expr0 = Actor.prototype.expr; Actor.prototype.expr = function (dt) { expr0.call(this, dt); const m = this.man.face, s = m[1]; if (s <= .3) return; const o = .20 * Math.min(1, (s - .3) / .4); m[1] = Math.min(s, .60); m[0] = this.bk < 0 ? m[0] * (1 + o) - o : (m[3] > .3 ? m[3] * .35 : 0) - o; };
+  /* 활짝 웃으면 볼이 눈을 밀어 올린다. 중계 거리에서 눈이 사라지지 않게 웃음의 크기만 묶는다(눈꺼풀은 g4-live.js 의 expr 한 곳에서 정한다) */
+  const expr0 = Actor.prototype.expr; Actor.prototype.expr = function (dt) { expr0.call(this, dt); const m = this.man.face; if (m[1] > .76) m[1] = .76; };
   /* 새로 놓인 사람은 첫 장면부터 지금 자세의 옷을 입는다. 화질을 가장 낮추면 옷 모양과 몸 그늘을 두 번에 한 번만 고치므로, 한 장만 그리는 선수 사진이 앞 자세의 그늘에 덮여 어둡게 나왔다 */
   const atick0 = Actor.prototype.tick; Actor.prototype.tick = function (dt, ...a) { if (this.first && this.man) this.man.cn = 9; return atick0.call(this, dt, ...a); };
 

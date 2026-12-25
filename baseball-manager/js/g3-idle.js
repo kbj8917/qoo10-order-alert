@@ -64,7 +64,7 @@
     const c = F.C; if (c && c.on && !c.m) { if (c.qd == null) { c.qd = rnd(2.4, 3.6); c.qx = c.qd; } if (t > c.qx && free(c)) { c.qx = t + rnd(3.4, 7.5); c.a.gest('sign', { sp: rnd(.9, 1.15) }); } }
   };
   /* 다시 공이 움직인다: 하던 버릇을 걷는다 */
-  Q.calmOff = function () { this.qt = 0; this.qn = (this.qn || 0) + 1; this.gave = null; for (const m of this.live) { m.qd = null; m.rs = 0; if (m.lkh && !m.ex) { m.a.lkW = 0; m.lkh = 0; } if (m.a.gs) m.a.gest(null); } };
+  Q.calmOff = function () { this.qt = 0; this.qn = (this.qn || 0) + 1; this.gave = null; if (this.F && this.F.P && this.F.P.a.rch) this.F.P.a.reach(null); /* 공을 돌려받던 손을 놓는다 */ for (const m of this.live) { m.qd = null; m.rs = 0; if (m.lkh && !m.ex) { m.a.lkW = 0; m.lkh = 0; } if (m.a.gs) m.a.gest(null); } };
   const sync1 = Q.sync; Q.sync = function (o) { const r = sync1.call(this, o); if (!this.dead) this.calmOff(); return r; };
   const ready1 = Q.ready; Q.ready = function (f) { const ez = []; for (const k in this.F) { const m = this.F[k]; if (m.rs && k !== 'P' && k !== 'C' && !m.m) ez.push([m, k.length === 2 && k[1] === 'F' ? S.outfield : S.ready]); } this.calmOff(); const p = this.F && this.F.P; if (p && p.on && (p.m || hyp(p.x, p.y - 18.44) > .04)) { p.halt(); if (f) p.slip(0, 18.44, ang(0, -18.44)); else p.place(0, 18.44, ang(0, -18.44)); } const v = ready1.call(this, f); if (f) for (const [m, q] of ez) m.a.pose(q, Math.max(f, .5), { br: 1 }); return v; };
   /* 공이 살아 있는 동안에는 끼어들지 않는다 */

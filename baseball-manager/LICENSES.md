@@ -4,7 +4,7 @@
 
 ## 사람 모형 — Microsoft Rocketbox (MIT)
 
-- 쓰인 곳: `m3/m-body.js`(몸과 손), `m3/m-cloth.js`(옷을 재단할 때 쓴 몸의 바탕), `m3/m-fold.js`(같은 몸 위에서 계산한 옷 주름)
+- 쓰인 곳: `m3/m-body.js`(몸과 손), `m3/m-cloth.js`(옷을 재단할 때 쓴 몸의 바탕), `m3/m-fold.js`(같은 몸 위에서 계산한 옷 주름), `m3/p-b.js`(그 몸을 미리 그려 둔 초상)
 - 원본: https://github.com/microsoft/Microsoft-Rocketbox , 변환본 https://github.com/ch-bas/rocketbox-threejs
 - 바꾼 점: 몸과 옷을 야구 유니폼에 맞게 다시 만들고 뼈대와 텍스처를 새로 짰습니다.
 
@@ -22,7 +22,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## 얼굴의 바탕 모형 — ICT-FaceKit (MIT)
 
-- 쓰인 곳: `m3/m-head.js`, `m3/h-n*.js` (머리와 목의 점 배치, 표정, 이와 혀)
+- 쓰인 곳: `m3/m-head.js`, `m3/h-n*.js` (머리와 목의 점 배치, 표정, 이와 혀), `m3/p-*.js` (그 머리를 미리 그려 둔 초상)
 - 원본: https://github.com/USC-ICT/ICT-FaceKit (USC Institute for Creative Technologies)
 - 바꾼 점: 점 수를 줄이고 그림판(UV)을 새로 짰으며, 목과 머리통을 게임의 몸과 모자에 맞추고 지어낸 얼굴 그림에 맞춰 모양을 바꿨습니다.
 - 얼굴 그림은 모두 이미지 생성 모델로 지어낸 사람입니다. 실제 사람의 사진은 쓰지 않았습니다.
@@ -52,6 +52,36 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## 넣은 사진에서 얼굴 자리 찾기 — pico (MIT)
+
+- 쓰인 곳: `m3/s-find.js`(찾는 데 쓰는 자료 `facefinder`), `js/pics.js`의 얼굴 찾기(방법을 보고 새로 씀)
+- 원본: https://github.com/nenadmarkus/pico (Nenad Markuš)
+- 얼굴이 사진의 어디에 있는지만 찾습니다. 누구인지는 알아보지 않으며, 사진은 기기 밖으로 나가지 않습니다.
+
+```
+The MIT License
+
+Copyright (c) 2013 Nenad Markus
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
 ## 투구·타격 동작 — The OpenBiomechanics Project (CC BY-NC-SA 4.0 + 추가 제한)
 
 - 쓰인 곳: `m3/m-mot.js`
@@ -77,7 +107,7 @@ SOFTWARE.
 
 ## 지어낸 얼굴·관중·풍경·광고 그림 — FLUX.2 [klein] 4B (Apache-2.0)
 
-- 쓰인 곳: `m3/h-*.js`(선수와 심판의 얼굴 살결), `m3/m-crowd.js`(관중과 응원단), `m3/s-bg-*.js`(구장 밖 풍경), `m3/s-trees.js`(나무와 야자수), `m3/s-ads.js`(광고판 사진)
+- 쓰인 곳: `m3/h-*.js`(선수와 심판의 얼굴 살결), `m3/p-*.js`(그 얼굴로 미리 그려 둔 초상), `m3/m-crowd.js`(관중과 응원단), `m3/s-bg-*.js`(구장 밖 풍경), `m3/s-trees.js`(나무와 야자수), `m3/s-ads.js`(광고판 사진)
 - Images generated with FLUX.2 [klein] 4B (Black Forest Labs, Apache-2.0): https://huggingface.co/black-forest-labs/FLUX.2-klein-4B . 돌린 것은 Intel의 int8 변환본(https://huggingface.co/OpenVINO/FLUX.2-klein-4B-int8-ov , Apache-2.0)이고, 글을 읽는 모델은 Qwen3-4B(Apache-2.0)입니다.
 - 그림에 나오는 사람과 장소, 물건은 모두 지어낸 것입니다. 실제 선수, 관중, 구장의 사진을 넣어 만들지 않았고, 광고의 상호는 이 게임에만 있는 이름입니다.
 - 모델 라이선스: https://www.apache.org/licenses/LICENSE-2.0 (모델 파일은 들어 있지 않습니다)
