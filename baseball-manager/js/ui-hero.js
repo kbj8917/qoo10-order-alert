@@ -54,7 +54,7 @@
     const p = C.me(S), tab = U.p.tab || 'at'; if (S.ply.ret) return U.shell(S, `<h1 class="sr">내 선수</h1>${U.heroCareer(S)}<section class="pn stk" style="margin-top:var(--gap)">${U.hist(S, p)}</section>`);
     return U.shell(S, `${head(S)}${U.tabs('tab', tab, [['at', '능력'], ['sk', '특수능력'], ['st', '기록'], ['cr', '커리어'], ['ct', '계약과 지원']])}<div class="stk" style="margin-top:14px;gap:var(--gap)">${tab === 'at' ? `${abil(S, p)}${grow(S)}` : tab === 'sk' ? skills(S) : tab === 'st' ? `<section class="pn stk">${U.hist(S, p)}</section>` : tab === 'cr' ? U.heroCareer(S) : contract(S)}</div>`);
   };
-  A.hbuy = k => { if (C.buy(U.S, k)) { U.toast(`${josa(C.SHOP[k][0], '와/과')} 함께합니다.`); U.auto(U.S); } U.render(); };
+  A.hbuy = k => { if (C.buy(U.S, k)) { U.toast(`${josa(C.SHOP[k][0], '과/와')} 함께합니다.`); U.auto(U.S); } U.render(); };
   A.htr = async () => { const S = U.S; if (!await U.ask('트레이드를 요청할까요?', '감독의 신뢰가 떨어지고, 조건이 맞는 구단이 있으면 바로 옮깁니다.', [['취소', 0], ['요청', 1, 'p']])) return; const [x, ok] = C.askTrade(S); if (ok) U.theme(L.team(S)); U.auto(S); U.render(); if (ok && U.welcome) return U.welcome(C.me(S), x); U.modal(`<div class="stk"><h2>요청 결과</h2><p>${esc(x)}</p><button class="bt p" data-a="close">확인</button></div>`, { cls: 'sm1' }); };
   A.hrt2 = async () => { const S = U.S; if (!await U.ask('정말 은퇴할까요?', '커리어를 마치고 되돌릴 수 없습니다.', [['취소', 0], ['은퇴', 1, 'd']])) return; C.end(S, 'ret'); FC.Sv.save(S, true); U.go('home'); };
 

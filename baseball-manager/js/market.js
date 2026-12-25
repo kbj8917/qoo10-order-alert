@@ -123,7 +123,7 @@
     if (!ex) return;
     S.faN[o.t] = (S.faN[o.t] || 0) + 1; M.move(S, p, o.t);
     if (cc.pr) {
-      if (f.from === S.me) { S.comp = S.comp || []; S.comp.push({ f: f.id, t: o.t, pr: cc.pr, m: cc.m, only: cc.only, list: M.unprot(S, o.t, cc.pr, p.id), exp: S.day + 4 }); L.mail(S, '운영팀', `FA 보상 선택: ${p.n}`, `${josa(p.n, '이/가')} ${tn(o.t)}과 계약했습니다. 보상선수 1명과 보상금, 또는 보상금만 받는 방법 중 하나를 고를 수 있습니다. ${D.md(S.day + 4)}까지 정하지 않으면 자동으로 처리합니다.`, { imp: 1, a: [['보상 선택하기', 'comp']], cid: f.id }); }
+      if (f.from === S.me) { S.comp = S.comp || []; S.comp.push({ f: f.id, t: o.t, pr: cc.pr, m: cc.m, only: cc.only, list: M.unprot(S, o.t, cc.pr, p.id), exp: S.day + 4 }); L.mail(S, '운영팀', `FA 보상 선택: ${p.n}`, `${josa(p.n, '이/가')} ${josa(tn(o.t), '과/와')} 계약했습니다. 보상선수 1명과 보상금, 또는 보상금만 받는 방법 중 하나를 고를 수 있습니다. ${D.md(S.day + 4)}까지 정하지 않으면 자동으로 처리합니다.`, { imp: 1, a: [['보상 선택하기', 'comp']], cid: f.id }); }
       else M.takeComp(S, { f: f.id, t: o.t, pr: cc.pr, m: cc.m, only: cc.only, list: M.unprot(S, o.t, cc.pr, p.id) }, f.from, null);
     } else { T.cash -= cc.m; S.T[f.from].cash += cc.m; }
   };

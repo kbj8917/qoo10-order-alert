@@ -13,5 +13,10 @@
   const hot = window.claude && window.claude.hot;
   try { if (hot && hot.snapshot) hot.snapshot(() => U.S && U.S.mode !== 'fr' && FC.Sv.last && FC.Sv.last.id === U.S.id ? { code: FC.Sv.last.code, v: U.v } : {}); } catch (e) { /* 지원하지 않는 환경 */ }
   if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && U.S && U.S.mode !== 'fr' && !U.G) FC.Sv.save(U.S, true); });
+  /* 화면을 떠날 때 저장하고, 돌아왔을 때 다른 탭이나 기기에서 더 진행한 저장이 있으면 묻는다 */
+  let told = 0; document.addEventListener('visibilitychange', async () => {
+    const S = U.S, V = FC.Sv; if (!S || S.mode === 'fr' || U.G) return; if (document.visibilityState === 'hidden') return V.leave(S).catch(() => { });
+    const c = await V.peek(S.id).catch(() => null), at = V.seen[S.id]; if (!c || !at || c.at < at + 1500 || c.at === told || U.S !== S || U.G || document.visibilityState === 'hidden') return; told = c.at;
+    if (await U.ask('다른 곳에서 더 진행한 저장이 있습니다', '다른 탭이나 기기에서 이 게임을 더 진행했습니다. 이 화면으로 계속하면 그 진행을 덮어쓰게 됩니다.', [['이 화면으로 계속', 0], ['새 저장 불러오기', 1, 'p']])) U.act.load(S.id);
+  });
 })();

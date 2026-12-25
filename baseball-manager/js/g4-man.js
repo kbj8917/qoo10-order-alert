@@ -5,8 +5,9 @@
   /* 그림 크기: 화질이 보통 이하이거나 화면이 작거나 기억 장치가 적은 기기는 장비 그림을 반 크기로 쓴다. 첫 사람을 만들 때 한 번 정한다 */
   const lvl = G.q3 = () => { if (G.Q3) return G.Q3; const G3 = FC.G3, o = FC.UI && FC.UI.opt, v = o ? +o.gfx : NaN, n = typeof navigator === 'undefined' ? {} : navigator, lo = v >= 0 ? v < 2 : G3 && G3.small && G3.small() || n.deviceMemory && n.deviceMemory <= 4; return G.Q3 = lo ? { tex: 1024, aniso: 4 } : { tex: 2048, aniso: 8 }; };
   /* --- 자료 풀기 --- */
-  G.initBody = async function () {
-    if (D) return; await FC.Bin.load('m-body'); const o = FC.Bin.get('m-body'); G.initRig(o); D = o; for (const p of o.meta.parts) PARTS[p[0] + p[1]] = p;
+  /* 한 번에 하나만 돈다. 옷 자료나 그림만 못 받았으면 그 부분부터 다시 하고, 뼈대는 다시 세우지 않는다(천을 입힌 팔이 처음 팔로 돌아가지 않게) */
+  let IB = null; G.initBody = () => IB || (IB = body().catch(e => { IB = null; throw e; })); const body = async () => {
+    await FC.Bin.load('m-body'); const o = FC.Bin.get('m-body'); if (!D) { G.initRig(o); D = o; for (const p of o.meta.parts) PARTS[p[0] + p[1]] = p; }
     const f = (k, sr) => FC.Bin.img('m-body', k).then(b => { const t = new T.Texture(b); t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = lvl().aniso; t.colorSpace = sr ? T.SRGBColorSpace : T.NoColorSpace; t.needsUpdate = true; tex[k] = t; });
     if (G.initCloth) await G.initCloth(D, PARTS); /* 천을 계산한 유니폼: js/g4-cloth.js */
     await Promise.all([f('kit_n'), f('kit_b'), f('arm_c', 1), f('arm_n'), FC.Bin.img('m-body', 'shoe').then(async b => { const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const g = c.getContext('2d'); g.translate(0, c.height); g.scale(1, -1); g.drawImage(b, 0, 0); tex.shoe = c; })]);
@@ -80,9 +81,10 @@
   const VBEG = 'vec3 transformed = position; float bd = clamp(aB.x*uBend[0]+aB.y*uBend[1]+aB.z*uBend[2]+aB.w*(position.x>0.?uBend[3]:uBend[4]),0.,1.); vBd = bd; vRg = aM.y; vTg = aM.z*255.; vRest = position; transformed += aD*bd; transformed += normal*aM.x*uFat;\n';
   const BLANK = (() => { let t; return () => t || (t = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1), t.needsUpdate = true, t); })();
   G.kitTex = function (team, home) {
-    const px = G.kitPx ? G.kitPx(team) : lvl().tex, key = team + (home ? 'h' : 'a') + px; let e = kitC.get(key); if (e) return e; if (kitC.size > 7) { const on = new Set([...G.men || []].map(m => m.km && m.km.map)); for (const [k, x] of kitC) if (!on.has(x.t)) { x.t.dispose(); kitC.delete(k); } } const cv = document.createElement('canvas'), u = Object.assign({}, G.uni(team, home), { id: team }); G.paintKit(cv, px, u, tex.shoe, null, team === 'UM'); const t = new T.CanvasTexture(cv); t.channel = 1; t.colorSpace = T.SRGBColorSpace; t.anisotropy = lvl().aniso; e = { t, u, cv }; kitC.set(key, e); return e;
+    const px = G.kitPx ? G.kitPx(team) : lvl().tex, key = team + (home ? 'h' : 'a') + px; let e = kitC.get(key); if (e) return e; if (kitC.size > 7) { const on = new Set([...G.men || []].map(m => m.km && m.km.map)); for (const [k, x] of kitC) if (!on.has(x.t)) { x.t.dispose(); kitC.delete(k); } } const cv = document.createElement('canvas'), u = Object.assign({}, G.uni(team, home), { id: team }); G.paintKit(cv, px, u, tex.shoe, null, team === 'UM'); const t = new T.CanvasTexture(cv); t.channel = 1; t.colorSpace = T.SRGBColorSpace; t.anisotropy = lvl().aniso; e = { t, u, cv }; kitC.set(key, e); fontWait(); return e;
   };
-  /* 글꼴이 늦게 도착하면 다시 그린다 */
+  /* 글꼴이 늦게 도착하면 다시 그린다(소매·모자의 작은 한글 글자). 처음 칠할 때 이미 와 있으면 아무 일도 하지 않는다 */
+  let fw = 0; const fontWait = () => { const D = document.fonts; if (fw || !D || !D.load || !D.check) return; fw = 1; const F = [['20px "Black Han Sans"', (FC.G3 && FC.G3.ADS || []).map(x => x && (x.n || x[0]) || '').join('') + '든든보험새벽우유백두타이어한아름마트바른정형외과솔숲생수달려라 택배고래전자별빛은행푸른바다 리조트한입치킨남도김치'], ['italic 800 20px "Pretendard"', 'BARAM'], ['700 20px "Barlow Condensed"', 'BARAM']], ok = () => F.map(([f, t]) => { try { return D.check(f, t); } catch (e) { return true; } }).join(), k0 = ok(); if (!/false/.test(k0)) return; Promise.all(F.map(([f, t]) => D.load(f, t).catch(() => 0))).then(() => { if (ok() !== k0) G.repaint(); }); };
   G.repaint = () => { for (const [k, e] of kitC) { G.paintKit(e.cv, e.cv.width, e.u, tex.shoe, null, k.startsWith('UM')); e.t.needsUpdate = true; } for (const m of G.men || []) m.renum && m.renum(); };
   /* 양말을 올려 신은 바지: 무릎 아래에서 다리에 감기게 오므린다. 밑단이 뜨거나 뒤쪽에 틈이 생기지 않는다 */
   const HEM = 'if (uHigh > .5 && vTg > 1.5 && vTg < 2.5 && position.y < .49) { vec2 hc = vec2(position.x > 0. ? .1075 : -.1075, -.006), hd = position.xz - hc; float hr = max(length(hd), .001); transformed.xz += hd * (clamp(hr, .0735, .0765) / hr - 1.) * smoothstep(.480, .400, position.y); zOff += .008; }\n';

@@ -68,23 +68,23 @@
       this.ov = document.createElement('canvas'); this.ov.className = 'g3o'; this.o2 = this.ov.getContext('2d');
       const sc = this.sc = new T.Scene(); this.hemi = new T.HemisphereLight(); this.sun = new T.DirectionalLight(); this.rim = new T.DirectionalLight(); sc.add(this.hemi, this.sun, this.sun.target, this.rim, this.rim.target); this.sun.castShadow = true; this.sun.shadow.bias = -.0007; this.sun.shadow.normalBias = .035; sc.fog = new T.Fog('#fff', 170, 1000);
       this.cam = new T.PerspectiveCamera(30, 1.6, .25, 2400); this.v = { p: [0, -30, 14], t: [0, 20, 0], h: 10, w: 16, s: 40 }; this.fn = null; this.k = 6; this.shk = 0; this.tm = []; this.ev = new Set(); this.lt = new Set(); this.sp = 1; this.slow = 1; this.hur = 1; this.time = 0; this.on = false; this.q = 2; this.pr = 1; this.W = 640; this.H = 400; this.sd = new V3(.4, .8, .3);
-      this.ball = new Ball(this); this.fx = new Fx(this); this.shoes(); this.ms = []; this.bad = 0; this.setQ();
+      this.ball = new Ball(this); this.fx = new Fx(this); this.shoes(); this.ms = []; this.bad = this.hn = this.hf = 0; this.low = 2; this.setQ();
       if (FC.G4 && FC.G4.Ground) FC.G4.Ground.fx(this); /* 마른 흙먼지(g4-ground.js) */
       cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; if (this.onlost) this.onlost(); }); this.ro = new ResizeObserver(() => this.fit());
     }
     /* 화질: 0 가볍게, 1 보통, 2 좋게. 자동이면 기기에 맞춰 시작하고 느리면 내린다 */
-    setQ(m) { this.mode = m == null ? (this.mode == null ? 'auto' : this.mode) : m; const q = this.mode === 'auto' ? (G3.small() ? 1 : 2) : +this.mode; this.useQ(q); }
+    setQ(m) { this.mode = m == null ? (this.mode == null ? 'auto' : this.mode) : m; const q = this.mode === 'auto' ? Math.min(this.low, G3.small() ? 1 : 2) : +this.mode; this.drop = 0; this.useQ(q); }
     useQ(q) { this.q = q; const d = root.devicePixelRatio || 1; this.pr = q === 2 ? Math.min(2, d) : q === 1 ? Math.min(1.6, d) : Math.min(1, d); const s = q === 2 ? 2048 : 1024, sh = this.sun.shadow; if (sh.mapSize.x !== s) { sh.mapSize.set(s, s); if (sh.map) { sh.map.dispose(); sh.map = null; } } const on = q > 0; if (this.sun.castShadow !== on) this.sun.castShadow = on; if (this.park) { this.park.dens(q); this.park.ms(this.hdr()); } this.fit(); }
     /* 후처리를 쓸 수 있는 화질인지 */
     hdr() { return !!(this.po && this.po.on && this.q > 0); }
     mount(el) { this.el = el; el.append(this.cv, this.ov); this.ro.disconnect(); this.ro.observe(el); this.fit(); this.start(); }
-    unmount() { this.sh = this.sht = this.sm = null; this.stop(); this.ro.disconnect(); this.cv.remove(); this.ov.remove(); this.el = null; this.ev.clear(); this.lt.clear(); this.fn = null; const t = this.tm; this.tm = []; t.forEach(x => x.f()); this.ball.show(false); this.fx.clear(); this.fx.tick(0); this.clearOv(); this.slow = this.hur = 1; this.calm = 0; this.post = null; }
+    unmount() { this.sh = this.sht = this.sm = null; this.stop(); this.ro.disconnect(); this.cv.remove(); this.ov.remove(); this.el = null; const E = [...this.ev, ...this.lt]; this.ev.clear(); this.lt.clear(); this.fn = null; const t = this.tm; this.tm = []; t.forEach(x => x.f()); E.forEach(f => { try { f(0); } catch (e) { /* 이미 치운 장면 */ } }); /* 매 장면 함수가 쥔 약속도 여기서 끝난다. 그러지 않으면 화면이 끊겼을 때 경기가 멈춘 채로 남는다 */ this.ball.show(false); this.fx.clear(); this.fx.tick(0); this.clearOv(); this.slow = this.hur = 1; this.calm = 0; this.post = null; this.onlost = null; }
     fit() { if (!this.el) return; const b = this.el.getBoundingClientRect(), w = Math.max(200, Math.round(b.width)), h = Math.max(150, Math.round(b.height)); this.W = w; this.H = h; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.hdr()) this.po.size(this.cv.width, this.cv.height, this.q); else if (this.po) this.po.free(); const d = Math.min(2, root.devicePixelRatio || 1); this.ov.width = Math.round(w * d); this.ov.height = Math.round(h * d); this.o2.setTransform(d, 0, 0, d, 0, 0); if (this.onfit) this.onfit(w, h); if (this.on) this.render(0); }
     clearOv() { this.o2.save(); this.o2.setTransform(1, 0, 0, 1, 0, 0); this.o2.clearRect(0, 0, this.ov.width, this.ov.height); this.o2.restore(); }
 
     /* 구장 바꾸기. 같은 구장이면 그대로 쓴다 */
     setPark(o) {
-      const k = [o.park.id, o.home, o.away, o.time, o.crowd].join('|'); if (k !== this.pk) { if (this.park) this.park.dispose(); this.park = new G3.Park(Object.assign({ q: this.q }, o)); this.park.ms(this.hdr()); this.sc.add(this.park.g); this.pk = k; }
+      const k = [o.park.id, o.home, o.away, o.time, o.crowd].join('|'); if (k !== this.pk || !this.park.cm && G3.crowdMeta && G3.crowdMeta()) /* 관중 자료가 오기 전에 세운 구장은 다시 세운다 */ { if (this.park) this.park.dispose(); this.park = new G3.Park(Object.assign({ q: this.q }, o)); this.park.ms(this.hdr()); this.sc.add(this.park.g); this.pk = k; }
       const E = this.park.E; this.hemi.color.set(E.hs); this.hemi.groundColor.set(E.hg); this.hemi.intensity = E.hi; this.sun.color.set(E.sun); this.sun.intensity = E.si; this.r.toneMappingExposure = E.ex; this.sc.fog.color.set(E.fog); this.r.setClearColor(E.fog); this.sd = new V3(...E.sd).normalize(); this.rim.color.set(E.rc); this.rim.intensity = E.ri; this.rim.position.set(-this.sd.x * 60, 46, -this.sd.z * 60 - 8); if (FC.G4 && FC.G4.env) { if (!this.hdr() || !FC.G4.envPark) this.sc.environment = FC.G4.env(this.r, E.k); if (FC.G4.setEnv) FC.G4.setEnv(E.env); }
       if (FC.G4 && FC.G4.light) { FC.G4.light(this); this.envK = null; this.envUp(); } return this.park;
     }
@@ -128,7 +128,16 @@
     feet(L) { if (FC.G4 && FC.G4.gshOn) { if (!L.length) FC.G4.starClear(); L = []; } const I = this.fs, o = this.fo, k = this.park ? this.park.E.k : 'night', multi = k === 'night' || k === 'dome' || k === 'dusk'; let n = 0; for (const [x, y, z = 0, s = 1, big = 1] of L) { if (n > 134) break; o.rotation.set(0, 0, 0); o.position.set(x, z + .016, -y); o.scale.set(.95 * s, 1, .80 * s); o.updateMatrix(); I.setMatrixAt(n++, o.matrix); if (multi && big) for (let i = 0; i < 3; i++) { const a = .5 + i * 2.0 + x * .012, l = 1.7 * s; o.position.set(x + Math.sin(a) * l * .42, z + .014, -y + Math.cos(a) * l * .42); o.rotation.y = a; o.scale.set(.50 * s, 1, l); o.updateMatrix(); I.setMatrixAt(n++, o.matrix); } } I.count = n; I.instanceMatrix.needsUpdate = true; this.fm.opacity = multi ? .34 : .42; }
     flashTo(c, a = .5, k = 7) { const q = new T.Color(c); this.fl = [q.r, q.g, q.b, a]; this.fk = k; }
     /* 느리면 화질을 한 단계씩 낮춘다 */
-    meter(ms) { if (document.hidden || ms > 400) return; const a = this.ms; a.push(ms); if (a.length < 50) return; a.sort((x, y) => x - y); const m = a[30]; a.length = 0; if (this.mode !== 'auto') return; if (m > 27) this.bad++; else this.bad = Math.max(0, this.bad - .5); if (this.bad >= 2) { this.bad = 0; if (this.pr > 1.3) { this.pr = Math.max(1, this.pr * .75); this.fit(); } else if (this.q > 0) this.useQ(this.q - 1); else if (this.pr > .7) { this.pr = Math.max(.65, this.pr * .8); this.fit(); } } }
+    /* 느린 기기에서 화질을 내린다. 준비 화면 뒤에서는 아무것도 그리지 않으므로, 그때의 간격이 브라우저가 정한 빠르기다(아이폰 저전력 모드, 노트북 절전은 초당 30장으로 묶는다).
+       묶여 있거나 고르게 초당 30장이면 기기 탓이 아니니 화질을 지킨다. 묶이지 않았는데 30장이면 화소 수만 한 번 줄여 본다 */
+    meter(ms) {
+      if (document.hidden || ms > 400) return; if (this.hold) { if (this.hh !== this.hold) { this.hh = this.hold; this.hn = this.hf = 0; } this.hn++; if (ms < 25) this.hf++; return; }
+      const a = this.ms; a.push(ms); if (a.length < 50) return; a.sort((x, y) => x - y); const m = a[30], even = a[5] > 29 && a[44] < 38, cap = this.hn > 20 && this.hf < this.hn * .1; a.length = 0; if (this.mode !== 'auto') return; if (this.drop && ++this.drop > 12) this.ease();
+      if (m > (cap ? 45 : 27) && !(even && (cap || this.pr <= 1.3))) this.bad++; else this.bad = Math.max(0, this.bad - .5); if (this.bad < 2 || this.drop) return; this.bad = 0;
+      if (this.pr > 1.3) { this.pr = Math.max(1, this.pr * .75); this.fit(); } else if (this.q > 0) this.drop = 1; else if (this.pr > .7) { this.pr = Math.max(.65, this.pr * .8); this.fit(); }
+    }
+    /* 단계를 내리면 재질을 모두 다시 만드느라 잠깐 멈춘다. 다음 타자가 들어올 때(Show.sync) 하고, 이 페이지에서는 내린 단계를 기억한다 */
+    ease() { if (!this.drop) return; this.drop = 0; if (this.mode === 'auto' && this.q > 0) this.useQ(this.low = this.q - 1); }
 
     /* ---------- 카메라 ----------
        보기: {p 위치, t 바라보는 곳, w/h 그 거리에서 보여야 할 반너비·반높이(m), s 그림자 반경} */
@@ -138,7 +147,7 @@
     /* 중계 카메라는 관중석과 더그아웃 옆에서 긴 렌즈로 본다: 가까이 적힌 보기는 같은 방향으로 물러나 화각만 좁힌다(대상이 보이는 크기는 그대로).
        P: 지금 카메라 자리(이어지는 화면에서 카메라는 제자리에서 돌고 당기기만 한다), v.td 물러날 거리, v.nt 들고 다니는 카메라라 그대로 둔다, v.mv 크레인처럼 자리를 옮기는 카메라 */
     tele(v, P) {
-      if (v.nt || this.calm) return v; const d = this.far(v), near = D => (v.h || 1) < 3.2 ? D * .5 : 0; if (P) { const D = Math.hypot(P[0] - v.t[0], P[1] - v.t[1], P[2] - v.t[2]); if (D > 19) return Object.assign({}, v, { p: P, nr: near(D) }); }
+      if (v.nt || this.calm) return v; const d = this.far(v), near = D => (v.h || 1) < 3.2 ? D * .5 : 0; if (P) { const D = Math.hypot(P[0] - v.t[0], P[1] - v.t[1], P[2] - v.t[2]); if (D > 19) return Object.assign({}, v, { p: P, nr: near(D) || Math.min(v.nr || (this.v && this.v.nr) || 0, D * .5) /* 관중석 구조물 안쪽에 선 카메라: 정해 둔 앞쪽 한계를 잃으면 벽 속이 찍힌다 */ }); }
       if (v.nr || d > 27) return v; const D = v.td || 33 + Math.min(16, (v.h || 1) * 5), k = D / Math.max(.5, d); return Object.assign({}, v, { p: [v.t[0] + (v.p[0] - v.t[0]) * k, v.t[1] + (v.p[1] - v.t[1]) * k, Math.max(1.5, v.t[2] + (v.p[2] - v.t[2]) * k)], nr: near(D) });
     }
     /* 따라가는 손: 조금 늦게 움직이기 시작해 살짝 지나쳤다가 멎는다(감쇠 스프링) */

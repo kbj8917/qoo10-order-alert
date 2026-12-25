@@ -28,7 +28,7 @@
   const coach = (f, b, home) => {
     const tm = home ? f.o.home : f.o.away, id = `co${b}${tm}`, k = `${id}:coach:${home ? 1 : 0}`; let m = f.men.get(k); if (!m) {
       const R = new FC.Rng(FC.hash(id + 'nm')), kbo = FC.TID && FC.TID.includes(tm), n = kbo && FC.Nm && FC.Nm.ko ? FC.Nm.ko(R) : '', no = 70 + (FC.hash(id) % 29), by = 1970 + (FC.hash(id + 'y') % 15), L = G4.look({ id, n, no, team: tm, t: tm, role: 'bat', by }, { bgc: 0, elb: 0, shin: 0, gls: FC.hash(id + 'g') % 5 === 0 ? 'c' : 0, blk: 0, chain: 0, flap: 0 }); { const u = (FC.HEADS || []).filter(q => q.g === 'u'); if (kbo && u.length) L.head = u[FC.hash(id + 'h') % u.length].id; } L.fat = Math.max(L.fat || 0, .25 + (FC.hash(id + 'f') % 60) / 100);
-      if (G4.oldHead) L.head = G4.oldHead(id, tm, !kbo) || L.head; /* 코치는 나이 든 얼굴 */
+      if (G4.oldHead) L.head = G4.oldHead(id, tm, !kbo, L) || L.head; /* 코치는 나이 든 얼굴 */
       const a = new Actor({ id, n, no, team: tm, home, role: 'bat', bt: b === 1 ? 'R' : 'L', th: 'R', look: L }, { nobat: 1 }); f.st.sc.add(a.root); a.root.visible = false; m = new Man(a, id); m.ex = 'c' + b; }
     f.men.delete(k); f.men.set(k, m); return m;
   };
@@ -67,8 +67,19 @@
   };
   /* 투구 동작이 시작된 순간을 화면 쪽에 알린다(타자 소개 자막을 거두는 때) */
   const pitch0 = Q.pitch; Q.pitch = function (sp, q, o) { const r = pitch0.call(this, sp, q, o), h = this.hid; this.st.wait(.55).then(() => { if (h === this.hid && !this.dead) this.on('wind', q); }); return r; };
-  /* 활짝 웃는 얼굴에서 눈이 완전히 감기면 중계 거리에서는 눈이 없는 사람으로 보인다. 웃음은 눈이 보일 만큼만 짓는다 */
-  const expr0 = Actor.prototype.expr; Actor.prototype.expr = function (dt) { expr0.call(this, dt); const m = this.man.face; if (m[1] > .60) m[1] = .60; };
+  /* 활짝 웃으면 볼이 눈을 밀어 올려, 중계 거리에서는 눈이 없는 사람으로 보인다. 웃음을 조금 줄이고, 깜박이는 때가 아니면 윗눈꺼풀을 그만큼 더 연다 */
+  const expr0 = Actor.prototype.expr; Actor.prototype.expr = function (dt) { expr0.call(this, dt); const m = this.man.face, s = m[1]; if (s <= .3) return; const o = .20 * Math.min(1, (s - .3) / .4); m[1] = Math.min(s, .60); m[0] = this.bk < 0 ? m[0] * (1 + o) - o : (m[3] > .3 ? m[3] * .35 : 0) - o; };
+  /* 새로 놓인 사람은 첫 장면부터 지금 자세의 옷을 입는다. 화질을 가장 낮추면 옷 모양과 몸 그늘을 두 번에 한 번만 고치므로, 한 장만 그리는 선수 사진이 앞 자세의 그늘에 덮여 어둡게 나왔다 */
+  const atick0 = Actor.prototype.tick; Actor.prototype.tick = function (dt, ...a) { if (this.first && this.man) this.man.cn = 9; return atick0.call(this, dt, ...a); };
+
+  /* 타자 소개: 화면을 잡은 뒤에 몸을 세우거나 타석에서 반 걸음 물러나면, 좁은 세로 화면에서는 몸이 화면 끝에 걸린다. 카메라가 목을 따라 천천히 돈다 */
+  const neckAt = m => { const p = m.a.rig.at(G4.B.NK), k = m.a.sc || 1, c = Math.cos(m.ry), s = Math.sin(m.ry); return [m.x + (p[0] * c + p[2] * s) * k, m.y - (p[2] * c - p[0] * s) * k]; };
+  const card0 = Q.card; Q.card = function (sec, who) {
+    const r = card0.call(this, sec, who), st = this.st, w = st.tw, m = this.B; if (who === 'pit' || !w || !m || !m.on || !m.a.rig || !m.a.mode) return r;
+    const A = w.a.t, B = w.b.t, n0 = neckAt(m); let d = null;
+    const un = st.every(dt => { if (st.tw !== w || this.B !== m || !m.on) return un(); const n = neckAt(m), x = n[0] - n0[0], y = n[1] - n0[1], e = d ? 1 - Math.exp(-dt * 3.2) : 1; if (!(Math.abs(x) + Math.abs(y) < 1.6)) return; d = d || [0, 0]; d[0] += (x - d[0]) * e; d[1] += (y - d[1]) * e; w.a = Object.assign({}, w.a, { t: [A[0] + d[0], A[1] + d[1], A[2]] }); w.b = Object.assign({}, w.b, { t: [B[0] + d[0], B[1] + d[1], B[2]] }); });
+    return r;
+  };
 
   /* ---------- 우승컵 ---------- 새로 그린 모양(실제 대회의 컵을 본뜨지 않았다). 금속은 비치는 것이 곧 겉모습이라, 밤 구장의 조명탑·관중석·둘러선 선수·중계 조명을 그린 작은 둘레 그림을 따로 비춘다 */
   const sheen = r => {
@@ -95,7 +106,15 @@
       for (const k of [0, 1, 2]) { const q = new T.PlaneGeometry(.021, .20 + k * .035, 1, 14), P = q.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i) - .10 - k * .0175; P.setXYZ(i, P.getX(i) + s * (.206 + k * .013) + Math.sin(y * 21 + k * 2) * .012 * Math.min(1, -y * 8), .392 + y, (k - 1) * .016 + Math.cos(y * 17 + k) * .013); } q.computeVertexNormals(); add(q, rb[k === 1 ? 1 : 0]); } }
     return g;
   };
-  const cup0 = Q.cup; Q.cup = function (L, home = true) { if (!this.cm && !this.dead) { this.cm = cupOf(FC.TEAMS[home ? this.o.home : this.o.away], this.st.r); this.st.sc.add(this.cm); } return cup0.call(this, L, home); };
+  /* 컵을 드는 순간: 허리 위를 크게 잡아 얼굴과 컵을 보이고, 천천히 물러나며 둘러선 사람들과 전광판을 담는다. 모두가 같은 몸짓을 하지 않게 손뼉 치는 사람을 섞는다 */
+  const lift = (f, L, home) => {
+    const st = f.st, t0 = st.time, mix = (a, b, k) => a + (b - a) * k, v = () => { const t = st.time - t0, T = f.tall, u = Math.max(0, Math.min(1, (t - 3) / 7)), e = u * u * (3 - 2 * u), a = -.30 + Math.sin(t * .24) * .44, d = T ? 6.6 : 6; return { p: [Math.sin(a) * d, 9.9 - Math.cos(a) * d, 2.25 /* 조금 위에서: 뒤가 검은 하늘이 아니라 관중석과 그라운드가 되게 */], t: [0, 9.9, T ? mix(1.86, 1.62, e) : mix(1.88, 1.62, e)], h: T ? mix(1.65, 2.2, e) : mix(1.10, 1.46, e), w: T ? 1.0 : 1.7, s: 9, oy: f.cy || 0, ap: .8, nt: 1 }; };
+    st.cut(v()); st.follow(v, 6, false); for (let i = 1; i < 10; i++) { const m = L[i] && f.man(L[i], 'dug', home); if (!m || !m.on || !f.live.has(m)) continue; if (i === 3 || i === 6 || i === 8) m.a.play(C.clap, { fade: 0, t: i * .29 % 1, loop: 1 }); if (i % 3) m.a.lookAt(0, 9.3, 2.5, .7); /* 컵을 올려다보는 사람과 앞을 보는 사람을 섞는다 */ }
+  };
+  const cup0 = Q.cup; Q.cup = function (L, home = true) {
+    if (!this.cm && !this.dead) { this.cm = cupOf(FC.TEAMS[home ? this.o.home : this.o.away], this.st.r); this.st.sc.add(this.cm); }
+    const on0 = this.on, n = this.cupN = (this.cupN || 0) + 1; this.on = (k, d) => { if (k === 'cup') { this.on = on0; if (n === this.cupN) lift(this, L, home); } return on0(k, d); }; return cup0.call(this, L, home);
+  };
 
   /* 끝내기와 우승 장면은 코치와 대기 타자 없이 */
   for (const k of ['mob', 'win', 'cup']) { const f0 = Q[k]; if (f0) Q[k] = function (...a) { const X = this.X; if (X) for (const i in X) if (X[i] && X[i].on && X[i] !== this.B) this.free(X[i]); this.X = null; return f0.apply(this, a); }; }

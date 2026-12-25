@@ -7,12 +7,12 @@
     base: 'm3/', ver: '2',
     put(name, meta, b64) { S[name] = { meta, b64 }; if (W[name]) { W[name].ok(); } },
     has: n => !!S[n],
-    /* 스크립트 태그로 불러온다. 실패하면 두 번까지 다시 시도 */
+    /* 스크립트 태그로 불러온다. 실패하면 1, 2, 4, 8, 16초를 쉬어 가며 다시 시도한다(지하철·승강기에서 통신이 잠깐 끊기는 때) */
     load(name) {
       if (S[name]) return Promise.resolve(); if (W[name]) return W[name].p;
       const w = W[name] = {}; w.p = new Promise((ok, no) => {
         w.ok = ok; let k = 0;
-        const go = () => { const s = document.createElement('script'); s.async = true; s.src = Bin.base + name + '.js?v=' + Bin.ver; s.onerror = () => { s.remove(); if (++k < 3) setTimeout(go, 400 * k); else { delete W[name]; no(new Error(name)); } }; s.onload = () => { if (!S[name]) s.onerror(); }; document.head.appendChild(s); };
+        const go = () => { const s = document.createElement('script'); s.async = true; s.src = Bin.base + name + '.js?v=' + Bin.ver; s.onerror = () => { s.remove(); if (++k < 6) setTimeout(go, 500 * 2 ** k); else { delete W[name]; no(new Error(name)); } }; s.onload = () => { if (!S[name]) s.onerror(); }; document.head.appendChild(s); };
         go();
       }); return w.p;
     },
@@ -23,13 +23,13 @@
       for (const k in e.meta.m) { const [off, n, t] = e.meta.m[k]; o[k] = t === 'img' ? new Blob([u.subarray(off, off + n)], { type: u[off] === 0x89 ? 'image/png' : u[off] === 0x52 ? 'image/webp' : 'image/jpeg' }) : new T[t](u.buffer, off, n); }
       return e.o = o;
     },
-    img(name, k) {
+    img(name, k, pa) {
       const id = name + '/' + k; if (IMG[id]) return IMG[id];
       return IMG[id] = Bin.load(name).then(() => {
         const b = Bin.get(name)[k];
-        if (window.createImageBitmap) return createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => viaImg(b));
+        if (window.createImageBitmap) return createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: pa || 'none', colorSpaceConversion: 'none' }).catch(() => viaImg(b));
         return viaImg(b);
-      });
+      }).catch(e => { delete IMG[id]; throw e; });
     }
   };
   function viaImg(b) {

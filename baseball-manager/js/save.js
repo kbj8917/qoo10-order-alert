@@ -22,9 +22,9 @@
   const open = () => idb || (idb = new Promise((ok, no) => { try { const q = indexedDB.open(KEY, 1); q.onupgradeneeded = () => q.result.createObjectStore('sv'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); } catch (e) { no(e); } }));
   const tx = async (m, f) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction('sv', m), r = f(t.objectStore('sv')); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error); }); };
   const loc = {
-    async put(id, m, d) { try { await tx('readwrite', s => s.put({ m, d }, id)); return true; } catch (e) { try { localStorage.setItem(KEY + ':' + id, JSON.stringify({ m, d })); return true; } catch (_) { return false; } } },
-    async get(id) { try { const r = await tx('readonly', s => s.get(id)); if (r) return r; } catch (e) { /* 다음 방법 */ } try { const r = localStorage.getItem(KEY + ':' + id); return r ? JSON.parse(r) : null; } catch (e) { return null; } },
-    async all() { const o = []; try { const r = await tx('readonly', s => s.getAll()); for (const x of r || []) if (x && x.m) o.push(x.m); } catch (e) { /* 없음 */ } try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(KEY + ':g')) { const x = JSON.parse(localStorage.getItem(k)); if (x && x.m && !o.some(y => y.id === x.m.id)) o.push(x.m); } } } catch (e) { /* 없음 */ } return o; },
+    async put(id, m, d) { try { await tx('readwrite', s => s.put({ m, d }, id)); try { localStorage.removeItem(KEY + ':' + id); } catch (e) { /* 없음 */ } return true; } catch (e) { idb = null; /* 끊긴 연결은 버리고 다음에 새로 연다 */ try { localStorage.setItem(KEY + ':' + id, JSON.stringify({ m, d })); return true; } catch (_) { return false; } } },
+    async get(id) { let a = null, b = null; try { a = await tx('readonly', s => s.get(id)); } catch (e) { idb = null; } try { const r = localStorage.getItem(KEY + ':' + id); b = r ? JSON.parse(r) : null; } catch (e) { /* 없음 */ } return a && b ? (b.m.at > a.m.at ? b : a) : a || b || null; }, /* 두 곳에 다 있으면 새것 */
+    async all() { const o = []; try { const r = await tx('readonly', s => s.getAll()); for (const x of r || []) if (x && x.m) o.push(x.m); } catch (e) { /* 없음 */ } try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(KEY + ':g')) { const x = JSON.parse(localStorage.getItem(k)); if (x && x.m) o.push(x.m); } } } catch (e) { /* 없음 */ } return o; },
     async del(id) { try { await tx('readwrite', s => s.delete(id)); } catch (e) { /* 없음 */ } try { localStorage.removeItem(KEY + ':' + id); } catch (e) { /* 없음 */ } }
   };
   /* ---------- 계정 저장소 ---------- */
@@ -35,7 +35,10 @@
     async all() { const q = await col().where('k', '==', 'm').get(); return q.docs.map(x => { const d = x.data(); V.gen[d.m.id] = d.g; return Object.assign({}, d.m, { cloud: 1 }); }); },
     async del(id) { let n = 4; try { const s = await doc('m-' + id).get(); if (s.exists) n = Math.max(4, s.data().n + 2); } catch (e) { /* 기본값으로 */ } for (const g of [0, 1]) for (let i = 0; i < n; i++) { try { await doc(`c-${id}-${g}-${i}`).delete(); } catch (e) { /* 없으면 넘어간다 */ } } try { await doc('m-' + id).delete(); } catch (e) { /* 없음 */ } }
   };
-  V.gen = {};
+  V.gen = {}; V.seen = {}; /* 이 탭이 아는 저장본의 시각 */
+  /* 어디든 저장된 것 가운데 가장 새것의 요약. 다른 탭이나 기기에서 더 진행했는지 볼 때 쓴다 */
+  const cm = async id => { const s = await doc('m-' + id).get(); if (!s.exists) return null; const x = s.data(); V.gen[id] = x.g; return Object.assign({}, x.m, { cloud: 1 }); };
+  V.peek = async id => { let a = null, b = null; try { a = await loc.get(id); a = a && a.m; } catch (e) { /* 없음 */ } if (V.cloud) try { b = await cm(id); if (b) merge(V.metas.concat([b])); } catch (e) { V.err = 1; } return a && b ? (b.at > a.at ? b : a) : a || b; };
   const merge = a => { const o = {}; for (const m of a) if (m && m.id && (!o[m.id] || o[m.id].at < m.at)) o[m.id] = m; V.metas = Object.values(o).sort((x, y) => y.at - x.at); if (V.on) V.on(); };
   V.init = async () => {
     const l = await loc.all(); V.ready = true; merge(l);
@@ -51,12 +54,19 @@
     run = (async () => {
       try {
         const m = V.meta(S), d = await V.pack(S), ok = await loc.put(S.id, m, d); V.last = { id: S.id, code: d }; let c = false; const due = Date.now() - lastC > 75000;
-        if (V.cloud && (force === true || due)) { try { await cl.put(S.id, m, d); c = true; lastC = Date.now(); m.cloud = 1; } catch (e) { V.err = 1; } } else if (V.cloud) { clearTimeout(timer); timer = setTimeout(() => { if (FC.UI.S && FC.UI.S.id === S.id) V.save(FC.UI.S, true); }, 76000); }
-        merge([m].concat(V.metas.filter(x => x.id !== S.id))); V.st = ok || c ? 'ok' : 'no'; return { ok, c };
+        if (V.cloud && (force === true || due)) { try { await cl.put(S.id, m, d); c = true; lastC = Date.now(); m.cloud = 1; } catch (e) { V.err = 1; } } else if (V.cloud) { clearTimeout(timer); const go = () => { const X = FC.UI.S; if (!X || X.id !== S.id) return; if (FC.UI.G) timer = setTimeout(go, 30000); else V.leave(X); }; timer = setTimeout(go, 76000); }
+        merge([m].concat(V.metas.filter(x => x.id !== S.id))); if (ok || c) V.seen[S.id] = m.at; V.st = ok || c ? 'ok' : 'no'; return { ok, c };
       } finally { run = null; }
     })(); return run;
   };
-  V.load = async id => { let a = await loc.get(id), b = null; const m = V.metas.find(x => x.id === id); if (V.cloud && (!a || (m && m.cloud && m.at > a.m.at))) { try { b = await cl.get(id); } catch (e) { V.err = 1; } } const x = b && (!a || b.m.at > a.m.at) ? b : a; if (!x) throw new Error('저장 파일을 찾지 못했습니다.'); return V.unpack(x.d); };
+  /* 조심스러운 저장: 화면을 떠날 때와 미뤄 둔 계정 저장. 다른 탭이나 기기에서 더 진행한 저장본은 덮어쓰지 않는다.
+     계정 저장소를 확인하기 전에는 '알고 있던 시각 바로 다음'으로만 남겨 두므로, 도중에 페이지가 닫혀도 새 저장본을 이기지 못한다 */
+  V.leave = async S => {
+    if (run) return; const id = S.id, at = V.seen[id] || 0, l = await loc.get(id); if (l && l.m.at > at) return; const d = await V.pack(S), same = l && l.d === d; if (run || !FC.UI.S || FC.UI.S.id !== id) return;
+    let m = same ? l.m : V.meta(S); if (!same) { if (V.cloud) m.at = at + 1; if (await loc.put(id, m, d)) { V.seen[id] = m.at; V.last = { id, code: d }; } } if (!V.cloud) return merge(V.metas.concat([m]));
+    try { const c = await cm(id); if (c && (c.at > m.at || (same && c.at === m.at)) || run) return; if (!same) { m = Object.assign({}, m, { at: Date.now() }); if (await loc.put(id, m, d)) V.seen[id] = m.at; } await cl.put(id, m, d); lastC = Date.now(); merge(V.metas.concat([Object.assign({}, m, { cloud: 1 })])); } catch (e) { V.err = 1; }
+  };
+  V.load = async id => { let a = await loc.get(id), b = null; const m = V.metas.find(x => x.id === id); if (V.cloud && (!a || (m && m.cloud && m.at > a.m.at))) { try { b = await cl.get(id); } catch (e) { V.err = 1; } } const x = b && (!a || b.m.at > a.m.at) ? b : a; if (!x) throw new Error('저장 파일을 찾지 못했습니다.'); V.seen[id] = x.m.at; return V.unpack(x.d); };
   V.del = async id => { V.metas = V.metas.filter(m => m.id !== id); await loc.del(id); if (V.cloud) await cl.del(id); if (V.on) V.on(); };
   V.boot = S => { FC.R = new FC.Rng((S.rs || Date.now()) >>> 0); if (!FC.L.TN) FC.L.TN = {}; return S; };
 })(typeof window !== 'undefined' ? window : globalThis);

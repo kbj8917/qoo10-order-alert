@@ -25,8 +25,8 @@
   const gk = (p, k) => { const b = { g: GB, c: CB, t: TB, tk: 0, mw: [4.8, 2.6], ma: 1, tf: 0, tc: [.073, .123, .048], lt: '', lk: 0 }, o = Object.assign(b, GK[p.id]); if (!GK[p.id]) { const h = FC.hash(p.id), f = (n, a) => 1 + (((h >> n) & 15) / 15 - .5) * a; o.g = GB.map((v, i) => v * f(i * 3, .10)); o.c = [CB[0] * f(2, .14), CB[1] * f(6, .14), CB[2] * f(9, .2)]; o.t = [TB[0] * f(4, .2), TB[1] * f(8, .2), TB[2] * f(11, .2)]; o.mw = [4 + ((h >> 5) & 3) * .7, 2.4]; o.ma = 1.15; o.ip = (h >> 9) % 3; if (TURF[p.id]) { o.tf = 1; o.tc = [.064, .120, .050]; o.g = o.tc; o.ma = .4; o.tk = 1; } } return o; };
 
   /* ---------- 그림 자료 ---------- */
-  /* 때에 따라(표의 값에 곱한다) [밤, 낮], 저녁은 그 사이. 낮 해는 이미 세므로 바탕색을 밝히지 않는다. 실제 중계 그림에서 잰 가운데 값(낮 잔디 138,166,73 · 낮 흙 185,134,104 · 밤 흙 144,102,83 · 밤 잔디 121,147,86)에 맞춘 것이라, 노출을 바꾸면 여기만 고치면 된다 */
-  const TN = { c: [[1.04, .91, .93], [.95, .875, .93]], t: [[1, 1, 1], [.95, .92, .92]], g: [[.87, .96, .77], [.88, .91, .58]] };
+  /* 때에 따라(표의 값에 곱한다) [밤, 낮], 저녁은 그 사이. 낮 해는 이미 세므로 바탕색을 밝히지 않는다. 실제 중계 그림에서 잰 가운데 값(낮 잔디 124,156,75 · 낮 흙 185,134,104 · 밤 흙 144,102,83 · 밤 잔디 121,147,86)에 맞춘 것이라, 노출을 바꾸면 여기만 고치면 된다 */
+  const TN = { c: [[1.04, .91, .93], [.95, .875, .93]], t: [[1, 1, 1], [.95, .92, .92]], g: [[.87, .96, .77], [.655, .785, .60]] };
   const tint = (o, k) => { const w = k === 'day' ? 1 : k === 'dusk' ? .35 : 0, f = (c, [a, b]) => c.map((v, i) => v * lerp(a[i], b[i], w)); o.c = f(o.c, TN.c); o.t = f(o.t, TN.t); if (o.tf !== 1) o.g = f(o.g, TN.g); return o; };
   const px = (r, g, b, a = 255) => { const t = new T.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return { value: t }; };
   const TX = { tG: px(128, 128, 128), tA: px(128, 128, 128), tB: px(128, 128, 128), tL: px(0, 128, 128, 64), tC: px(140, 150, 100, 0), tP: px(160, 160, 160, 0), uOk: { value: 0 } };
@@ -41,8 +41,8 @@
   /* q2 는 원래 크기, 그 아래는 절반 크기로 올린다 */
   const load = q => {
     const w = q > 1 ? 2 : 1; if (LP && w <= LQ) return LP; if (!FC.Bin) return Promise.reject(); LQ = w; const half = b => w > 1 || !root.createImageBitmap ? b : root.createImageBitmap(b, { resizeWidth: b.width >> 1, resizeHeight: b.height >> 1, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => b);
-    const f = (k, key, an, rep) => FC.Bin.img('m-ground', key).then(b => { if (key === 'l' && !HT) HT = heights(b); return key === 'c' || key === 'p' ? b : half(b); }).then(b => { if (LQ > w) return; const t = new T.Texture(b); t.flipY = false; t.colorSpace = T.NoColorSpace; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = an; t.premultiplyAlpha = false; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; TX[k].value.dispose(); TX[k].value = t; });
-    return LP = Promise.all([f('tG', 'g', 8, 1), f('tA', 'a', 16, 1), f('tB', 'b', 16, 1), f('tL', 'l', 16), f('tC', 'c', 4), f('tP', 'p', 1)]).then(() => { TX.uOk.value = 1; Ground.ok = true; });
+    /* 풀잎 그림(c)은 색에 투명도를 곱해 올리고 셰이더에서 나눈다. 사파리는 투명한 자리의 색을 지워, 줄인 그림일수록 풀잎이 어두워졌다 */ const f = (k, key, an, rep) => FC.Bin.img('m-ground', key, key === 'c' ? 'premultiply' : 'none').then(b => { if (key === 'l' && !HT) HT = heights(b); return key === 'c' || key === 'p' ? b : half(b); }).then(b => { if (LQ > w) return; const t = new T.Texture(b); t.flipY = false; t.colorSpace = T.NoColorSpace; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = an; t.premultiplyAlpha = key === 'c' && !(root.ImageBitmap && b instanceof root.ImageBitmap); if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; TX[k].value.dispose(); TX[k].value = t; });
+    return LP = Promise.all([f('tG', 'g', 8, 1), f('tA', 'a', 16, 1), f('tB', 'b', 16, 1), f('tL', 'l', 16), f('tC', 'c', 4), f('tP', 'p', 1)]).then(() => { TX.uOk.value = 1; Ground.ok = true; }).catch(e => { LP = null; LQ = -1; throw e; });
   };
   /* 자리 지도의 높이만 작게 읽어 둔다(땅 모양을 실제로 파내는 데 쓴다) */
   const heights = b => { try { const c = document.createElement('canvas'); c.width = 192; c.height = 128; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, 192, 128); return g.getImageData(0, 0, 192, 128).data; } catch (e) { return null; } };
@@ -68,7 +68,7 @@ float wearG(vec2 p){ float sx = sign(p.x); vec2 a = vec2(abs(p.x) - 38. - uSd.z 
 vec2 band(float x, float w, float e){ float k = x / w, i = floor(k), f = k - i, s = mod(i, 2.) * 2. - 1., d = min(f, 1. - f) * w; return vec2(s * smoothstep(0., e, d), fract(sin(i * 12.9898 + 4.1) * 43758.547) - .5); }
 /* 잔디 색: h 보는 방향(땅 위), gz 비스듬히 보는 정도 */
 vec3 grassC(vec2 p, vec2 uv, vec2 m, vec2 h, float gz, vec4 n1, vec4 n2, float e, float tf){
-  float r = length(p), wb = ((n2.r - .5) * .55 + (n1.b - .5) * .7) * (1. - tf); vec2 A = vec2(0.), B = vec2(0.), le; float w = uGp.y, pt = uGp.x;
+  float r = length(p), wb = ((n2.r - .5) * .11 + (n1.b - .5) * .36) * (1. - tf) /* 깎은 띠의 가장자리: 조금만 흔들린다. 크게 흔들면 멀리서 비스듬히 볼 때 톱니가 된다 */; vec2 A = vec2(0.), B = vec2(0.), le; float w = uGp.y, pt = uGp.x;
   /* 홈 둘레 인조잔디는 깎은 결이 없다: 4.57m 폭 두루마리마다 밝기만 조금 다르다 */
   if (tf > .5 && uTf.x > 1.5) { A = band(p.x + 2.285, 4.57, e); le = vec2(0., A.x * .16); }
   else if (step(-2., uv.x) * step(-2., uv.y) * step(length(m), 29.2) > .5) { w = uGp.z; if (uTf.z > 1.5) { A = band(p.y + wb * .25, w, e); le = vec2(0., A.x * .92); } else if (uTf.z > .5) { A = band(p.x + w * .5 + wb * .25, w, e); le = vec2(0., A.x * .92); } else { A = band(uv.y + wb * .4, w, e); B = band(uv.x + wb * .4, w, e); le = (vec2(1., 1.) * A.x + vec2(-1., 1.) * B.x) * .46; } }
@@ -79,7 +79,7 @@ vec3 grassC(vec2 p, vec2 uv, vec2 m, vec2 h, float gz, vec4 n1, vec4 n2, float e
   float mo = clamp(dot(h, le) * uGp.w, -1., 1.), hs = (A.y + B.y) * .07 + (le.x + le.y) * .035;
   vec3 g = mix(uG, uTc, tf) * mix(vec3(.775, .825, .76), vec3(1.225, 1.175, 1.28), .5 + .5 * mo * (.55 + .45 * gz)); g *= 1. + hs * uGp.w;
   float mac = (n1.r - .5) * .17 + (n2.b - .5) * .10; g *= 1. + mac * mix(1., .35, tf);
-  float we = wearG(p) * (.45 + uWr * .55), dry = smoothstep(.60, .92, n1.b * .55 + n2.r * .42 + we * .46) * (1. - tf); vec3 st = vec3(.205, .172, .070); g = mix(g, st * (.8 + .4 * n2.b), dry * .58); g = mix(g, g * vec3(1.12, 1.03, .80), smoothstep(.45, .85, n1.b) * .35 * (1. - tf));
+  float we = wearG(p) * (.45 + uWr * .55), dry = smoothstep(.60, .92, n1.b * .55 + n2.r * .42 + we * .46) * (1. - tf); vec3 st = vec3(.205, .172, .070); g = mix(g, st * (.8 + .4 * n2.b), dry * .44); g = mix(g, g * vec3(1.12, 1.03, .80), smoothstep(.45, .85, n1.b) * .35 * (1. - tf));
   return g; }
 `;
   /* ---------- 땅 셰이더 ---------- */
@@ -87,7 +87,7 @@ vec3 grassC(vec2 p, vec2 uv, vec2 m, vec2 h, float gz, vec4 n1, vec4 n2, float e
 uniform sampler2D tG; uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tL; uniform sampler2D tW; uniform float uOk; uniform vec3 uC; uniform vec3 uT; uniform float uTk; uniform vec4 uLt; uniform vec3 uOD; uniform vec3 uAs; uniform float uDm; varying vec3 vW;
 #define GR texture2DGradEXT
 float ln(float d, float w, float s){ float f = max(s, 1e-4), h = w * .5, e = max(h, f * .7); return (1. - smoothstep(e - f * .6, e + f * .6, abs(d))) * min(1., h / e * 1.35); }
-float ed(float d, float s){ float f = max(fwidth(d) * .7, s); return 1. - smoothstep(-f, f, d); }
+float ed(float d, float s){ float f = max(fwidth(d) * .7, s); return 1. - smoothstep(-f, f, d); } /* ed 는 갈래(if) 밖에서만 부른다: 갈래 안에서 셈한 값의 기울기는 정해져 있지 않다 */
 /* 분필: 폭이 흔들리고 가장자리가 성기다 */
 float chk(float d, float w, float fd, vec4 n){ float f = max(fd * .6, .009); return smoothstep(-f, f, w * .5 + (n.r - .5) * .030 - abs(d) + (n.a - .5) * .022) * (.86 + n.g * .16) + exp(-max(abs(d) - w * .5, 0.) / .035) * .10 * n.a; }
 /* 타석에 파인 자리: 뒷발 자리는 깊고 앞발 자리는 얕다. 파낸 흙은 뒤쪽 가장자리에 쌓인다. 돌려주는 값 = 깊이(파임 +, 쌓임 -) */
@@ -109,7 +109,7 @@ vec3 field(out vec2 nm){
   vec3 c = vec3(0.); float soil = max(dirt, trk);
   /* ---- 잔디 ---- */
   if (soil < .999) {
-    vec3 g = grassC(p, uv, m, h, gz, n1, n2, max(.10, fw * 1.2), tf); vec3 t0 = GR(tG, p * .92, dx * .92, dy * .92).rgb * 2.;
+    vec3 g = grassC(p, uv, m, h, gz, n1, n2, max(.17, fw * 1.2), tf); vec3 t0 = GR(tG, p * .92, dx * .92, dy * .92).rgb * 2.;
     #ifdef LQ
     vec3 t1 = vec3(1.);
     #else
@@ -129,7 +129,7 @@ vec3 field(out vec2 nm){
     #ifdef HQ
     gf *= .4;
     #endif
-    g *= 1. + ((GR(uNz, e * k1, ex * k1, ey * k1).a - .5) * .46 + (GR(uNz, e * k2 + .4, ex * k2, ey * k2).a - .5) * .28) * gf * (1. - tf * .5); } }
+    g *= 1. + ((GR(uNz, e * k1, ex * k1, ey * k1).a - .5) * .34 + (GR(uNz, e * k2 + .4, ex * k2, ey * k2).a - .5) * .19) * gf * (1. - tf * .5); } }
     #endif
     /* 인조잔디 이음매 */
     if (tf > .5) { float sx = abs(mod(p.x + 2.28, 4.57) - 2.28), sf = max(fm, .015); g *= 1. - .16 * uTf.y * smoothstep(sf * 1.5, 0., sx) * min(1., .03 / sf); }
@@ -163,13 +163,15 @@ vec3 field(out vec2 nm){
     #ifndef LQ
     vec2 mk = m - vec2(uSe.w * 5., uSd.z * 4. - 1.); float ra = max(length(mk), 1.), an = atan(mk.x, mk.y) + uSd.x, dg = GR(uNz, vec2(ra * .33, an * 1.7), dx * .33, dy * .33).r * .6 + GR(uNz, vec2(ra * 1.27, an * 2.3 + .4), dx * 1.27, dy * 1.27).b * .4 - .5; lu *= 1. + dg * .44 * (1. - tt * .4);
     #endif
+    /* 중계 화면에서 흙은 고르게 보인다: 화소 하나가 1~4 cm 를 넘게 덮을 때부터 잔 얼룩을 누른다 */
+    lu = mix(lu, 1., .42 * smoothstep(.008, .040, fw));
     /* 물기와 마른 자리 */
     float wt = (n1.r - .5) * .36 + (n2.b - .5) * .26 + (lc.g - .5) * 2.6 * wr + (uWr - .55) * .16 - .16 * exp(-r * r * .10); lu *= exp2(wt); lu *= 1. - .10 * tt;
     /* 물 뿌린 자리: 호스가 지나간 넓은 얼룩이 짙다. 경기 전과 5회가 끝난 뒤에 뿌리고 이닝이 갈수록 마른다 */
-    float dm = smoothstep(.40, .68, n1.g * .58 + n1.a * .16 + n2.a * .20 + (n3.r - .5) * .16 + uSe.y * .10) * uSe.y; lu *= 1. - .34 * dm; wt -= dm * .55;
+    float dm = smoothstep(.38, .76, n1.g * .80 + n1.a * .10 + n2.a * .08 + (n3.r - .5) * .04 + uSe.y * .10) * uSe.y; lu *= 1. - .30 * dm; wt -= dm * .55;
     /* 발자국이 뭉개 놓은 크고 작은 얼룩: 마른 흙은 밝고 뒤집힌 흙은 어둡다 */
     #ifndef LQ
-    { float sc = (.35 + .65 * uWr) * (.45 + .9 * tm); lu *= 1. + (.30 * smoothstep(.52, .74, n2.g * .42 + n3.g * .58) - .30 * smoothstep(.52, .74, n2.r * .36 + n3.a * .64)) * sc; }
+    { float sc = (.35 + .65 * uWr) * (.45 + .9 * tm) * (1. - .40 * smoothstep(.008, .040, fw)); lu *= 1. + (.30 * smoothstep(.52, .74, n2.g * .42 + n3.g * .58) - .30 * smoothstep(.52, .74, n2.r * .36 + n3.a * .64)) * sc; }
     #endif
     if (r < 2.4 && abs(p.x) > .3) { float h0 = dug(p + (n3.rb - .5) * .16 + (n4.rb - .5) * .05) * (.72 + .56 * n4.r) + (n4.a - .5) * .30; lu *= 1. - .46 * clamp(h0, 0., 1.) + .26 * clamp(-h0, 0., 1.);
     #ifndef LQ
@@ -198,12 +200,12 @@ vec3 field(out vec2 nm){
   float L = 0., Lf = 0.; vec4 nc = vec4(n3.r * .55 + n4.r * .45, n4.g, 0., n4.a); vec2 bq = vec2(abs(p.x) - .98, p.y - .2159);
   vec2 fa = abs(dx) + abs(dy), fu = (abs(vec2(dx.x + dx.y, dx.y - dx.x)) + abs(vec2(dy.x + dy.y, dy.y - dy.x))) * .70710678; float f1 = abs(uv.y - .04) + step(uv.x, 1.62) * 9., f2 = abs(uv.x - .04) + step(uv.y, 1.62) * 9.; if (r < edgeR(a) + .2) Lf = f1 < f2 ? chk(f1, .10, fu.y, nc) : chk(f2, .10, fu.x, nc);
   float bl2 = bx(bq, vec2(.61, .915)), cb2 = bx(vec2(p.x, p.y + 1.62), vec2(.56, .90)); if (r < 4.6) { vec2 e1 = abs(bq) - vec2(.61, .915), e2 = abs(vec2(p.x, p.y + 1.62)) - vec2(.56, .90); Lf = max(Lf, chk(bl2, .10, e1.x > e1.y ? fa.x : fa.y, nc)); if (p.y < -.70) Lf = max(Lf, chk(cb2, .085, e2.x > e2.y ? fa.x : fa.y, nc) * .9); float kw = smoothstep(0., 1., (uWr - .30) * 2.4 + (n3.b - .5) * 1.25 + .16 + uSe.x * .55 * sign(p.x)) * lw; L = mix(Lf, min(lc.r * 1.25, 1.) * (.45 + .55 * smoothstep(.25, .75, n4.r + lc.r * .6 - .15)), kw); } else L = Lf * mix(1., .80 + .3 * n3.r, dirt);
-  L = max(L, ln(uv.y + .914, .08, fu.y) * step(13.7, uv.x) * step(uv.x, 27.2) * .92); vec2 cb = vec2(abs(p.x) * .70710678 + p.y * .70710678 - 25.9, abs(p.x) * .70710678 - p.y * .70710678 - 6.1); L = max(L, ln(bx(cb, vec2(3.05, 1.5)), .08, abs(cb.x) - 3.05 > abs(cb.y) - 1.5 ? max(fu.x, fu.y) : min(fu.x, fu.y)) * step(-1.45, cb.y) * .85);
+  L = max(L, ln(uv.y + .914, .08, fu.y) * step(13.7, uv.x) * step(uv.x, 27.2) * .92); vec2 cb = vec2(abs(p.x) * .70710678 + p.y * .70710678 - 25.9, abs(p.x) * .70710678 - p.y * .70710678 - 6.1); float cy = min(cb.y, 1.1); /* 코치 자리: 파울 선 쪽 긴 선과 관중석 쪽으로 뻗은 짧은 선 둘, 뒤는 트여 있다 */ L = max(L, ln(bx(vec2(cb.x, cy), vec2(3.05, 1.5)), .08, abs(cb.x) - 3.05 > abs(cy) - 1.5 ? max(fu.x, fu.y) : min(fu.x, fu.y)) * step(cb.y, 1.5) * .85);
   L = clamp(L, 0., 1.); c = mix(c, vec3(.66, .64, .595) * (.86 + n4.r * .2), L * mix(.90, .80 + .2 * n4.g, dirt)); nm *= 1. - L * .45;
   /* ---- 홈플레이트 ---- */
-  if (r < .8) { float pl = max(max(abs(p.x) - .216, p.y - .432), abs(p.x) - p.y); c = mix(c, vec3(.022), ed(pl - .014, .003) * .7); float sm = smoothstep(.40, .80, n3.r * .55 + n4.r * .35 + n2.b * .18 + uWr * .13); vec3 pc = mix(vec3(.62, .61, .575), uC * 1.25, sm * .42) * (.93 + n4.g * .10); pc *= 1. - .22 * smoothstep(-.02, .0, pl); float pe = ed(pl + (n4.a - .5) * .010, .003); c = mix(c, pc, pe); nm *= 1. - pe * .92; }
+  float pl = max(max(abs(p.x) - .216, p.y - .432), abs(p.x) - p.y), pk = ed(pl - .014, .003), pe = ed(pl + (n4.a - .5) * .010, .003); if (r < .8) { c = mix(c, vec3(.022), pk * .7); float sm = smoothstep(.40, .80, n3.r * .55 + n4.r * .35 + n2.b * .18 + uWr * .13); vec3 pc = mix(vec3(.62, .61, .575), uC * 1.25, sm * .42) * (.93 + n4.g * .10); pc *= 1. - .22 * smoothstep(-.02, .0, pl); c = mix(c, pc, pe); nm *= 1. - pe * .92; }
   /* ---- 대기 타석: 미끄럼 막는 깔개 ---- */
-  float od = length(vec2(abs(p.x) - 11.4, p.y + 5.4)); if (od < 1.2) { float oe = ed(od - .76, .008); c = mix(c, c * .55, ed(od - .80, .03) * (1. - oe)); vec3 mt = uOD * (.72 + n4.g * .35); mt = mix(mt, vec3(.50), ln(od - .66, .045, max(fm, .004) * 2.) * .85); mt = mix(mt, uC, smoothstep(.40, .80, n3.r * .6 + n2.r * .5) * .55); c = mix(c, mt, oe); nm *= 1. - oe; }
+  float od = length(vec2(abs(p.x) - 11.4, p.y + 5.4)), oe = ed(od - .76, .008), ok = ed(od - .80, .03); if (od < 1.2) { c = mix(c, c * .55, ok * (1. - oe)); vec3 mt = uOD * (.72 + n4.g * .35); mt = mix(mt, vec3(.50), ln(od - .66, .045, max(fm, .004) * 2.) * .85); mt = mix(mt, uC, smoothstep(.40, .80, n3.r * .6 + n2.r * .5) * .55); c = mix(c, mt, oe); nm *= 1. - oe; }
   /* 담장 밑 그늘, 멀리서는 법선이 뭉개진다 */
   c *= mix(.58, 1., smoothstep(-.1, 1.1, tr)); nm *= 1. - smoothstep(.02, .22, fm); return c;
 }`;
@@ -246,7 +248,7 @@ float wl = min(abs(uv2.y - .04) + step(uv2.x, 1.62) * 9., abs(uv2.x - .04) + ste
 wl = smoothstep(.066, .040, wl + (aC.z - .5) * .022 + (z3.r - .5) * .02) * step(fract(aC.w * 7.3 + aC.z * 3.1), .94); vG = mix(vG, vec3(.62, .60, .55) * (.82 + .3 * aC.z), wl * .93);
 float hh = (1. - .35 * wl) * uH * (.62 + .60 * aC.w) * (.80 + .45 * z3.b) * on * P.z * mix(1., .62, tfv) * (1. - .35 * min(1., wearG(bp))); float ya = (aC.z - .5) * 1.3; vec2 rt = uR * cos(ya) + vec2(-uR.y, uR.x) * sin(ya); vec2 q2 = bp + rt * position.y * .048 * uS + (vec2(aC.z, aC.w) - .5) * .022 * aC.x; vec3 transformed = vec3(q2.x, hh * aC.x * 1.42, -q2.y); if (hh < .003) transformed = vec3(0., -9., 0.);
 vK = vec3((mod(aC.y, 4.) + position.y * .49 + .5) * .25, (floor(aC.y * .25) + mix(.02, .98, aC.x)) * .25, aC.x);`);
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tC; uniform float uMs; varying vec3 vG; varying vec3 vK;').replace('#include <map_fragment>', 'vec4 cT = texture2D(tC, vK.xy); float cA = cT.a; cA = clamp((cA - .34) / max(fwidth(cA), .12) + .5, 0., 1.); if (cA < mix(.5, .06, uMs)) discard; cA = mix(1., cA, uMs); diffuseColor.rgb = vG * mix(vec3(1.), cT.rgb / vec3(.538, .591, .387), .85) * mix(.60, 1.12, vK.z); diffuseColor.a = cA;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); if (G.gsh) G.gsh(s);
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tC; uniform float uMs; varying vec3 vG; varying vec3 vK;').replace('#include <map_fragment>', 'vec4 cT = texture2D(tC, vK.xy); float cA = cT.a; cA = clamp((cA - .34) / max(fwidth(cA), .12) + .5, 0., 1.); if (cA < mix(.5, .06, uMs)) discard; cA = mix(1., cA, uMs); diffuseColor.rgb = vG * mix(vec3(1.), cT.rgb / (max(cT.a, .01) * vec3(.538, .591, .387)), .85) * mix(.60, 1.12, vK.z); diffuseColor.a = cA;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); if (G.gsh) G.gsh(s);
       }; m.customProgramCacheKey = () => 'g4cards';
       const g = cardGeo().clone(); g.instanceCount = 0; const o = this.o = new T.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.castShadow = false; o.matrixAutoUpdate = false; o.renderOrder = 1; this.last = ''; this.a = 1;
       o.onBeforeRender = (r, sc, cam) => this.pick(r, cam); park.g.add(o); this.park = park; this.v = new T.Vector3(); this.im = new T.Matrix4();

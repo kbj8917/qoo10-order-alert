@@ -13,7 +13,7 @@ vec3 fcChr(vec3 c, float k){ float l = dot(c, vec3(.2126, .7152, .0722)); c.b +=
   const VS = 'varying vec2 v; void main(){ v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
   const mat = (fs, u) => new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS, fragmentShader: 'varying vec2 v;\n' + fs, uniforms: u });
   const U = v => ({ value: v }), HF = T.HalfFloatType;
-  const LIN = 'uniform sampler2D tZ; uniform vec2 uNF; float lin(vec2 u){ float d = texture2D(tZ, u).r; return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }\n';
+  const LIN = 'uniform highp sampler2D tZ; uniform vec2 uNF; float lin(vec2 u){ float d = texture2D(tZ, u).r; return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }\n';
 
   /* cz: 렌즈 흐림 크기(초점 뒤 +, 앞 -), ca: 흐린 그림으로 바꿀 비율. 카메라가 따라가며 돌 때(uPn)는 그라운드 위의 사람만 남기고 땅과 배경을 흘린다(sw). cm: 그때 멈춰 있는 것의 값을 .16 이상으로 올려 사람 화소와 나눈다 */
   const COC = LIN + `uniform float uFo; uniform float uSt; uniform float uNr; uniform vec4 uP; uniform mat4 uCw; uniform float uPn;

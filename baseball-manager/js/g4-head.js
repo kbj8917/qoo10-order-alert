@@ -35,7 +35,7 @@
     const z = SZ(), mk = async (k, w, sr) => { const t = new T.Texture(await pic(id, k, w)); t.flipY = false; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 8; t.colorSpace = sr ? T.SRGBColorSpace : T.NoColorSpace; t.needsUpdate = true; return t; }, [c, nn, p] = await Promise.all([mk('c', q.p ? z[0] : z[4], 1), mk('n', z[1]), q.p ? mk('p', z[4], 1) : null]);
     return { id, v2: 1, o, c, n: nn, p, m: s.m, m2: s.m2, bm: s.b, hi: 0, want: 0, tone: M.tone, nt: M.nt || M.tone };
   };
-  G.headPx = (H, px) => { if (!H || !H.v2) return; const t = H.seen = performance.now(); if (px >= (H.pm || 0)) { H.pm = px; H.pt = t; } else if (t - H.pt > 1500) { H.pm = px; H.pt = t; } G.headHi(H, H.pm > (H.hi ? .8 : 1) * (qual() >= 2 ? 2100 : 1050)); };
+  const HI = new Set(); let hiT = 0; G.headPx = (H, px) => { if (!H || !H.v2) return; const t = H.seen = performance.now(); if (px >= (H.pm || 0)) { H.pm = px; H.pt = t; } else if (t - H.pt > 1500) { H.pm = px; H.pt = t; } const on = H.pm > (H.hi ? .8 : 1) * (qual() >= 2 ? 2100 : 1050); G.headHi(H, on); /* 화면에서 사라진 사람의 큰 그림은 내린다 */ if (on) HI.add(H); if (t - hiT > 1000) { hiT = t; for (const o of HI) if (t - o.seen > 2500) { HI.delete(o); G.headHi(o, 0); } else if (!o.want) HI.delete(o); } };
   const old = G.loadHead; G.loadHead = id => { id = G.headId(id); return HC[id] || (HC[id] = make(id).catch(e => { delete HC[id]; throw e; })); };
   /* ---------- 얼굴형 변화 ---------- */
   const bump = (x, y, z, cx, cy, cz, rx, ry, rz) => { const a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz, q = a * a + b * b + c * c; return q > 9 ? 0 : Math.exp(-q); }, sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -71,7 +71,7 @@
   G.headInfo = id => ID.get(G.headId(id)) || null;
   /* 이번 경기에 나올 얼굴 이름들. 나머지는 나올 때 불러온다. 지난 경기에서 쓰던 얼굴은 내려놓는다 */
   G.headNeed = g => {
-    if (!TB.length) return null; const m = FC.UI && FC.UI.G, S = new Set(); g = g || m && m.g; G.mlbG = !!(g && g.h && FC.MID && FC.MID.includes(g.h.id)); try { if (g && g.a && g.h) for (const s of [g.a, g.h]) for (const id of [...s.order.map(x => x.id), s.P]) { const p = s.pl[id]; if (p) S.add(G.headId(G.look(Object.assign({}, p, { team: s.id, role: p.k === 'P' ? 'pit' : 'bat' })).head, p)); } } catch (e) { /* 명단을 모르면 나올 때 불러온다 */ }
+    if (!TB.length) return null; const m = FC.UI && FC.UI.G, S = new Set(); g = g || m && m.g; G.mlbG = g && g.h ? !!(FC.MID && FC.MID.includes(g.h.id)) : null; try { if (g && g.a && g.h) for (const s of [g.a, g.h]) for (const id of [...s.order.map(x => x.id), s.P]) { const p = s.pl[id]; if (p) S.add(G.headId(G.look(Object.assign({}, p, { team: s.id, role: p.k === 'P' ? 'pit' : 'bat' })).head, p)); } } catch (e) { /* 명단을 모르면 나올 때 불러온다 */ }
     if (S.size) for (const id in HC) if (!S.has(id)) HC[id].then(H => { if (H.v2 && HC[id] && !(performance.now() - H.seen < 4000)) { delete HC[id]; G.headFree(H); } }, () => { }); return [...S];
   };
   if (!TB.length) { G.loadHead = old; }

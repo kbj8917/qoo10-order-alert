@@ -73,8 +73,8 @@
   /* 선수 소개 화면: 타자는 절반쯤 방망이를 어깨에 걸치고 헬멧이나 소매를 만지며 코치의 사인을 본다. 투수는 공을 고쳐 쥔다 */
   const card1 = Q.card; Q.card = function (sec, who) {
     const v = card1.call(this, sec, who), B = this.B, P = this.F.P, id = this.hid;
-    if (who === 'pit') { if (P && free(P)) this.st.wait(.25).then(() => { if (this.hid === id && !this.dead) P.a.gest(any(['grip', 'cap', 'wipe', 'grip']), { sp: rnd(.75, .9) }); }); }
-    else if (B && B.on && Math.random() < .5) { const a = B.a; a.pose(S.cardBat, 0, { wag: 0 }); if (Math.random() < .5) a.lookAt(-17, 21, 1.6, .85); this.st.wait(.12).then(() => { if (this.hid === id && !this.dead && B === this.B) a.gest(any(['helm', 'belt', 'nose', 'helm', 'thigh', 'neck']), { sp: rnd(.7, .85) }); }); }
+    if (who === 'pit') { if (P && free(P)) this.st.wait(.25).then(() => { if (this.hid === id && !this.dead) P.a.gest('sigh' /* 이름 자막이 떠 있는 동안 고개를 숙이거나 손으로 얼굴을 가리지 않는다 */, { sp: rnd(.75, .9) }); }); }
+    else if (B && B.on && Math.random() < .5) { const a = B.a; a.pose(S.cardBat, 0, { wag: 0 }); if (this.recut) this.recut(); /* 자세가 바뀌면 머리 자리도 옮겨 간다 */ if (Math.random() < .5) a.lookAt(-17, 21, 1.6, .85); this.st.wait(.12).then(() => { if (this.hid === id && !this.dead && B === this.B) a.gest(any(['helm', 'belt', 'nose', 'helm', 'thigh', 'neck']), { sp: rnd(.7, .85) }); }); }
     return v;
   };
 

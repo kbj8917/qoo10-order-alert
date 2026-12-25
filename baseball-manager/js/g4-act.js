@@ -140,7 +140,7 @@
       this.bl = new Blend(); this.pend = 0; this.pdt = .016; this.t = (hs % 997) / 97; this.ph = (hs % 89) / 89; this.v = 0; this.mode = null; this.lkW = this.lkC = 0; this.lk = new T.Vector3(); this.fc = [0, 0, 0, 0]; this.bk = 1 + (hs % 40) / 10; this.batFree = false; this.first = true; this.lean = 0; this.acc = 0; this.far = false; this.gy = null;
       if (bat) { const lst = this.lh ? HLc : HR; this.hc = G.clips[L.sw] || G.pickHit && L.st && typeof L.st === 'object' && G.pickHit(lst, L.st, hs) || G.clips[pick(lst, hs >>> 3)]; this.hm = this.hc && (this.hc.side === 'L') !== this.lh; }
       if (r === 'pit') { const pt = L.pt, sl = L.arm != null ? L.arm : SLOT[s.n] || pt && { s: 1, u: 2 }[pt.slot] || 0, g = this.lt ? PL : PR, l = sl ? g[0] : (hs >>> 4) % 5 < 2 ? g[1] : g[2]; this.slot = sl; this.pc = !sl && pt && G.pickPit && G.pickPit([...g[1], ...g[2]], pt, hs) || G.clips[pick(l, hs >>> 6)]; this.pm = (this.pc.side === 'L') !== this.lt; }
-      this.up = m.load().then(() => { if (this.dead) return; this.dress(); this.ok = true; m.obj.visible = true; this.push(); }).catch(() => { });
+      const go = k => m.load().then(() => { if (this.dead) return; this.dress(); this.ok = true; m.obj.visible = true; this.push(); }).catch(() => { if (!this.dead && k < 10) setTimeout(() => go(k + 1), 3000); }); this.up = go(0); /* 얼굴 자료를 못 받은 교체 선수는 3초마다 다시 부른다 */
     }
     dress() {
       const s = this.s, r = s.role, L = this.look, m = this.man, dk = '#17181c', tc = (G.uni(s.team, s.home) || {}).c || dk;
@@ -202,7 +202,7 @@
       /* 손과 방망이의 관계를 기억해 두었다가, 섞은 뒤에 다시 맞춘다 */
       let hb = null; if (P.bat && (this.pend || this.bl.on || this.aimW)) hb = this.batRel(P);
       if (this.sw) { this.f1 = /^(pose|loop|set)$/.test(m.k) ? this.soles(P) : null; this.bl.start(this.cur, this.prv, this.pdt, P, this.pend); this.sw = false; this.pend = 0; } this.bl.apply(P, dt);
-      this.prv.copy(this.cur); this.cur.copy(P); this.pdt = dt; this.first = false; const r = this.rig, s = this.sc; r.fk(this.cur, s); if (hb) this.regrip(hb); this.ground(); this.feet(dt); if (this.onTick) this.onTick(dt); if (this.gs) this.gestTick(dt); if (this.rch) this.reachTo(dt);
+      this.prv.copy(this.cur); this.cur.copy(P); this.pdt = dt; this.first = false; const r = this.rig, s = this.sc; r.fk(this.cur, s); if (hb) this.regrip(hb); this.ground(); this.feet(dt); if (this.handsOn) this.handsOn(dt); if (this.onTick) this.onTick(dt); if (this.gs) this.gestTick(dt); if (this.rch) this.reachTo(dt);
       this.expr(dt); if (this.root.visible) this.push(dt); if (done) done(this);
     }
     push(dt) { if (!this.ok) return; const r = this.rig, P = this.cur, s = this.sc, m = this.man, H = this.fingers(); r.hands(H[0], H[1], dt); if (this.bat) { const v = !!P.bat && !this.batFree; this.bat.visible = v; if (v) m.placeBat([this.cur.bp[0] * s, this.cur.bp[1] * s, this.cur.bp[2] * s], this.cur.bq, s); } m.commit(this.far); }
@@ -227,6 +227,12 @@
       /* 땅볼에 다가갈 때(low 0..1): 발은 달리는 그대로 두고 허리를 낮추며 몸을 숙인다 */
       if (M) { M.lw = (M.lw || 0) + ((this.low || 0) - (M.lw || 0)) * (1 - Math.exp(-dt * 12)); if (M.lw > .01) { const w = M.lw, r = scr(); r.fk(P, 1); const F = [['L', B.LTH + 2], ['R', B.RTH + 2]].map(([sd, i]) => [sd, r.at(i).slice(), get(r.q, i)]), tilt = (i0, a) => { const q = Q.ax(1, 0, 0, a); for (let j = i0; j < 14; j++) Q.mul(P.q, j * 4, q, 0, P.q, j * 4); }; tilt(0, .30 * w); tilt(1, .30 * w); Q.mul(P.q, B.NK * 4, Q.ax(1, 0, 0, -.25 * w), 0, P.q, B.NK * 4); Q.mul(P.q, B.HD * 4, Q.ax(1, 0, 0, -.50 * w), 0, P.q, B.HD * 4); P.pel[1] -= .20 * w; P.pel[2] -= .08 * w; r.fk(P, 1); for (const [sd, a, q] of F) r.leg(sd, a[0], a[1], a[2], 1, q); P.q.set(r.q.subarray(0, 88)); } }
       if (o.arm) { /* 한 팔을 치켜든다 */ const r = scr(); r.fk(P, 1); const sd = this.lt ? 'L' : 'R', k = sd === 'L' ? 1 : -1, cl = sd === 'L' ? B.LCL : B.RCL, w = Math.min(1, o.arm); const ch = get(r.q, B.SP2); put(r.q, cl, mul(ch, Q.ax(0, 0, 1, k * .42 * w))); r.child(cl + 1); r.child(cl + 2); r.child(cl + 3); const s0 = r.at(cl + 1), b = Math.sin(this.ph * 12.566) * .02; r.arm(sd, s0[0] + k * .10, s0[1] + .53 + b, s0[2] + .10, w, null, add(s0, [k, .1, -.2])); P.q.set(r.q.subarray(0, 88)); this.hs2 = sd === 'L' ? ['point', 0] : [0, 'point']; } else this.hs2 = null;
+      if (o.carry && !this.batFree) this.carry(P);
+    }
+    /* 방망이를 한 손에 들고 걷는다: 팔은 걸음대로 흔들리고, 방망이 머리는 앞 아래로 늘어져 조금 늦게 따라온다 */
+    carry(P) {
+      const r = scr(), sd = this.hs & 4 ? 'L' : 'R', k = sd === 'L' ? 1 : -1, c = sd === 'L' ? B.LUA : B.RUA; r.fk(P, 1); const h = r.at(c + 2), fd = nrm(sub(h, r.at(c + 1))), sw = h[2] - r.at(c)[2], d = nrm([k * .16, -.80, .58 + sw * .5]), g = add(h, fd, .085); g[0] += k * .035;
+      const bq = Q.arc(0, 1, 0, ...d), bp = add(g, d, -.135); gripHand(r, sd, bp, bq, .02, 1, null); P.q.set(r.q.subarray(0, 88)); P.bp.set(bp); P.bq.set(bq); P.bat = 1; P.bl = k > 0 ? 1 : 0; P.br = 1 - P.bl;
     }
     /* 공을 놓은 뒤: 기록이 일찍 끝난 투구는 끝까지 담긴 다른 투구의 마무리 동작으로 자연스럽게 잇는다 */
     follow(P, m) {
@@ -263,7 +269,7 @@
         const f = F[sd], o = F[sd === 'L' ? 'R' : 'L'], t = sd === 'L' ? B.LTH : B.RTH, a = r.at(t + 2), b = r.at(t + 3), wx = px + a[0] * cy + a[2] * sy, wz = pz - a[0] * sy + a[2] * cy, yw = Math.atan2(b[0] - a[0], b[2] - a[2]) + ry; let lf = 0;
         const gy = this.gy ? this.gy(a[0], a[2]) : 0, up = Math.min(a[1] - .102 * s, b[1] - .020 * s) - gy;
         if (!f.ok || hyp(f.x - wx, f.z - wz) > .95) { f.x = wx; f.z = wz; f.a = yw; f.ok = 1; f.t = -1; f.ox = f.oz = f.oa = 0; continue; }
-        if (k === 'run' && up < .030 * s) { /* 뛰는 발이 땅에 닿은 동안: 몸과 어긋나는 만큼만 붙잡는다 */ let ex = f.x - wx, ez = f.z - wz; const l = hyp(ex, ez), q = l > .17 ? .17 / l : 1; ex *= q; ez *= q; f.ox = ex; f.oz = ez; f.oa *= Math.exp(-dt * 11); f.t = -1; f.x = wx + ex; f.z = wz + ez; f.a = yw + f.oa; }
+        if (k === 'run' && up < .030 * s) { /* 뛰는 발이 땅에 닿은 동안: 몸과 어긋나는 만큼만 붙잡는다. 뒤꿈치가 들리면 발목이 아니라 발끝을 땅에 둔다(발끝으로 민다) */ const tx = px + b[0] * cy + b[2] * sy, tz = pz - b[0] * sy + b[2] * cy, hu = Math.abs(this.t - dt - f.tt) < 1e-4 && a[1] - .102 * s > b[1] - .020 * s + .006 * s; let ex = hu ? f.tx - tx : f.x - wx, ez = hu ? f.tz - tz : f.z - wz; const l = hyp(ex, ez), q = l > .17 ? .17 / l : 1; ex *= q; ez *= q; f.tx = tx + ex; f.tz = tz + ez; f.tt = this.t; f.ox = ex; f.oz = ez; f.oa *= Math.exp(-dt * 11); f.t = -1; f.x = wx + ex; f.z = wz + ez; f.a = yw + f.oa; }
         else if (!on || up > .035 * s) { /* 던지는 기록 동작, 발을 드는 동작: 남은 차이만 서서히 없앤다 */ const e = Math.exp(-dt * (on ? 15 : 11)); f.ox *= e; f.oz *= e; f.oa *= e; f.t = -1; f.x = wx + f.ox; f.z = wz + f.oz; f.a = yw + f.oa; }
         else {
           const g = this.bl.on && this.f1 && k !== 'clip' ? this.f1[sd] : null, gx = g ? px + g[0] * cy + g[1] * sy : wx, gz = g ? pz - g[0] * sy + g[1] * cy : wz, ga = g ? g[2] + ry : yw, W2 = x => ((x + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;

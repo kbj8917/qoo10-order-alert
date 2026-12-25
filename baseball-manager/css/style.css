@@ -5,7 +5,7 @@
 --g1:light-dark(#8B4A3C,#C98A7B);--g2:light-dark(#6B706C,#A0ABA5);--g3:light-dark(#1F2A25,#E6EDE8);--g4:light-dark(#1C7136,#74D08B);--g5:light-dark(#0B5FA8,#6FB8FF);
 --ds:'Black Han Sans',Pretendard,sans-serif;--nm:Graduate,Georgia,serif;--nc:'Barlow Condensed','Arial Narrow',Pretendard,sans-serif;--r:16px;--gap:16px}
 /* light-dark() 를 모르는 예전 브라우저는 밝은 색으로 보여 준다 */
-@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light;--bg:#F4F6F0;--sf:#FFFFFF;--sf2:#E9EDE5;--sf3:#DDE3D8;--ink:#141A17;--mut:#56615B;--line:#D5DBD2;--grass:#2F7D3B;--good:#1C7136;--bad:#B3261E;--warn:#8A5A00;--star:#D79A0B;--ac:var(--al);--g1:#8B4A3C;--g2:#6B706C;--g3:#1F2A25;--g4:#1C7136;--g5:#0B5FA8}}
+@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light;--bg:#F4F6F0;--sf:#FFFFFF;--sf2:#E9EDE5;--sf3:#DDE3D8;--ink:#141A17;--mut:#56615B;--line:#D5DBD2;--grass:#2F7D3B;--good:#1C7136;--bad:#B3261E;--warn:#8A5A00;--star:#D79A0B;--ac:var(--al);--g1:#8B4A3C;--g2:#6B706C;--g3:#1F2A25;--g4:#1C7136;--g5:#0B5FA8}.mx{--bg:#101513;--sf:#19201D;--sf2:#242D29;--sf3:#2F3A35;--ink:#EEF3EF;--mut:#A3B1AA;--line:#323E38;--grass:#3C9150;--good:#6FCB86;--bad:#FF8A80;--warn:#F0C46A;--star:#F0BE3C;--ac:var(--ad);--tint:color-mix(in srgb,var(--ad) 11%,#19201D);--g1:#C98A7B;--g2:#A0ABA5;--g3:#E6EDE8;--g4:#74D08B;--g5:#6FB8FF}.tag.r1{background:#B3261E}.fmb .u,.pbar u i.hi{background:#257DE0}.fmb .n,.pbar u i.lo{background:#F47230}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 button,a,input,select,label{touch-action:manipulation}

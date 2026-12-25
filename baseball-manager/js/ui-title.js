@@ -5,7 +5,7 @@
   const lamps = `<span class="tt-l" role="img" aria-label="볼 셋, 스트라이크 둘"><b>B</b><i class="b"></i><i class="b"></i><i class="b"></i><b>S</b><i class="s"></i><i class="s"></i></span>`;
   /* [이름표, 이름, 설명, 오른쪽에 붙는 내 기록] */
   const M = () => { const R = U.rec, st = Object.values(R.ch).reduce((a, x) => a + (x.s || 0), 0); return [
-    ['now', '바로 타석에 서기', '9회말 2사 만루, 타석에는 김도영'],
+    ['now', '바로 타석에 서기', `9회말 2사 만루, 타석에는 ${esc(R.st || '김도영')}`],
     ['mgr', '감독 모드', '작전, 트레이드, 드래프트까지 지휘'],
     ['ply', '선수 모드', '신인이나 실제 선수가 되어 직접 뛰기'],
     ['fr', '친선 경기', '두 팀을 골라 직접 뛰거나 지휘'],

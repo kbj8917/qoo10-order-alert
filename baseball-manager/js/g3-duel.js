@@ -30,7 +30,7 @@
     get zw() { return Math.abs(this.px(1, 0)[0] - this.px(0, 0)[0]); }
     at(cx, cy) { const b = this.st.ov.getBoundingClientRect(), x = cx - b.left, y = cy - b.top; if (!this.bat) { const p = this.pad; return { x: clamp((p.x - x) / p.s, -1.75, 1.75), y: clamp((p.y - y) / p.hh, -1.7, 1.7), in: Math.abs(x - p.x) < p.w * .62 && Math.abs(y - p.y) < p.h * .62 }; } const q = this.st.un(x, y, .2); return { x: clamp(q[0] / HW, -2.4, 2.4), y: clamp((q[1] - CZ) / HH, -2.2, 2.4), in: true }; }
     /* 매 화면마다 fn(ms). true 를 돌려주면 끝난다 */
-    loop(fn) { const st = this.st; this.t0 = st.time; return new Promise(r => { let un = null; const f = () => { if (this.ab || this.dead || fn((st.time - this.t0) * 1000)) { if (un) un(); r(); } }; un = st.every(f); }); }
+    loop(fn) { const st = this.st; this.t0 = st.time; return new Promise(r => { let un = null; const f = () => { if (!st.on || this.ab || this.dead || fn((st.time - this.t0) * 1000)) { if (un) un(); r(); } }; un = st.every(f); if (!st.on) f(); }); }
     /* 입력이 들어온 시각을 지금 돌고 있는 loop 의 ms 로 */
     ms(t) { return (this.ts - this.t0) * 1000 + clamp(t - this.tf, -60, 60); }
     draw() { }

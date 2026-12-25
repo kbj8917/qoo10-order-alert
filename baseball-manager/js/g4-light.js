@@ -68,7 +68,7 @@ void main(){ vec2 p = vP - vS.xy, b = vS.zw - vS.xy; float h = clamp(dot(p, b) /
   const _cc = new T.Color();
   /* 바닥 재질의 onBeforeCompile 끝에서 부른다(Lambert, Standard). uGk = 장면에 광원으로 없는 탑들의 몫(Standard 재질은 반사 환경이 대신한다) */
   G.gsh = s => {
-    G.gshOn = true; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGs;').replace('#include <project_vertex>', '#include <project_vertex>\nvGs = (modelMatrix * vec4(transformed, 1.)).xz;');
+    G.gshOn = true; Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGs;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 gw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\ngw = instanceMatrix * gw;\n#endif\nvGs = (modelMatrix * gw).xz; }');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGs; uniform sampler2D tGs; uniform vec4 uGs; uniform vec4 uGw; uniform float uGk;').replace('#include <lights_fragment_end>', `#ifndef STANDARD
 irradiance += vec3(uGk);
 #endif
@@ -78,7 +78,7 @@ irradiance += vec3(uGk);
 
   /* ---------- 빠르게 휘두른 방망이 ----------
      셔터가 열린 동안 지나간 자리를 옅은 방망이 여러 개로 겹쳐 그린다. 손잡이 쪽은 느려서 진하고 끝은 빨라서 비친다 */
-  const SN = 9, SH = .0115, _p = new V3(), _q = new T.Quaternion(), _s = new V3(), _p2 = new V3(), _q2 = new T.Quaternion(), _m = new T.Matrix4(); let SB = [];
+  const SN = 9, SH = .0042 /* 셔터 1/240초: 더 길면 손에 쥔 방망이가 사라져 보인다 */, _p = new V3(), _q = new T.Quaternion(), _s = new V3(), _p2 = new V3(), _q2 = new T.Quaternion(), _m = new T.Matrix4(); let SB = [];
   G.smear = (L, st) => {
     const at = b => { _w.set(0, .84, 0).applyMatrix4(b.matrixWorld); return _w; }; let n = 0; for (const x of SB) x.used = 0;
     for (const m of L) {
@@ -86,7 +86,7 @@ irradiance += vec3(uGk);
       let f = Math.min(1, SH / Math.max(1e-4, dt)); if (dt > 0) { at(b); _v.set(0, .84, 0).applyMatrix4(u.M); u.d1 = _v.distanceTo(_w) * f; _v.setFromMatrixPosition(u.M); _p.setFromMatrixPosition(b.matrixWorld); u.d0 = _v.distanceTo(_p) * f; u.K = u.M.clone(); u.f = f; u.M.copy(b.matrixWorld); u.t0 = st.time; } f = u.f;
       const pm = st.px(m.x, m.y) / 1.85, go = on && dt < .1 && u.d1 < 1.6 && u.d1 * pm > 6; u.sm = go; if (n >= 2 || !(go || !u.warm && on)) continue;
       let x = SB[n]; if (!x) { const M = b.material.clone(); M.transparent = true; M.depthWrite = false; const U2 = x = SB[n] = { u: { uSm: { value: new T.Vector4(0, 0, SN, .06) } } }; M.onBeforeCompile = s => { Object.assign(s.uniforms, U2.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSm; varying float vSm;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float d = mix(uSm.x, uSm.y, clamp(position.y / .84, 0., 1.)), w = uSm.w * mix(.42, 1., clamp(position.y / .84, 0., 1.)), c = min(.985, w / (w * .8 + d)), o = clamp(w * uSm.z / max(d, 1e-4), 1., uSm.z); vSm = 1. - pow(1. - c, 1. / o); }'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSm;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vSm;'); }; x.o = new T.InstancedMesh(b.geometry, M, SN); x.o.frustumCulled = false; x.o.renderOrder = 4; st.sc.add(x.o); }
-      if (x.o.material.map !== b.material.map) { x.o.material.map = b.material.map; x.o.material.roughness = b.material.roughness; } x.used = 1; n++; u.warm = 1; x.u.uSm.value.set(u.d0 || 0, u.d1 || 0, SN, .06); if (!go) { x.o.count = 1; _m.makeScale(0, 0, 0); x.o.setMatrixAt(0, _m); x.o.instanceMatrix.needsUpdate = true; continue; }
+      if (x.o.parent !== st.sc) st.sc.add(x.o); if (x.o.material.map !== b.material.map) { x.o.material.map = b.material.map; x.o.material.roughness = b.material.roughness; } x.used = 1; n++; u.warm = 1; x.u.uSm.value.set(u.d0 || 0, u.d1 || 0, SN, .06); if (!go) { x.o.count = 1; _m.makeScale(0, 0, 0); x.o.setMatrixAt(0, _m); x.o.instanceMatrix.needsUpdate = true; continue; }
       b.layers.mask = 0; x.o.count = SN; b.matrixWorld.decompose(_p, _q, _s); u.K.decompose(_p2, _q2, _v); for (let i = 0; i < SN; i++) { const e = i / (SN - 1) * f, P = _v.copy(_p).lerp(_p2, e), Q = _qr.copy(_q).slerp(_q2, e); _m.compose(P, Q, _s); x.o.setMatrixAt(i, _m); } x.o.instanceMatrix.needsUpdate = true;
     }
     for (const x of SB) x.o.visible = !!x.used;
@@ -98,7 +98,7 @@ irradiance += vec3(uGk);
     const pk = st.park, E = pk.E, A = G.towers(pk), day = E.k === 'day', q = c => L3(new T.Color(c)); st.hemi.color.set(E.hs); st.hemi.groundColor.set(E.hg); st.hemi.intensity = E.hi; st.sun.color.set(E.sun); st.sun.intensity = E.si; st.rim.color.set(E.rc); st.rim.intensity = E.ri; st.sd = new V3(...E.sd).normalize(); const rd = E.rd ? new V3(...E.rd).normalize() : new V3(-st.sd.x, .75, -st.sd.z).normalize(); st.rim.position.copy(rd).multiplyScalar(100); st.r.toneMappingExposure = E.ex;
     /* 바닥이 받는 빛의 몫 */ const rest = A.filter(a => day ? 0 : a.i !== KEY && a.i !== SEC), kS = E.si * st.sd.y * q(E.sun), kR = E.ri * rd.y * q(E.rc), kH = E.hi * q(E.hs), kT = rest.reduce((s, a) => s + a.I * a.d.y, 0), all = E.gt ? Math.max(E.gt, kS + kR) : kS + kR + kH + kT;
     /* 외야의 이웃한 두 탑은 그림자를 하나로 합친다: 주광까지 여섯 갈래 */ const star = [{ d: st.sd.clone(), w: kS / all, c: 0, key: 1 }], wt = i => A[i].I * A[i].d.y / all, mix = (i, j, w, c) => star.push({ d: A[i].d.clone().add(A[j].d).normalize(), w, c }); if (!day) { for (const [i, c] of [[4, 0], [6, 1], [7, 2]]) star.push({ d: A[i].d, w: wt(i), c }); mix(0, 1, wt(0) + wt(1), 0); mix(2, 3, wt(2) + kR / all, 1); }
-    G.lt = { star, sk: 1.2, gk: Math.max(0, all - kS - kR - kH), k: all / Math.PI * E.ex, ao: .80, pen: E.k === 'dome' ? .10 : day ? .012 : .055, A, rest }; return G.lt;
+    G.lt = { star, sk: 1.2, gk: Math.max(0, all - kS - kR - kH), k: all / Math.PI * E.ex, ao: .80, pen: E.k === 'dome' ? .10 : day ? .012 : .055, A, rest }; U.uGk.value = G.lt.gk; /* 첫 장면부터 바닥이 어둡지 않게 */ return G.lt;
   };
 
   /* ---------- 반사 환경 ---------- 홈과 마운드 사이에서 구장을 찍는다. 등(燈)은 실제 밝기의 네모로 바꿔 끼운다 */

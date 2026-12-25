@@ -4,10 +4,9 @@
 
 ## 사람 모형 — Microsoft Rocketbox (MIT)
 
-- 쓰인 곳: `m3/h-*.js`, `m3/m-body.js`
-- 쓰인 곳: `m3/m-body.js`(몸과 손), `m3/m-cloth.js`(옷을 재단할 때 쓴 몸의 바탕)
+- 쓰인 곳: `m3/m-body.js`(몸과 손), `m3/m-cloth.js`(옷을 재단할 때 쓴 몸의 바탕), `m3/m-fold.js`(같은 몸 위에서 계산한 옷 주름)
 - 원본: https://github.com/microsoft/Microsoft-Rocketbox , 변환본 https://github.com/ch-bas/rocketbox-threejs
-- 바꾼 점: 머리, 몸, 옷을 야구 유니폼에 맞게 다시 만들고 뼈대와 텍스처를 새로 짰습니다.
+- 바꾼 점: 몸과 옷을 야구 유니폼에 맞게 다시 만들고 뼈대와 텍스처를 새로 짰습니다.
 
 ```
 MIT License
@@ -78,7 +77,7 @@ SOFTWARE.
 
 ## 지어낸 얼굴·관중·풍경·광고 그림 — FLUX.2 [klein] 4B (Apache-2.0)
 
-- 쓰인 곳: `m3/h-*.js`(선수와 심판의 얼굴 살결), `m3/m-crowd.js`(관중), `m3/s-bg-*.js`(구장 밖 풍경과 나무), `m3/s-ads.js`(전광판 광고 사진)
+- 쓰인 곳: `m3/h-*.js`(선수와 심판의 얼굴 살결), `m3/m-crowd.js`(관중과 응원단), `m3/s-bg-*.js`(구장 밖 풍경), `m3/s-trees.js`(나무와 야자수), `m3/s-ads.js`(광고판 사진)
 - Images generated with FLUX.2 [klein] 4B (Black Forest Labs, Apache-2.0): https://huggingface.co/black-forest-labs/FLUX.2-klein-4B . 돌린 것은 Intel의 int8 변환본(https://huggingface.co/OpenVINO/FLUX.2-klein-4B-int8-ov , Apache-2.0)이고, 글을 읽는 모델은 Qwen3-4B(Apache-2.0)입니다.
 - 그림에 나오는 사람과 장소, 물건은 모두 지어낸 것입니다. 실제 선수, 관중, 구장의 사진을 넣어 만들지 않았고, 광고의 상호는 이 게임에만 있는 이름입니다.
 - 모델 라이선스: https://www.apache.org/licenses/LICENSE-2.0 (모델 파일은 들어 있지 않습니다)

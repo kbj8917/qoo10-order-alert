@@ -265,8 +265,8 @@
     if (p.inj) return; const R = FC.R, x = R.w(INJ[p.k].map(q => [q, q[3]])), T = S.T[p.t], d = Math.min(p.id === S.hero ? 70 : 999, Math.round(R.i(x[1], x[2]) * (T ? 1.15 - T.lv.med * .05 : 1)));
     p.inj = { n: x[0], to: S.day + Math.max(2, d) };
     if (d > 150) { for (const k of p.k === 'P' ? ['stf', 'ctl'] : ['spd', 'fld']) p.a[k] = clamp(p.a[k] - R.f(.2, .8), 1, 20); Rt.recalc(p); }
-    if (p.t === L.team(S)) L.mail(S, '의무팀', `${p.n} 부상: ${x[0]}`, `${josa(p.n, '이/가')} ${x[0]}으로 약 ${L.dur(d)} 동안 뛸 수 없습니다. 복귀 예상일은 ${D.md(p.inj.to)}입니다.`, { p: p.id, imp: p.ov >= 70 });
-    if (p.ov >= 74) L.news(S, 'inj', `${L.tn(p.t)} ${p.n}, ${x[0]}으로 이탈. 약 ${L.dur(d)} 결장 전망`, { t: p.t, p: p.id });
+    if (p.t === L.team(S)) L.mail(S, '의무팀', `${p.n} 부상: ${x[0]}`, `${josa(p.n, '이/가')} ${josa(x[0], '으로/로')} 약 ${L.dur(d)} 동안 뛸 수 없습니다. 복귀 예상일은 ${D.md(p.inj.to)}입니다.`, { p: p.id, imp: p.ov >= 70 });
+    if (p.ov >= 74) L.news(S, 'inj', `${L.tn(p.t)} ${p.n}, ${josa(x[0], '으로/로')} 이탈. 약 ${L.dur(d)} 결장 전망`, { t: p.t, p: p.id });
   };
   L.dur = d => d < 14 ? `${d}일` : d < 60 ? `${Math.round(d / 7)}주` : `${Math.round(d / 30)}개월`;
 
