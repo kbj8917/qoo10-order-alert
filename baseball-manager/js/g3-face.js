@@ -15,18 +15,30 @@
   F.html = (p, k = 'h', o = {}) => { const [w, h] = [o.w || blank[k][0], o.h || blank[k][1]], t = FC.TEAMS[o.t || p.t] || FC.TEAMS.FA; return `<canvas class="fc fc-${k} ${o.cls || ''}" data-f="${esc(String(p.id))}" data-k="${k}" ${o.t ? `data-t="${o.t}"` : ''} ${o.pose ? `data-p="${o.pose}"` : ''} ${o.away ? 'data-w="1"' : ''} width="${KIND[k].w}" height="${KIND[k].h}" style="width:${w}px;height:${h}px;--c:${t.c}" role="img" aria-label="${esc(p.n)}"></canvas>`; };
   if (!T || !G3 || !root.document) { F.init = F.redo = () => { }; return; }
   const C = new Map(), Q = []; let mem = 0; const KD = new T.Vector3(); let R = null, sc, cam, busy = false, bad = false, find = () => null; const G4 = FC.G4;
-  /* 스튜디오: 앞 왼쪽 위의 큰 조명 상자, 오른쪽 반사판, 뒤 양쪽의 세로 조명, 밝은 회색 벽. 프로필 사진처럼 그림자가 옅고 고르다 */
+  /* 스튜디오: 앞 왼쪽 위의 큰 조명 상자, 오른쪽 반사판, 뒤 양쪽의 세로 조명, 회색 벽. b 얼굴·상반신은 구단 프로필 사진처럼 앞 왼쪽의 부드러운 주광과 옅은 보조광, f 전신은 보조광을 더 줄여 몸의 굴곡과 옷 주름이 드러나게.
+     e [벽, 앞 왼쪽 큰 상자, 오른쪽 반사판, 앞 아래, 뒤 양쪽, 천장, 바닥]  k 주광 세기  p 주광 자리  r 뒤 두 빛의 세기 */
+  const LI = F.LI = { b: { e: [.30, 4.9, 1.0, 1.8, 5.5, 1.3, .5], k: 1.95, p: [-2.2, 3.3, 4.1], r: [.9, 1.25] }, f: { e: [.15, 4.4, .42, .30, 5.0, 1.2, .34], k: 2.75, p: [-3.3, 3.9, 3.1], r: [.75, 1.5] } }, EV = {}; let key, rims;
+  const env = n => { const S = new T.Scene(), [bg, kb, fl, lo, bk, tp, fr] = LI[n].e, box = (c, k, p, s) => { const m = new T.Mesh(new T.PlaneGeometry(...s), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); S.add(m); }; S.background = new T.Color('#cfd2d6').multiplyScalar(bg);
+    box('#fffaf2', kb, [-2.9, 2.5, 4.4], [3.4, 3.4]); box('#f6f8ff', fl, [3.8, .9, 3.9], [2.8, 3.8]); box('#fffdf8', lo, [.2, -2.3, 3.4], [3.6, 1.8]); box('#f2f6ff', bk, [-4.6, 1.2, -3.2], [1, 4.8]); box('#f2f6ff', bk, [4.6, 1.2, -3.2], [1, 4.8]); box('#ffffff', tp, [0, 6, 0], [6, 6]); box('#c9c4bd', fr, [0, -4, 1.5], [9, 9]);
+    const pm = new T.PMREMGenerator(R), tm = R.toneMapping; R.toneMapping = T.NoToneMapping; const e = pm.fromScene(S, .02).texture; R.toneMapping = tm; pm.dispose(); S.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); return e; };
+  const light = n => { const L = LI[n]; sc.environment = EV[n] || (EV[n] = env(n)); key.intensity = L.k; key.position.set(...L.p); KD.set(L.p[0], L.p[1] - 1.1, L.p[2]).normalize(); rims.forEach((l, i) => l.intensity = L.r[i]); };
   const boot = () => {
     if (R || bad) return !!R; try { if (!G3.ok()) throw 0; const cv = document.createElement('canvas'); R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); R.toneMapping = G4 && G4.Post ? T.CustomToneMapping : T.ACESFilmicToneMapping; R.toneMappingExposure = .86; R.setPixelRatio(1); R.setClearColor(0, 0); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); R = null; bad = true; }); } catch (e) { bad = true; R = null; return false; }
-    sc = new T.Scene(); const S = new T.Scene(), box = (c, k, p, s) => { const m = new T.Mesh(new T.PlaneGeometry(...s), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); S.add(m); }; S.background = new T.Color('#cfd2d6').multiplyScalar(.36);
-    box('#fffaf2', 4.6, [-2.9, 2.5, 4.4], [3.4, 3.4]); box('#f6f8ff', 1.3, [3.8, .9, 3.9], [2.8, 3.8]); box('#fffdf8', 2.6, [.2, -2.3, 3.4], [3.6, 1.8]); box('#f2f6ff', 5.5, [-4.6, 1.2, -3.2], [1, 4.8]); box('#f2f6ff', 5.5, [4.6, 1.2, -3.2], [1, 4.8]); box('#ffffff', 1.3, [0, 6, 0], [6, 6]); box('#c9c4bd', .55, [0, -4, 1.5], [9, 9]);
-    const pm = new T.PMREMGenerator(R), tm = R.toneMapping; R.toneMapping = T.NoToneMapping; sc.environment = pm.fromScene(S, .02).texture; R.toneMapping = tm; pm.dispose(); S.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-    const key = new T.DirectionalLight('#FFF8EE', 1.8); key.position.set(-1.9, 3.35, 4.2); KD.set(-1.9, 2.25, 4.2).normalize(); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); const c = key.shadow.camera; c.left = c.bottom = -1.2; c.right = c.top = 1.2; c.near = 1; c.far = 12; key.shadow.bias = -.0016; key.shadow.normalBias = .022; key.shadow.radius = 13; key.target.position.set(0, 1.1, 0); sc.add(key, key.target);
-    for (const x of [-1, 1]) { const rim = new T.DirectionalLight('#EFF4FF', x < 0 ? .9 : 1.25); rim.position.set(x * 3.4, 2.7, -3); sc.add(rim); } R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; cam = new T.PerspectiveCamera(20, 1, .1, 40); return true;
+    sc = new T.Scene(); Object.assign(sc.userData, { soft: .5, skq: 2, dsp: 1, re: .5 }); /* 초상은 늘 가까운 거리의 살결과 선명함으로 그린다(진행 중인 경기 화면의 설정을 따라가지 않게) */
+    key = new T.DirectionalLight('#FFF8EE', 1.9); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); const c = key.shadow.camera; c.left = c.bottom = -1.2; c.right = c.top = 1.2; c.near = 1; c.far = 12; key.shadow.bias = -.0016; key.shadow.normalBias = .022; key.shadow.radius = 13; key.target.position.set(0, 1.1, 0); sc.add(key, key.target);
+    rims = [-1, 1].map(x => { const rim = new T.DirectionalLight('#EFF4FF', 1); rim.position.set(x * 3.4, 2.7, -3); sc.add(rim); return rim; }); light('b'); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; cam = new T.PerspectiveCamera(20, 1, .1, 40); return true;
   };
   const role = p => p.k === 'P' ? 'pit' : 'bat', PO = { pit: 'cardPit', bat: 'cardBat' };
   /* 초상에 쓴 얼굴 그림은 최근 것만 그래픽 메모리에 남긴다 */
-  const LR = [], used = H => { if (!H || !H.c) return; const i = LR.indexOf(H); if (i >= 0) LR.splice(i, 1); LR.push(H); while (LR.length > (SM ? 6 : 12)) { const o = LR.shift(); if (o.hi && G4.headHi) G4.headHi(o, 0); o.c.dispose(); if (o.n && o.n.dispose) o.n.dispose(); } };
+  const LR = [], used = H => { if (!H || !H.c) return; const i = LR.indexOf(H); if (i >= 0) LR.splice(i, 1); LR.push(H); while (LR.length > (SM ? 6 : 12)) { const o = LR.shift(); if (o.hi && G4.headHi) G4.headHi(o, 0); G4.headFree ? G4.headFree(o) : o.c.dispose(); } };
+  /* 신발이 바닥에 닿은 그늘: 발 뼈가 놓인 자리를 그림 위로 옮겨, 그린 사람의 뒤쪽에 부드러운 타원으로 칠한다 */
+  const floor = (g, a, kd) => {
+    const B = G4.B, v = new T.Vector3(), M = a.root.matrixWorld, at = i => { const q = a.rig.at(i); return v.set(q[0], q[1], q[2]).applyMatrix4(M).clone(); }, pr = (x, z) => { v.set(x, 0, z).project(cam); return [(v.x + 1) / 2 * kd.w, (1 - v.y) / 2 * kd.h]; };
+    const el = (x, z, ux, uz, r, w, al, h = 0) => { const c = pr(x, z), u = pr(x + ux * r, z + uz * r), n = pr(x - uz * w, z + ux * w); g.setTransform(u[0] - c[0], u[1] - c[1], n[0] - c[0], n[1] - c[1], c[0], c[1]); const q = g.createRadialGradient(0, 0, h, 0, 0, 1); for (const [t, k] of [[0, 1], [.25, .82], [.5, .46], [.75, .15], [1, 0]]) q.addColorStop(t, `rgba(14,15,20,${(al * k).toFixed(3)})`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); };
+    g.save(); g.globalCompositeOperation = 'destination-over'; const F2 = [[B.LFO, B.LTO], [B.RFO, B.RTO]].map(([f, t]) => { const p = at(f), q = at(t), d = Math.hypot(q.x - p.x, q.z - p.z) || 1; return [p.x + (q.x - p.x) * .55, p.z + (q.z - p.z) * .55, (q.x - p.x) / d, (q.z - p.z) / d, Math.max(0, Math.min(p.y - .09, q.y - .03))]; });
+    for (const [x, z, ux, uz, y] of F2) { const k = Math.max(0, 1 - y * 5); el(x + .004, z, ux, uz, .165, .062, .74 * k, .35); el(x + .02, z - .01, ux, uz, .235, .125, .42 * k); }
+    const [A, C2] = F2; el((A[0] + C2[0]) / 2 + .14, (A[1] + C2[1]) / 2 - .10, .96, -.28, .62, .30, .30); g.restore();
+  };
   const shot = async (p, k, team, home, pose) => {
     const kd = KIND[k], S = G3.POSES, full = k === 'f', r = full || pose ? role(p) : 'fld', q = Object.assign({}, p, { team, role: r }), look = G4.look(q); await G4.boot([look.head]);
     const a = new G3.Actor({ id: p.id, n: p.n, no: p.no, team, home, role: r, bt: p.bt === 'L' ? 'L' : 'R', th: p.th || 'R', look }); await a.up; used(a.man.H);
@@ -34,8 +46,8 @@
     if (!R && !boot()) throw new Error('초상'); const w = Math.round(kd.w * kd.s), h = Math.round(kd.h * kd.s); if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
     const hs = FC.hash(String(p.id) + 'pf'), tw = (hs % 100 / 100 - .5) * .14, L = look.h, ry = (k === 'f' ? -.26 : -.09) + (full ? 0 : tw), top = 1.72 * L - 1.72; sc.add(a.root); if (!full) a.hs = 1; a.at(0, 0, a.mir ? -ry : ry); a.first = true; const sm = pose === 'joy' ? .9 : !full && (hs >> 8) % 100 < (FC.TID && FC.TID.includes(team) ? 24 : 52) ? .22 + (hs >> 16) % 100 / 400 : 0; if (sm) { a.fc[1] = sm; a.man.face[1] = sm; }
     a.pose(full || pose ? S[pose] || S[PO[r]] : S.stand, 0, { br: 0 }); a.lookAt(kd.p[0] * .8, -kd.p[2], kd.p[1] + top + .02, .85); a.lkC = .85; a.t = .4; a.tick(.0001);
-    const dy = top * (full ? .6 : 1); cam.fov = kd.f; cam.aspect = kd.w / kd.h; cam.position.set(kd.p[0], kd.p[1] + dy, kd.p[2]); cam.lookAt(kd.t[0], kd.t[1] + dy, kd.t[2]); cam.updateProjectionMatrix(); G4.sunDir.copy(KD); R.render(sc, cam);
-    const c = document.createElement('canvas'); c.width = kd.w; c.height = kd.h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, w, h, 0, 0, kd.w, kd.h); a.dispose(); return c;
+    const dy = top * (full ? .6 : 1); cam.fov = kd.f; cam.aspect = kd.w / kd.h; cam.position.set(kd.p[0], kd.p[1] + dy, kd.p[2]); cam.lookAt(kd.t[0], kd.t[1] + dy, kd.t[2]); cam.updateProjectionMatrix(); light(full ? 'f' : 'b'); G4.sunDir.copy(KD); R.render(sc, cam);
+    const c = document.createElement('canvas'); c.width = kd.w; c.height = kd.h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, w, h, 0, 0, kd.w, kd.h); if (full && a.rig && G4.B) floor(g, a, kd); a.dispose(); return c;
   };
   /* WebGL 을 쓸 수 없는 기기: 같은 생김새 값으로 간단한 평면 그림을 그린다 */
   const VIEW = { h: [1.665, .52], b: [1.455, .872], f: [.98, 2.19] };
@@ -70,5 +82,5 @@
   };
   /* 사진을 넣거나 지웠을 때 그 선수의 그림칸을 다시 채운다 */
   F.redo = id => { for (const [k, o] of [...C]) if (id == null || k.startsWith(id + '|')) { mem -= o.width * o.height * 4; C.delete(k); } if (F.on) document.querySelectorAll('canvas.fc').forEach(c => { if (id == null ? FC.Pic && FC.Pic.has(find(c.dataset.f)) || c.classList.contains('pic') : c.dataset.f === String(id)) { c.classList.remove('ok', 'no'); see(c); } }); };
-  F.KIND = KIND; F.flat = flat; F.clear = () => { C.clear(); mem = 0; }; F.get = k => C.get(k); F.shot = shot; F.boot = boot;
+  F.KIND = KIND; F.flat = flat; F.clear = () => { C.clear(); mem = 0; }; F.get = k => C.get(k); F.shot = shot; F.boot = boot; F.studio = () => ({ R, sc, cam });
 })(typeof window !== 'undefined' ? window : globalThis);

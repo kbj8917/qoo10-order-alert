@@ -4,7 +4,7 @@
   const T = { i16: Int16Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, f32: Float32Array };
   function raw(b) { const s = atob(b), n = s.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = s.charCodeAt(i); return u; }
   const Bin = FC.Bin = {
-    base: 'm3/', ver: '1',
+    base: 'm3/', ver: '2',
     put(name, meta, b64) { S[name] = { meta, b64 }; if (W[name]) { W[name].ok(); } },
     has: n => !!S[n],
     /* 스크립트 태그로 불러온다. 실패하면 두 번까지 다시 시도 */

@@ -11,13 +11,16 @@
     constructor(f, o) {
       this.f = f; this.st = f.st; this.bat = !!o.bat; this.hot = o.hot || null; this.is3 = true; this.marks = []; this.aim = this.ring = this.fb = null; this.id = 0; this.ab = false; this.tf = now(); this.ts = 0;
       f.busy = true; f.hid++; f.sync(); f.busy = true; f.ready(0); const st = this.st; st.sp = st.slow = st.hur = 1; st.calm = .35; this.show(false); st.cut(this.view(1.12)); st.go(this.view(), .7); st.post = (g, W, H) => this.paint(g, W, H); this.un = st.every(() => { this.tf = now(); this.ts = st.time; });
+      { const e = root.document && root.document.getElementById('mst'); if (e) e.dataset.hb = this.bat ? this.L ? 'l' : 'r' : ''; } /* 가로 휴대전화에서 판정 글자가 타자 얼굴을 비켜 가게(play.css) */
     }
     show(v) { const f = this.f; for (const m of [f.F.C, f.U[0]]) if (m) m.off = this.bat && !v; for (const m of [f.U[2], f.R[1]]) if (m) m.off = !this.bat && !v; }
     stop() { if (this.dead) return; this.dead = true; this.ab = true; const X = this.con && this.hold; if (X) this.f.soft = { bat: this.bat, hs: this.hs, off: () => this.show(true) }; else this.show(true); if (this.un) this.un(); const st = this.st; st.post = this.f.pnt || null; st.clearOv(); st.calm = 0; st.slow = X && this.hs ? .4 : 1; if (this.f.st.ball) this.f.st.ball.sz = 1; }
     get L() { return this.f.L; }
     get narrow() { return this.st.W < 620 || this.st.W / this.st.H < 1.12; }
+    /* 가로로 든 휴대전화: 아래쪽 스윙 단추가 존을 가리지 않게 화면을 위로 민다 */
+    get low() { return this.st.H < 460 && !this.narrow; }
     view(k = 1) {
-      const n = this.narrow, s = this.L ? 1 : -1; if (this.bat) return { p: [0, -6.8, 1.84], t: [0, .2, n ? 1.06 : 1.15], h: (n ? .96 : 1.10) * k, w: (n ? .74 : .80) * k, s: 16, ox: n ? -s * .13 : -s * .05, oy: 0, ap: .16, nb: .3 };
+      const n = this.narrow, s = this.L ? 1 : -1; if (this.bat) return { p: [0, -6.8, 1.84], t: [0, .2, n ? 1.06 : 1.15], h: (n ? .96 : 1.10) * k, w: (n ? .74 : .80) * k, s: 16, ox: n ? -s * .13 : -s * .05, oy: this.low ? -.10 : 0, ap: .07, nb: .3 }; /* 조리개를 조여 18미터 앞 투수의 얼굴과 손도 또렷하게 */
       return { p: [-9.5, 126, 8.1], t: [.02, 8.2, 1.28], h: (n ? 2.7 : 2.35) * k, w: (n ? 1.75 : 2.5) * k, s: 15, nr: 63, ox: n ? -.17 : -.13, oy: n ? .02 : 0 };
     }
     /* 조준판(투구) */
@@ -38,21 +41,21 @@
     async windup(o = {}) {
       const f = this.f, st = this.st, P = f.F.P, B = f.B, on = f.R.some(Boolean), cl = P.a.pitchClip(on), id = ++this.id, ok = () => id === this.id && !this.ab && !this.dead; this.ok = ok; this.rel = cl.rel; this.mk = null;
       f.ready(.2); f.ball('none'); if (this.bat) st.ball.sz = 1.25; await st.wait(o.wait == null ? .35 : o.wait); if (!ok()) return false;
-      P.a.play(cl, { fade: .12, end: () => { if (ok() || this.id === id + 0) { P.bake(); P.a.pose(S.ready, .42); } } }); f.hold(P, 't'); if (o.on) o.on(cl.rel);
+      P.a.play(cl, { fade: .12, end: () => { if (ok() || this.id === id + 0) { P.bake(); P.a.pose(S.ready, .42); const md = P.a.mode; st.wait(.62).then(() => { if (P.a.mode === md && P.on && !P.m && !this.dead) P.a.pose(S.stand, .6); }); } } }); f.hold(P, 't'); if (o.on) o.on(cl.rel);
       if (this.bunt) st.wait(Math.max(0, cl.rel - .25)).then(() => { if (ok()) { B.a.play(C.bunt, { fade: .12 }); B.tr = f.L ? -1.2 : 1.2; } }); else { const ld = B.a.loadD ? B.a.loadD() : .46; st.wait(Math.max(0, cl.rel + .26 - ld)).then(() => { if (ok()) B.a.play(C.load, { fade: .14, d: ld }); }); }
       await st.wait(cl.rel); return ok();
     }
     /* 공을 놓는다. p {c,v,x,y}, T ms. 이후 pos(u) 로 공을 옮긴다 */
-    throw(p, T) { const f = this.f, P = f.F.P; this.r0 = P.hand(P.a.thr); this.path = f.path(p, this.r0); if (f.hb) { f.hb.ball = 0; f.hb = null; } this.p = p; this.T = T; this.sw = null; f.bl = { m: 'free' }; const b = this.st.ball; b.show(true); b.tail(this.bat ? '#ffffff' : (FC.PITCH[p.c] || {}).c || '#fff', this.bat ? .30 : .45, this.bat ? .8 : 1, this.bat ? .10 : .13); this.pos(0); if (!this.bat && f.F.C) { f.mitt(f.F.C, p, T / 1000); f.mz = this.path(this.endU); } }
+    throw(p, T) { const f = this.f, P = f.F.P; this.r0 = P.hand(P.a.thr); this.path = f.path(p, this.r0); if (f.hb) { f.hb.ball = 0; f.hb = null; } this.p = p; this.T = T; this.sw = null; f.bl = { m: 'free' }; const b = this.st.ball; b.show(true); b.tail(this.bat ? '#ffffff' : (FC.PITCH[p.c] || {}).c || '#fff', this.bat ? .34 : .40, this.bat ? .8 : .9, this.bat ? .040 : .10); /* 타석에서는 카메라에 번지는 만큼만 */ this.pos(0); if (!this.bat && f.F.C) { f.mitt(f.F.C, p, T / 1000); f.mz = this.path(this.endU); } }
     pos(u) { this.st.ball.at(...this.path(u)); }
     get endU() { return 1 + 1.22 / (this.r0[1] - .2); }
     /* 휘두르기. 맞는 순간까지 d 초 */
     swing(p, md, d = .085) { const f = this.f, B = f.B, c = md === 'p' ? C.swingP : md === 'c' ? C.swingS : C.swing; B.a.play(c, { fade: .035, t: Math.max(0, c.hit - d), end: () => { if (this.ok && this.ok() && !this.con) B.a.pose(f.stance(), .45, { wag: 1 }); } }); f.aimBat(B, p); this.sw = 1; }
     pass(p) { const f = this.f, B = f.B; if (this.bunt) return; B.a.play(C.take, { fade: .08, end: () => { if (this.ok && this.ok()) B.a.pose(f.stance(), .3, { wag: 1 }); } }); }
     /* 방망이에 맞은 순간. g: 0~1 얼마나 잘 맞았나 */
-    contact(p, x, g = .5) { const st = this.st, f = this.f, q = st.ball.p.slice(); this.con = x === 'X'; f.cp = [clamp(q[0], -.6, .6), clamp(q[1], -.5, 1), clamp(q[2], .25, 1.6)]; if (f.B && f.B.a.strike) f.B.a.strike(); if (!this.con) { this.hold = 0; st.fx.spark(q[0], q[1], q[2], '#FFFFFF', 12); return; }
+    contact(p, x, g = .5) { const st = this.st, f = this.f, q = st.ball.p.slice(); this.con = x === 'X'; f.cp = [clamp(q[0], -.6, .6), clamp(q[1], -.5, 1), clamp(q[2], .25, 1.6)]; if (f.B && f.B.a.strike) f.B.a.strike(); if (!this.con) { this.hold = 0; st.fx.puff(q[0], q[1], q[2], .38); return; }
       /* 잘 맞을수록 잠깐 더 멈춘다. hs 2 정타, 1 좋은 타구, 0 빗맞음. 풀리는 것은 타구 연출(hit)이 맡는다 */
-      const h = this.hs = g > .9 ? 2 : g >= .6 ? 1 : 0; this.hold = [30, 70, 130][h]; st.fx.spark(q[0], q[1], q[2], h > 1 ? '#FFD76A' : '#FFFFFF', [8, 24, 46][h]); st.fx.tick(.03); st.shake([.25, .8, 1.5][h]); st.slow = [.3, .05, .03][h]; if (h > 1) st.flashTo('#fff', .34, 17); }
+      const h = this.hs = g > .9 ? 2 : g >= .6 ? 1 : 0; this.hold = [30, 70, 130][h]; st.fx.puff(q[0], q[1], q[2], [.40, .52, .66][h]); st.fx.tick(.03); st.shake([.25, .7, 1.1][h]); st.slow = [.3, .05, .03][h]; if (h > 1) st.flashTo('#fff', .07, 20); /* 실제 화면에는 번쩍임이 없다. 정타만 아주 옅게 */ }
     async foul() { const f = this.f; this.con = false; this.show(true); this.show(false); await f.foul(f.cp, () => !this.ab && !this.dead); }
     grab(p) { const f = this.f, st = this.st, q = st.ball.p; if (!this.bat && f.F.C) f.hold(f.F.C, 'g'); else st.ball.show(false); st.fx.dust(q[0], q[1], q[2], 4, [.85, .8, .7], .4); this.mk = p; }
     ump(k3) { if (this.bat) return; const u = this.f.U[0]; if (u) u.a.play(k3 ? C.punch : C.strike, { fade: .1, end: () => !this.dead && u.a.pose(S.umpUp, .2) }); }
@@ -81,5 +84,10 @@
       g.restore();
     }
   }
+  /* 직접 친 타구: 먼 곳에서 잡아야 하는 야수는 뛰기 전에 자리를 미리 당겨 놓는다. 타석 뒤 카메라에 그 순간이 보이므로, 화면이 넘어갈 때까지는 원래 자리에 그려 둔다 */
+  const SP = G3.Show.prototype, hit0 = SP.hit; SP.hit = function (...a) {
+    const s = this.soft, st = this.st; if (!s || !s.bat) return hit0.apply(this, a); const P = Object.values(this.F).map(m => [m, m.x, m.y]), r = hit0.apply(this, a), J = P.map(([m, x, y]) => [m, x - m.x, y - m.y]).filter(q => Math.hypot(q[1], q[2]) > .3);
+    if (J.length) { const t0 = st.time, T = (s.hs > 1 ? .46 : .36) - .01, off = st.late(() => { const on = !this.dead && st.time - t0 < T; for (const [m, x, y] of J) if (m.on) { const p = m.a.root.position; p.x = m.x + (on ? x : 0); p.z = -m.y - (on ? y : 0); } if (!on) off(); }); } return r;
+  };
   G3.Duel = Duel3;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -64,9 +64,9 @@
   { let last = null; const hg = G.headGeo; if (hg) G.headGeo = (...a) => last = hg(...a); const sg = G.skinGeo; G.skinGeo = function (H, ...a) { last = null; const g = sg.call(this, H, ...a); if (!g.userData.hn) prep(g, H, last || H.o); return g; }; }
 
   /* ---------- 셰이더 ---------- */
-  const VDEC = 'attribute vec3 aD; attribute vec4 aB; attribute vec3 aM; attribute vec3 aK; attribute vec3 aF0,aF1,aF2,aF3; uniform float uBend[5]; uniform float uFat,uSq; uniform vec4 uF; varying vec3 vK, vRest; varying vec4 vH; varying float vCv;\n';
+  const VDEC = 'attribute vec3 aD; attribute vec4 aB; attribute vec3 aM; attribute vec3 aK; attribute vec3 aF0,aF1,aF2,aF3; uniform float uBend[5]; uniform float uFat,uSq,uBv; uniform vec4 uF; varying vec3 vK, vRest; varying vec4 vH; varying float vCv;\n';
   const VBEG = `vec3 transformed = position; vRest = position; vK = aK; vCv = aM.y; float arm = step(.005, aK.x); vH = arm > .5 ? vec4(0.) : aB; float bd = arm*clamp(aB.x*uBend[0]+aB.y*uBend[1]+aB.z*uBend[2]+aB.w*(position.x>0.?uBend[3]:uBend[4]),0.,1.);
-    transformed += aD*bd + normal*aM.x*uFat + aF0*(uF.x+(1.-uF.x)*uSq)+aF1*uF.y+aF2*uF.z+aF3*uF.w; if (aK.x > .01 && aK.x < 1.93) transformed += normal*.0022;\n`;
+    transformed += normal*((1.-arm)*aB.w*uBv) + aD*bd + normal*aM.x*uFat + aF0*(uF.x+(1.-uF.x)*uSq)+aF1*uF.y+aF2*uF.z+aF3*uF.w; if (aK.x > .01 && aK.x < 1.93) transformed += normal*.0022;\n`;
   /* 머리 전체는 머리 앞쪽 한 점의 그림자값을 함께 쓴다(구장 그늘에 들어가면 고르게 어두워진다) */
   const HEADSH = '#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\nif (aK.x < .01) { vec3 ld = -normalize(vec3(directionalShadowMatrix[0][0][2], directionalShadowMatrix[0][1][2], directionalShadowMatrix[0][2][2])); worldPosition = vec4((modelMatrix * (getBoneMatrix(skinIndex.x) * vec4(0., 1.70, .03, 1.))).xyz + ld * .9, 1.); }\n#endif\n';
   const LFB = () => C.lights_fragment_begin.replace(/(directionalLight = directionalLights\[ i \];\s*getDirectionalLightInfo\([^;]*;)/, '$1\n#if SKQ > 1 || UNROLLED_LOOP_INDEX < 2\n\t\tif ( isArm < .5 ) directLight.color *= hdSh( vRest, uHv * directLight.direction );\n#endif');
@@ -88,29 +88,39 @@
   }
 `;
   /* 털 자리: 살결 재질(뿌리)과 털 겹(g4-hair.js)이 같은 식을 써서 뿌리와 털이 어긋나지 않는다 */
-  G.furGL = `uniform sampler2D tFur; uniform vec4 uBd,uHr; uniform float uSb; /* uBd 턱·코밑·턱끝의 숱, 진하기  uHr 숱, 구레나룻 끝 높이, 짧게 친 정도, 곱슬 */
-  vec2 furS(vec3 p) { float a = atan(abs(p.x),p.z-.004); return vec2(a*.092+(p.y-1.69)*.40*smoothstep(2.8,1.9,a),(p.y-1.69)*mix(.30,1.,uHr.w))/.048; }
-  vec2 furB(vec3 p) { float a = atan(p.x,p.z-.010); return vec2(a*.084+(p.y-1.60)*.30*clamp(p.x*40.,-1.,1.),(p.y-p.z*.62)*(uBd.w < .7 ? .85 : .50))/(uBd.w < .7 ? .027 : .040); }
+  G.furGL = `uniform sampler2D tFur; uniform vec4 uBd,uHr; uniform float uSb; /* uBd 턱·코밑·턱끝의 숱, 진하기  uHr 숱, 구레나룻 끝 높이, 옆을 짧게 친 정도, 곱슬 */
+  vec2 furS(vec3 p) { float a = atan(abs(p.x),p.z-.004); return vec2(a*.092+(p.y-1.69)*.40*smoothstep(2.8,1.9,a),(p.y-1.69)*mix(mix(.27,.86,uHr.z),1.,uHr.w))/.041; }
+  vec2 furB(vec3 p) { float a = atan(p.x,p.z-.010); return vec2(a*.084+(p.y-1.60)*.30*clamp(p.x*40.,-1.,1.),(p.y-p.z*.62)*(uBd.w < .7 ? .85 : .42))/(uBd.w < .7 ? .027 : .032); }
+  /* 다발: 멀어서 가닥 결이 뭉개져도 남는 굵은 결. furU 같은 그림을 성기게 읽는 자리, furC 다발의 밝기, furV 다발 사이로 살이 비치는 정도 */
+  vec2 furU(vec2 u) { return vec2(u.x*.34+.37,u.y*.58+.37); }
+  float furC(float r) { return clamp((r-.5)*4.0+.5,0.,1.); }
+  float furV(float w, float g) { return smoothstep(-.10,.75,w*1.25-.62+clamp((g-.28)*1.5+.5,0.,1.)); }
   float gau(float x) { return exp(-x*x); }
-  /* 수염: 뺨 선은 구레나룻에서 내려오다 입꼬리로 휘고, 뺨과 목에서 2cm 에 걸쳐 성겨진다. lp 입술 */
+  /* 수염: 뺨 선은 구레나룻에서 내려오다 입꼬리로 휘고, 뺨과 목에서 2cm 에 걸쳐 성겨진다. 콧수염은 코 밑에서 입꼬리 바깥으로 처진다. lp 흐리게 읽은 입술: 입술 둘레 3mm 는 비운다 */
   float brdW(vec3 p, float lp) {
     float x = abs(p.x), y = p.y, z = p.z, t = clamp((.104-z)/.088,0.,1.), yc = 1.627+.050*t*t, yn = 1.547+clamp((.066-z)*.55,0.,.042);
-    float jw = smoothstep(yc+.005,yc-.020,y)*smoothstep(yn-.006,yn+.018,y)*smoothstep(-.004,.024,z)*(1.-.5*gau((x-.0155)/.0065)*gau((y-1.6010)/.006));
-    float mh = mix(.0060,.0038,smoothstep(.008,.032,x)), ms = smoothstep(1.35,.30,abs(y-1.6370+10.*x*x)/mh)*smoothstep(.042,.020,x)*smoothstep(.086,.100,z)*(1.-.35*gau(x/.0035));
-    float cn = smoothstep(1.15,.50,length(vec2(x/.032,(y-1.582)/.027)))*smoothstep(.040,.070,z), cr = smoothstep(.0095,.0020,abs(x-mix(.0270,.0335,smoothstep(1.590,1.618,y))))*smoothstep(1.584,1.598,y)*smoothstep(1.631,1.615,y)*smoothstep(.065,.085,z)*.85*min(uBd.y,uBd.z);
-    return max(max(jw*uBd.x,ms*uBd.y),max(cn*uBd.z,cr))*(1.-smoothstep(.15,.6,lp));
+    float jw = smoothstep(yc+.005,yc-.020,y)*smoothstep(yn-.006,yn+.018,y)*smoothstep(-.004,.024,z);
+    float yt = 1.6462-.72*max(x-.011,0.), yb = 1.6250-.62*max(x-.014,0.), ms = smoothstep(yt+.0012,yt-.0078,y)*smoothstep(yb-.0030,yb+.0030,y)*smoothstep(.0395,.0270,x)*smoothstep(.080,.094,z)*(1.-.40*gau(x/.0032)*smoothstep(1.632,1.640,y));
+    float cn = smoothstep(1.15,.50,length(vec2(x/.033,(y-1.583)/.028)))*smoothstep(.040,.070,z), cr = smoothstep(.0135,.0020,abs(x-mix(.0255,.0325,smoothstep(1.590,1.618,y))))*smoothstep(1.580,1.592,y)*smoothstep(1.6400,1.6235,y)*smoothstep(.060,.080,z)*min(uBd.y,uBd.z);
+    /* 아랫입술 밑은 가운데 털 다발만 짙고 양옆은 성기다 */ float sd = .34*gau((x-.0120)/.0085)*gau((y-1.6020)/.0050)*smoothstep(.085,.098,z), lo = smoothstep(1.614,1.607,y);
+    return (1.-(1.-jw*uBd.x)*(1.-ms*uBd.y)*(1.-cn*uBd.z)*(1.-cr))*(1.-smoothstep(mix(.06,.012,lo),.42,lp))*(1.-sd);
   }
   /* 옆머리: 그림이 없는 곳까지 식으로 잇는다. 관자놀이 앞선은 위로 갈수록 앞으로, 귀 옆에서는 귀 쪽으로 좁아지며 귀 가운데 높이에서 끝난다. 귀는 비운다(부위 그림이 없으면 uSb 뒤쪽을 자른다) */
   float sidW(vec3 p) { float y = p.y, zf = .0405+.25*max(0.,y-1.704)-.95*clamp(1.698-y,0.,.030); return smoothstep(zf+.0035,zf-.0060,p.z)*smoothstep(-.007,.001,p.z)*mix(smoothstep(uSb,uSb+.006,p.z),1.,smoothstep(1.698,1.706,y))*smoothstep(uHr.y-.004,uHr.y+.012,y)*step(.055,abs(p.x))*smoothstep(.0842,.0816,abs(p.x)); }
+  /* 옆과 뒤를 짧게 친 정도(uHr.z): 귀 위와 목덜미에서 살이 비치다 5~6cm 위에서 다 찬다 */
+  float hairC(vec3 p) { float a = atan(abs(p.x),p.z-.004), y0 = mix(1.672,1.604,smoothstep(1.50,2.35,a)); return mix(1.,mix(.20,1.,smoothstep(y0-.004,y0+.060,p.y)),uHr.z*smoothstep(.9,1.15,a)); }
   /* 머리숱 w. 구레나룻은 아래로 갈수록 귀 쪽으로 좁아지고 길이는 선수마다 다르다(uHr.y). 부위 그림이 없으면 옆머리 식과 합친다 */
-  float hairW(vec3 p, float w) { float s = smoothstep(.02,.028,p.z)*step(.05,abs(p.x)), zf = .0600-.42*max(0.,1.700-p.y); w = smoothstep(.06,.94,w)*mix(1.,smoothstep(uHr.y-.004,uHr.y+.012,p.y),smoothstep(0.,.008,p.z)*step(.05,abs(p.x)))*mix(1.,smoothstep(zf+.0035,zf-.0055,p.z),s*step(p.y,1.706)); return uSb > 0. ? max(w,sidW(p)) : w; }
+  float hairW(vec3 p, float w) { float s = smoothstep(.02,.028,p.z)*step(.05,abs(p.x)), zf = .0600-.42*max(0.,1.700-p.y); w = smoothstep(.06,.94,w)*mix(1.,smoothstep(uHr.y-.004,uHr.y+.012,p.y),smoothstep(0.,.008,p.z)*step(.05,abs(p.x)))*mix(1.,smoothstep(zf+.0035,zf-.0055,p.z),s*step(p.y,1.706)); return (uSb > 0. ? max(w,sidW(p)) : w)*hairC(p); }
   /* 숱을 고르지 않게 */
   float furN(float w, float n) { return clamp(w+(n-.5)*.85*smoothstep(0.,.30,w)*smoothstep(1.,.60,w),0.,1.); }
   /* 가닥이 남는 정도: 숱 w 에 못 미치는 번호의 가닥은 사라진다 */
   float furX(float w, float id) { return smoothstep(-.10,.10,w*1.20-.10-id)*(.28+.72*smoothstep(.10,.80,w)); }
   float furF(vec2 u) { vec2 a = dFdx(u), b = dFdy(u); return clamp((.5*log2(max(max(dot(a,a),dot(b,b)),1e-12))+8.-1.1)/1.7,0.,1.); }
 `;
-  const PARS = `uniform sampler2D tArm,tArmN,tDt,tM,tM2; uniform vec3 uTone,uArm,uNeck,uIris,uNrm,uHue; uniform float uHk,uPb; uniform vec4 uSlv,uGlv,uBeard,uEye,uEye2,uF; uniform vec3 uHairC,uBeardC; uniform vec2 uGz,uNose; uniform float uLid,uBlk,uSlvR,uHide,uHt,uCap,uShk,uSoft,uDs,uOilK,uShv,uOld,uHp,uHdr; uniform mat3 uHv; varying vec3 vK, vRest; varying vec4 vH; varying float vCv;
+  const PARS = `uniform sampler2D tArm,tArmN,tDt,tM,tM2,tP; uniform vec4 uPe; uniform float uPh,uPhe,uDsp,uRe,uPg,uBk,uBs; uniform sampler2D tBd;
+  /* 수염 본: 지어낸 얼굴 사진에서 뗀, 털이 살을 덮은 정도. uBk 0 덥수룩 1 짧게 2 며칠 안 깎음 3 턱+콧수염 4 콧수염, uBs 세기 */
+  vec2 bdU(vec2 u, float k) { return vec2((u.x+mod(k,2.))*.5, (clamp((u.y-.2285156)/.625,.004,.996)+(k < 1.5 ? 1. : 0.))*.5); }
+ /* 사진 층: uPh 살결에서의 세기, uPhe 눈, uDsp 초상(사진 밝기 그대로 화면에), uRe 초상에서 조명을 얹는 세기 */ uniform vec3 uTone,uArm,uNeck,uIris,uNrm,uHue; uniform float uHk,uPb,uBrg,uPl; uniform vec4 uBrw; uniform vec4 uSlv,uGlv,uBeard,uEye,uEye2,uF; uniform vec3 uHairC,uBeardC; uniform vec2 uGz,uNose; uniform float uLid,uBlk,uSlvR,uHide,uHt,uCap,uShk,uSoft,uDs,uOilK,uShv,uOld,uHp,uHdr; uniform mat3 uHv; varying vec3 vK, vRest; varying vec4 vH; varying float vCv;
 ${G.furGL}  float hsh(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); }
   float vns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+vec2(1,1)),f.x),f.y); }
 #if SKQ > 1
@@ -158,7 +168,7 @@ ${HDSH}  struct SkinM { vec3 diffuseColor; float roughness; vec3 nr,ng,nb; vec3 
 #endif
   if (isArm > .5) {
     vec3 c = texture2D(tArm, vMapUv).rgb; nT = texture2D(tArmN, vMapUv).xyz*2.-1.; bool rt = vRest.x < 0.; float on = (uSlvR < .5 || (uSlvR < 1.5) == rt) ? uSlv.w : 0.; float hnd = smoothstep(1.93,2.02,vK.x);
-    diffuseColor.rgb *= c*uArm*uNrm*vec3(.95,.92,.91)*(1.+blot*vec3(.03,.09,.10)); oil = mix(.10,.16,hnd); rgS = .5;
+    diffuseColor.rgb *= c*uArm*uNrm*vec3(.93,.935,.90)*(1.+blot*vec3(.03,.09,.10)); oil = mix(.10,.16,hnd); rgS = .5;
     if (on > .5 && vK.x < 1.93) { diffuseColor.rgb = uSlv.rgb; kind = 1.; nT = vec3(0.,0.,1.); rgS = .74; } if (uGlv.w > .5 && vK.x > 1.94) { diffuseColor.rgb = uGlv.rgb*(vK.x < 2.04 ? .8 : 1.); kind = 1.; nT.xy *= .5; rgS = .6; }
   } else if (vK.y > .7) {
     /* 눈: 쉬는 자세의 눈알 공 위에서 계산한다 */
@@ -168,35 +178,59 @@ ${HDSH}  struct SkinM { vec3 diffuseColor; float roughness; vec3 nr,ng,nb; vec3 
     float vx = smoothstep(.0055,.012,abs(q.x)), ve = smoothstep(.62,.95,vns(vec2(q.x*900.+vns(q.yx*700.)*3.,q.y*1900.)))*vx; vec3 sc = vec3(.60,.525,.475)*mix(vec3(1.),vec3(1.,.79,.72),vx*.70+ve*.50); /* 안쪽 구석은 붉은 살, 양 끝은 그늘 */ sc *= mix(vec3(1.),vec3(.86,.50,.44),smoothstep(-.0078,-.0118,q.x*sd)*.85)*mix(1.,.50,smoothstep(.0075,.0125,abs(q.x)));
     diffuseColor.rgb = mix(sc, ic, ir); eD = normalize(mix(n, normalize(g*1.2-t*.8), ir)); vec3 cn = normalize(g*sqrt(max(.05,1.-min(r*r/.0000608,.95)))+t/max(length(t),1e-4)*min(r/.0078,.97)); eN = normalize(mix(n, cn, smoothstep(ri+.0011,ri-.0009,r)));
     /* 윗눈꺼풀과 속눈썹이 드리우는 그늘. 눈꺼풀 끝(uLid)은 눈 모양을 따라 양 끝에서 내려온다 */ float lid = mix(uLid,-.0012,uF.x)-26.*q.x*q.x; eSh = smoothstep(lid+.0003,lid-.0040,q.y)*.74+.26; eSh *= mix(.60,1.,smoothstep(.0125,.0080,abs(q.x))); eGl = 1.; rgS = .10;
+#if SKP > 0
+    { /* 사진 속의 눈: 정면에서 본 그림을 눈알에 그대로 비춘다. 시선은 홍채 둘레만 조금 밀어 옮긴다 */ vec2 e2 = vRest.xy-(sd > 0. ? uPe.xy : uPe.zw), gs = uGz*.0118*(1.-uDsp)*smoothstep(.0135,.0045,length(e2*vec2(.8,1.))), f2 = clamp((e2-gs)/vec2(.0370,.0190)+.5,.012,.988); vec3 pe = texture2D(tP, vec2(652.+184.*((sd > 0. ? 0. : 1.)+f2.x), 182.*f2.y)/1024.).rgb; diffuseColor.rgb = mix(diffuseColor.rgb, pe*uPg*dot(uNrm,vec3(.3,.6,.1)), uPhe); eSh = mix(eSh,1.,uPhe); }
+#endif
   } else {
     vec3 c = texture2D(map, vMapUv).rgb; nT = texture2D(normalMap, vMapUv).xyz*2.-1.; float ev = step(.3, vK.y); wet = smoothstep(.03,.06,vK.y)*(1.-smoothstep(.10,.30,vK.y));
     if (uOld > .5) { float hk = smoothstep(.22,.5,dot(c,vec3(.3,.6,.1))/max(.004,dot(uNeck,vec3(.3,.6,.1))))*smoothstep(.075,.055,vRest.z); c = mix(c, uNeck*(.95+blot*.16), max(smoothstep(1.566,1.552,vRest.y), hk*smoothstep(1.594,1.572,vRest.y))); nT.xy *= mix(smoothstep(1.535,1.565,vRest.y), smoothstep(1.560,1.590,vRest.y), hk); }
     if (ev > .5) { kind = 3.; rgS = .24; dn = vec2(0.); diffuseColor.rgb *= c; }
     else {
-      vec4 mA = vec4(0.), mB = vec4(0.);
+      vec4 mA = vec4(0.), mB = vec4(0.); float lpB = 0.;
 #if SKM > 0
-      mA = texture2D(tM, vMapUv); mB = texture2D(tM2, vMapUv);
+      mA = texture2D(tM, vMapUv); mB = texture2D(tM2, vMapUv); lpB = textureLod(tM, vMapUv, 2.6).r;
+#endif
+      /* 눈썹: 사진의 털 한 올 한 올이 또렷하면 빗살을 붙인 것 같다. 조금 흐린 그림을 섞어 숱으로 보이게 한다. bf 1 = 멀리 작게 보일 때(조금 짙게) */ float bf = 1.;
+#if SKM > 0
+      { vec2 ts = vec2(textureSize(map,0)), gx = dFdx(vMapUv)*ts, gy = dFdy(vMapUv)*ts; float lo = log2(ts.x)-8., ln = .5*log2(max(max(dot(gx,gx),dot(gy,gy)),1e-6)), q = smoothstep(.02,.35,mA.g)*.72; bf = smoothstep(-.5,1.5,ln-lo); c = mix(c, textureLod(map, vMapUv, max(lo,ln)).rgb, q); }
+#endif
+      /* 사진 층을 섞는다. cA 빛을 뺀 색(수염·눈썹이 어디인지 가를 때만 쓴다)  Rl 사진에 담긴 빛(수염을 덮은 자리에도 같은 음영을 입힌다)  fr 사진에 실제로 찍힌 앞쪽 */ vec3 cA = c, Rl = vec3(1.); float kp = 0., fr = 0.;
+#if SKP > 0
+      { vec3 hn = uHv*normalize(vNormal); /* 사진에서 비스듬히 찍힌 볼 옆은 어둡다: 초상에서는 그대로가 얼굴의 둥근 맛이고, 옆에서도 보는 경기에서는 덜 쓴다 */ kp = uPh*mix(.30+.70*smoothstep(.12,.62,hn.z),1.,uDsp); fr = smoothstep(mix(.08,-.30,smoothstep(.002,.012,vRest.z)),mix(.40,.02,smoothstep(.002,.012,vRest.z)),hn.z)*smoothstep(1.756,1.742,vRest.y); if (uPb > 0.) Rl = mix(vec3(1.), clamp(textureLod(tP, vMapUv, log2(float(textureSize(tP,0).x))-5.).rgb*uPg/max(textureLod(map, vMapUv, log2(float(textureSize(map,0).x))-5.).rgb,.01), .35, 1.5), kp); c = mix(c, texture2D(tP, vMapUv).rgb*uPg, kp); }
 #endif
       /* dk 그려진 머리카락·눈썹. 살은 얼룩진 색기를 고르고, 볼·코·귀에 핏기를 준다. 입술은 살보다 조금 짙게, 눈썹은 또렷하게 */
-      const vec3 LW = vec3(.3,.6,.1); float lm = dot(c,LW);
-      if (uPb > 0. && vRest.y < 1.672) { /* 수염 난 얼굴 사진을 수염 없는 선수가 쓸 때: 짙은 곳을 살색으로 덮는다(입술·콧구멍·귀는 두고) */ float x = abs(vRest.x), l = lm/uPb, k = smoothstep(1.672,1.660,vRest.y)*smoothstep(1.520,1.535,vRest.y)*smoothstep(-.014,.002,vRest.z)*(1.-smoothstep(.10,.5,mA.r))*(1.-smoothstep(.2,.6,mB.g))*(1.-smoothstep(.026,.020,x)*smoothstep(1.6430,1.6465,vRest.y)*step(.09,vRest.z))*smoothstep(.92,.62,l); c = mix(c, uHue*uPb*(.91+.10*min(l,1.)), k); nT.xy *= 1.-.85*k; lm = dot(c,LW); }
-      float dk = max(smoothstep(.075,.030,lm), mA.g*smoothstep(.20,.07,lm)); c = mix(c, uHue*lm, uHk*(1.-dk)*(1.-mA.r)*smoothstep(.02,.06,lm)); c *= uTone*mix(uNrm,vec3(1.),dk); oil = vH.x; lpM = mA.r;
-      c *= mix(vec3(1.), vec3(.88,.80,.80), mA.r*.9)*mix(vec3(1.), vec3(.74,.70,.68), mA.g*dk); c *= mix(vec3(1.), vec3(1.04,.80,.77), vH.y*.62*(1.-dk)); c *= 1.+blot*(1.-dk)*vec3(.025,.075,.08); c *= 1.-cav*.12*vec3(.6,1.,1.);
+      const vec3 LW = vec3(.3,.6,.1); float lm = dot(cA,LW);
+      /* 수염이 날 수 있는 자리(입술·콧구멍·귀는 빼고) */ float brg = vRest.y < 1.672 ? smoothstep(1.672,1.660,vRest.y)*smoothstep(1.520,1.535,vRest.y)*smoothstep(-.014,.002,vRest.z)*(1.-smoothstep(.10,.5,mA.r))*(1.-smoothstep(.2,.6,mB.g))*(1.-smoothstep(.026,.020,abs(vRest.x))*smoothstep(1.6430,1.6465,vRest.y)*step(.09,vRest.z)) : 0.;
+      if (uPb > 0. && vRest.y < 1.672) { /* 수염 난 얼굴 사진을 수염 없는 선수가 쓸 때: 짙은 곳을 살색으로 덮는다 */ float l = lm/uPb, k = brg*smoothstep(.92,.62,l); { vec3 q = uHue*uPb*(.91+.10*min(l,1.)); cA = mix(cA, q, k); c = mix(c, q*Rl, k); } /* 윗입술에 걸친 사진 속 콧수염 */ { vec3 q = uHue*uPb*vec3(.82,.53,.55); float j = mA.r*smoothstep(.52,.24,l)*.7; cA = mix(cA, q, j); c = mix(c, q*Rl, j); } nT.xy *= 1.-.85*k; lm = dot(cA,LW); }
+      /* 사진의 짙은 눈썹·수염을 선수의 머리색·수염색으로 옮긴다. 가닥마다의 진하고 옅음은 남긴다(검은 머리는 w 가 0 이라 그대로). uPl 1: 금발·빨강 머리 사진을 짙은 머리 선수가 쓸 때. 털이 옅으므로 살보다 조금만 어두워도 털로 본다 */
+      if (uBrw.w+uBrg > .01) { float q = mix(smoothstep(.20,.05,lm), smoothstep(.285,.165,lm), uPl), g = uBrg*(1.-mA.g)*mix(mB.r*(1.-mA.r)*(1.-step(1.645,vRest.y)*step(abs(vRest.x),.022)), brg*(1.-smoothstep(.024,.013,abs(vRest.x))*smoothstep(1.6340,1.6400,vRest.y)*step(.09,vRest.z)) /* 콧구멍 밑 그늘은 털이 아니다 */, uPl); float t = mix(min(.42+13.*lm,1.40), .55+1.5*smoothstep(.03,.26,lm), uPl); c = mix(c, uBrw.rgb*t, q*mA.g*uBrw.w); c = mix(c, uBeardC*t, q*g); }
+      float dk = max(smoothstep(.075,.030,lm), mA.g*smoothstep(.20,.07,lm)); c = mix(c, uHue*dot(c,LW), (1.-kp)*uHk*(1.-dk)*(1.-mA.r)*smoothstep(.02,.06,lm)); c *= uTone*mix(uNrm,mix(vec3(1.),vec3(dot(uNrm,LW)),kp),dk); oil = vH.x; lpM = mA.r;
+      c *= mix(vec3(1.), vec3(.88,.80,.80), mA.r*.9*(1.-kp))*mix(vec3(1.), mix(vec3(.94,.92,.91), vec3(.74,.70,.68), bf), mA.g*dk*(1.-.8*uBrw.w)*(1.-kp)); c *= mix(vec3(1.), vec3(1.04,.80,.77), vH.y*.62*(1.-dk)*(1.-kp)); c *= 1.+blot*(1.-dk)*(1.-.7*kp)*vec3(.025,.075,.08); c *= 1.-cav*.12*vec3(.6,1.,1.);
 #if SKQ > 1
       if (uF.y+uF.w > .06) c *= 1.-wrk(vRest)*vec3(.20,.32,.33);
 #endif
-      /* 면도한 자국: 턱과 코밑이 아주 옅게 푸르스름하다 */ c = mix(c, c*vec3(.76,.80,.84), vH.w*uShv*(1.-dk));
-      float bd = 0.; c *= mix(vec3(1.), vec3(.42,.34,.32), mB.b*.8);
-      if (uBd.w > .01 && vRest.y < 1.69 && vRest.z > -.01) { float w = brdW(vRest,mA.r)*(1.-dk)*(1.-smoothstep(.2,.6,mB.g)); if (w > .004) {
+      /* 면도한 자국: 턱과 코밑이 아주 옅게 푸르스름하다 */ c = mix(c, c*vec3(.76,.80,.84), vH.w*uShv*(1.-dk)*(1.-kp));
+      float bd = 0.; c *= mix(vec3(1.), vec3(.42,.34,.32), mB.b*.8*(1.-kp));
+#if SKP > 0
+      if (uBs > .01) { float k = uBk > 3.5 ? 0. : uBk, a = texture2D(tBd, bdU(vMapUv,k)).r, b = textureLod(tBd, bdU(vMapUv,k), 3.6).r, m = uBk > 3.5 ? smoothstep(1.6120,1.6185,vRest.y+max(0.,.026-abs(vRest.x))*.2)*smoothstep(.041,.033,abs(vRest.x)) : 1.; m *= uBs*smoothstep(1.692,1.664,vRest.y)*smoothstep(-.012,.004,vRest.z); /* 털 사이로 비치는 살은 조금 어둡고 푸르다 */ c *= mix(vec3(1.), vec3(.70,.72,.76), b*m*.75); float s = saturate(a*m*1.05); c = mix(c, uBeardC*(.75+.9*(1.-a))*dot(Rl,LW), s); bd = s; }
+      if (false) {
+#else
+      if (uBd.w > .01 && uPb >= 0. && vRest.y < 1.69 && vRest.z > -.01) {
+#endif
+ float w = brdW(vRest,lpB)*(1.-dk)*(1.-smoothstep(.2,.6,mB.g)); if (w > .004) {
 #if SKQ > 0
         vec2 fu = furB(vRest); vec4 f = texture2D(tFur, fu); float fa = furF(fu); w = furN(w,f.a);
 #else
         vec4 f = vec4(.5); float fa = 1.;
 #endif
-        if (uBd.w < .7) { /* 며칠 안 깎은 수염: 살갗의 작은 점으로만 */ float s = min(uBd.w/.52,1.), d = mix(furX(w,f.b)*smoothstep(.40,.78,f.g), w*.34, fa); c *= 1.-s*(w*vec3(.17,.14,.12)+d*vec3(.42,.41,.39)); bd = s*d*.5; }
-        else { float st = mix(furX(w*uBd.w,f.b)*smoothstep((1.-w)*.40+.02,(1.-w)*.40+.36,f.g), w*uBd.w*.7, fa), k = max(w*w*uBd.w*uBd.w*.60, st*.90); c = mix(c, c*vec3(.68,.70,.73), smoothstep(0.,.5,w)*.9); c = mix(c, uBeardC*(.70+.9*f.r)*(1.+.5*(1.-w)), k); bd = k; } } }
+        if (uBd.w < .7) { /* 며칠 안 깎은 수염: 살갗의 작은 점으로만 */ float s = min(uBd.w/.52,1.), d = mix(furX(w,f.b)*smoothstep(.40,.78,f.g), w*.34, fa); c *= 1.-s*w*vec3(.21,.18,.155)*(1.-.6*smoothstep(.03,.15,dot(uBeardC,LW))); c = mix(c, uBeardC*1.4, s*d*.46); bd = s*d*.5; }
+        else { float st = mix(furX(w*uBd.w,f.b)*smoothstep((1.-w)*.40+.02,(1.-w)*.40+.36,f.g), w*uBd.w*.7, fa), k = max(w*w*uBd.w*uBd.w*.76, st*.90), cl = 1.;
+#if SKQ > 0
+        vec4 h = texture2D(tFur, furU(fu)); k *= mix(1., furV(w,h.g), fa); cl = mix(1., .60+.85*furC(h.r), fa);
+#endif
+        c = mix(c, c*vec3(.68,.70,.73), smoothstep(0.,.5,w)*.9); c = mix(c, uBeardC*(.70+.9*f.r)*(1.+.5*(1.-w))*cl, k); bd = k; } } }
       /* 머리카락 뿌리: 숱이 옅어지는 곳에서는 한 가닥씩 남는다 */
-      { float w = vH.z;
+      { float w = vH.z, hp = uHp*(1.-kp*fr*(1.-uBrw.w));
 #if SKQ > 1 && SKM > 0
         w = mix(texture2D(tM, vMapUv, 1.5).b, w, .5);
 #elif SKM > 0
@@ -204,52 +238,80 @@ ${HDSH}  struct SkinM { vec3 diffuseColor; float roughness; vec3 nr,ng,nb; vec3 
 #endif
         w = hairW(vRest,w)*(1.-smoothstep(.15,.5,mB.g))*uHr.x; if (w > .004 && vRest.y > 1.575) {
 #if SKQ > 0
-        vec2 fu = furS(vRest); vec4 f = texture2D(tFur, fu); w = furN(w,f.a); float st = mix(furX(w,f.b)*smoothstep((1.-w)*.36+.02,(1.-w)*.36+.34,f.g), w, furF(fu)), k = max(w*w*w*.92, st*.90); c = mix(c, c*vec3(.68,.70,.73), smoothstep(0.,.5,w)*.9*uHp);
+        vec2 fu = furS(vRest); vec4 f = texture2D(tFur, fu); w = furN(w,f.a); float st = mix(furX(w,f.b)*smoothstep((1.-w)*.36+.02,(1.-w)*.36+.34,f.g), w, furF(fu)), k = max(w*w*mix(w,1.,uHr.z)*.92, st*mix(.90,.72,uHr.z*(1.-w))); c = mix(c, c*vec3(.68,.70,.73), smoothstep(0.,.5,w)*.9*hp);
 #else
         vec4 f = vec4(.5); float k = w*.95;
 #endif
-        k *= uHp; c = mix(c, uHairC*(.62+.70*f.r), k); bd = max(bd,k); } }
+        k *= hp; c = mix(c, uHairC*(.62+.70*f.r), k); bd = max(bd,k); } }
       /* 눈 밑 검은 칠: 손가락으로 문질러 끝이 갈라지고 번진 32×8mm 띠. 기름기가 조금 돈다 */ float bl = 0.; if (uBlk > .5 && vRest.z > .045) { vec4 ey = vRest.x < 0. ? uEye2 : uEye; float x = abs(vRest.x)-abs(ey.x)-.0015, n1 = vns(vec2(vRest.x*160.,vRest.y*1100.)), n2 = vns(vRest.xy*300.+7.); vec2 q = vec2(x, vRest.y-ey.y+.0182-x*.06-5.*x*x); bl = smoothstep(1.16,.70,length(vec2(max(abs(q.x)+(n1-.5)*.0060-.0095,0.)/.0068,q.y/(.0046+.0012*n2))))*(.84+.14*n1); c = mix(c, vec3(.0125,.0120,.0120), bl*.98); }
       diffuseColor.rgb *= c; float md = max(dk,bd); rgS = mix(.5,.66,md); oil *= 1.-md; oil = max(oil*(1.-mA.r),mA.r*.34); rgS -= mA.r*.05; oil = mix(oil,.42,bl); thn = mB.g; dn *= 1.-.6*max(md,bl); }
   }`;
   const NRM = `
   vec3 n0 = normal; if (kind > 1.5 && kind < 2.5) { normal = normalize(eN*uHv); } else { float ta = 1.; nT.xy = nT.xy*normalScale*ta+(kind < .5 ? dn*uDn : vec2(0.)); normal = normalize(tbn*normalize(nT)); if (wet > 0.) normal = normalize(mix(normal,n0,.5)); }`;
   const MATL = `
-  SkinM material; material.diffuseColor = diffuseColor.rgb; material.kind = kind; material.thin = 0.; { vec3 dx = max(abs(dFdx(n0)),abs(dFdy(n0))); float gr = min(max(max(dx.x,dx.y),dx.z),.35);
-    if (kind < .5) { float ok = clamp(oil*uOilK,0.,1.); material.nr = normalize(mix(normal,n0,.72)); material.ng = normalize(mix(normal,n0,.38)); material.nb = normal; material.w = sqrt(uSoft*uSoft*2.4+pow2(vCv*120.)*vec3(.0040,.0016,.0010)*vec3(.0040,.0016,.0010)+vec3(.020,.004,.002)); material.r1 = min(rgS+.06-.08*ok+gr*.5,1.); material.r2 = min(.34-.05*ok+gr*.6,1.); material.k2 = .10+.42*ok; material.spec = (.72+.62*ok)*(1.-cav*.55); material.f0 = .028; material.f90 = .55; material.roughness = SKQ > 1 ? material.r1 : mix(material.r1,material.r2,material.k2*.8); if (isArm < .5) material.thin = smoothstep(.074,.084,abs(vRest.x))*smoothstep(-.045,-.015,vRest.z)*smoothstep(.045,.02,vRest.z)*step(1.62,vRest.y); if (SKM > 0 && SKQ > 1) material.thin = max(thn,0.); if (wet > 0.) { material.r2 = .16; material.k2 = mix(material.k2,.8,wet); material.spec *= 1.+wet; } }
+  SkinM material; material.diffuseColor = diffuseColor.rgb*(kind < .5 ? (isArm > .5 ? 1.05 : mix(1.08,1.25,smoothstep(.10,.16,uSoft))) : 1.); /* 방송 카메라는 흰 옷에 견주어 살을 조금 밝게 잡는다 */ material.kind = kind; material.thin = 0.; { vec3 dx = max(abs(dFdx(n0)),abs(dFdy(n0))); float gr = min(max(max(dx.x,dx.y),dx.z),.35);
+    if (kind < .5) { float ok = clamp(oil*uOilK,0.,1.); material.nr = normalize(mix(normal,n0,.72)); material.ng = normalize(mix(normal,n0,.38)); material.nb = normal; material.w = sqrt(uSoft*uSoft*2.4+pow2(vCv*120.)*vec3(.0040,.0016,.0010)*vec3(.0040,.0016,.0010)+vec3(.020,.004,.002)); material.r1 = min(rgS+.06-.08*ok+gr*.5,1.); material.r2 = min(.34-.05*ok+gr*.6,1.); material.k2 = .10+.42*ok; material.spec = (.78+.80*ok)*(1.-cav*.55); material.f0 = .028; material.f90 = .55; material.roughness = SKQ > 1 ? material.r1 : mix(material.r1,material.r2,material.k2*.8); if (isArm < .5) material.thin = smoothstep(.074,.084,abs(vRest.x))*smoothstep(-.045,-.015,vRest.z)*smoothstep(.045,.02,vRest.z)*step(1.62,vRest.y); if (SKM > 0 && SKQ > 1) material.thin = max(thn,0.);
+#if SKP > 0
+      material.thin *= 1.-.85*max(uPh*.6,uDsp);
+#endif
+      if (wet > 0.) { material.r2 = .16; material.k2 = mix(material.k2,.8,wet); material.spec *= 1.+wet; } }
     else if (kind < 1.5) { material.nr = material.ng = material.nb = normal; material.w = vec3(uSoft*1.18); material.r1 = material.r2 = material.roughness = min(rgS+gr*.5,1.); material.k2 = 0.; material.spec = 1.; material.f0 = .04; material.f90 = .8; }
     else if (kind < 2.5) { material.nr = material.ng = material.nb = normalize(eD*uHv); material.w = vec3(max(uSoft,.12)*1.2)+vec3(.22,.12,.10); material.r1 = .20+.25*eFar; material.r2 = .085+min(gr*.2,.05)+.30*eFar; material.k2 = .8; material.spec = 1.; material.f0 = .030; material.f90 = .9; material.roughness = .07; }
     else { material.nr = material.ng = material.nb = normal; material.w = vec3(.25,.18,.16); material.r1 = .30; material.r2 = .16; material.k2 = .5; material.spec = .9; material.f0 = .035; material.f90 = .7; material.roughness = .28; } }`;
   const AOF = `
-  if (isArm < .5) { vec3 hn = uHv*normal; float ao = clamp(vK.z*1.12,0.,1.), hh = max(${NC ? 'mix(1.733,1.716,uHt)' : '1.716'}-vRest.y,0.), cp = uCap*smoothstep(-.03,.06,vRest.z)/(1.+pow2(hh/.036))*(.32+.26*saturate(hn.y+.2)); if (kind > 1.5 && kind < 2.5) { ao = eSh; vec3 rv = uHv*reflect(-normalize(vViewPosition),normal); float up = smoothstep(.10,.62,rv.y)*uCap; reflectedLight.indirectSpecular *= (1.-up)*mix(.35,1.,eSh); reflectedLight.directSpecular *= smoothstep(.30,.75,eSh); reflectedLight.directDiffuse *= mix(.35,1.,eSh); reflectedLight.indirectDiffuse *= pow(vec3(ao),vec3(.8,1.,1.05))*(1.-cp); }
-    else { float nk = smoothstep(1.600,1.570,vRest.y)*smoothstep(-.045,.055,vRest.z)*(1.-.65*smoothstep(1.570,1.515,vRest.y)); ao = mix(ao,1.,.30*nk)*(1.-.30*nk); ao = mix(ao,1.,max(.64*gau((vRest.y-uEye.y-.006)/.016)*smoothstep(.064,.046,abs(vRest.x)),.60*lpM)); reflectedLight.indirectDiffuse *= pow(vec3(ao*(1.-cp)),vec3(.70,.90,.98)); reflectedLight.indirectSpecular *= ao*ao*(1.-cp)*(1.-cp); reflectedLight.directDiffuse *= pow(vec3(ao),vec3(.22,.32,.36)); reflectedLight.directSpecular *= mix(1.,ao,.7); } }`;
+  if (isArm < .5) { vec3 hn = uHv*normal; float ao = clamp(vK.z*1.12,0.,1.), hh = max(${NC ? 'mix(1.733,1.716,uHt)' : '1.716'}-vRest.y,0.), cp = uCap*smoothstep(-.03,.06,vRest.z)/(1.+pow2(hh/.036))*${G.brimGL ? '(.13+.11*saturate(hn.y+.2))' : '(.26+.22*saturate(hn.y+.2))'}; if (kind > 1.5 && kind < 2.5) { ao = eSh; vec3 rv = uHv*reflect(-normalize(vViewPosition),normal); float up = smoothstep(.10,.62,rv.y)*uCap; reflectedLight.indirectSpecular *= (1.-up)*mix(.35,1.,eSh); reflectedLight.directSpecular *= smoothstep(.30,.75,eSh); reflectedLight.directDiffuse *= mix(.35,1.,eSh); reflectedLight.indirectDiffuse *= pow(vec3(ao),vec3(.8,1.,1.05))*(1.-cp); }
+    else { float nk = smoothstep(1.600,1.570,vRest.y)*smoothstep(-.045,.055,vRest.z)*(1.-.65*smoothstep(1.570,1.515,vRest.y)); ao = mix(ao,1.,.30*nk)*(1.-.30*nk); ao = mix(ao,1.,max(.64*gau((vRest.y-uEye.y-.006)/.016)*smoothstep(.064,.046,abs(vRest.x)),.60*lpM)); reflectedLight.indirectDiffuse *= pow(vec3(ao*(1.-cp)),vec3(.62,.80,.88)); reflectedLight.indirectSpecular *= ao*ao*(1.-cp)*(1.-cp); reflectedLight.directDiffuse *= pow(vec3(ao),vec3(.22,.32,.36)); reflectedLight.directSpecular *= mix(1.,ao,.7); } }${G.brimGL || ''}`;
 
+  /* 초상: 사진의 색을 화면에 그대로 낸다(톤 곡선을 거치지 않음). 스튜디오 조명은 정면을 보는 살에 닿는 빛을 1 로 놓고, 그보다 밝거나 어두운 만큼만 얹는다(챙 그늘, 깃 그늘, 고개를 돌린 쪽) */
+  const DSP = `
+#if SKP > 0 && defined( USE_ENVMAP )
+  if (uDsp > 0. && (kind < .5 || (kind > 1.5 && kind < 2.5))) {
+    const vec3 L3 = vec3(.3,.6,.1); vec3 nf = vec3(0.,.07,.9975), El = getIBLIrradiance(nf);
+#if NUM_DIR_LIGHTS > 0
+    El += directionalLights[ 0 ].color*max(dot(nf,directionalLights[ 0 ].direction),0.);
+#endif
+    float q = dot((reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*PI/max(material.diffuseColor,vec3(1e-4)),L3)/dot(El,L3), ex = isArm > .5 ? .92 : kind > 1.5 ? uRe*.75 : uRe;
+    vec3 o = diffuseColor.rgb*pow(vec3(clamp(q,.02,1.7)), ex*vec3(.88,1.,1.08)); vec3 sp = reflectedLight.directSpecular+reflectedLight.indirectSpecular; /* 사진에는 이미 고른 윤기가 담겨 있다: 그보다 센 반짝임만 더한다(모두 더하면 눈동자와 눈썹이 뿌옇게 뜬다) */ o += isArm > .5 ? sp*.8 : kind > 1.5 ? max(sp-.16,0.)*.22 : max(sp-.045,0.)*.42;
+    /* 챙 밑 이마의 그늘 */ if (isArm < .5 && kind < .5) { float hh = max(mix(1.733,1.716,uHt)-vRest.y,0.); o *= mix(vec3(1.), vec3(.56,.50,.47), uCap*smoothstep(.0,.06,vRest.z)*.80/(1.+pow2(hh/.0175))); } vec3 k = max(o-.80,0.); o = min(o,.80)+k/(1.+k*2.2);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(o,1.)).rgb, uDsp);
+  }
+#endif
+`;
   const IR = { k: ['#2a1b13', '#251812', '#2f1f17', '#2c1c14'], f: ['#4a3320', '#3b5a74', '#5d6b4a', '#38241a', '#57708a', '#6a5230'] };
   const li = x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4;
+  /* 얼굴 이름표의 머리색 글자. 얼굴 자료의 머리색이 검정으로만 들어 있을 때 쓴다 */
+  const HL = { d: '#33271f', b: '#4b3526', y: '#a5865a', r: '#7c4528', g: '#7d7972' };
   const HC = { f5: '#96764c', f12: '#7a4628', f7: '#54402f', f15: '#4a3628' };
   /* 볼의 살색 목표(선형). 얼굴 자료마다 다른 사진 밝기를 이름표의 살색 단계(0 아주 흼 ~ 4 짙음)에 맞춘다. 구장 조명 아래 중계 화면에서 잰 밝기·붉기에 맞춘 값. 머리 자료에 own 이 있으면 손대지 않는다 */
-  const SKT = [[.68, .400, .305], [.65, .342, .234], [.565, .280, .183], [.435, .210, .134], [.27, .130, .084]];
+  const SKT = [[.69, .392, .272], [.663, .329, .199], [.575, .270, .156], [.440, .205, .121], [.272, .127, .077]];
+  /* 초상 노출: 사진마다 다른 밝기를 살색 단계의 보통 밝기 쪽으로 절반만 당긴다 */
+  const PT = [.49, .45, .375, .285, .100], PX = (pt, tone) => { if (!pt) return 1; const l = li(pt[0]) * .3 + li(pt[1]) * .6 + li(pt[2]) * .1; return Math.sqrt(PT[clamp(Math.round(tone != null ? tone : 1), 0, 4)] / l); };
   /* 지금 화질. 초상은 기기가 약하면 1 */
   const qual = sc => sc && sc.userData.skq != null ? sc.userData.skq : FC.G3.has && FC.G3.has() ? FC.G3.stage().q : 2;
   G.skinMat = function (H, man) {
     const tx = G.tex, row = (FC.HEADS || []).find(h => h.id === H.id), lab = row && row.lab || {}, kr = row && row.g ? row.g === 'k' : !!H.id && H.id[0] === 'k', m = new T.MeshStandardMaterial({ map: H.c, normalMap: H.n, roughness: .5, metalness: 0 }), old = !(H.o && H.o.meta && H.o.meta.v >= 2), L = man && man.s ? man.s.look : {}, hs = FC.hash(String(man && man.s && (man.s.id || man.s.n) || H.id) + 'sk'), f = k => ((hs >>> k) % 97) / 96;
-    const u = m.userData.u = { tArm: U(tx.arm_c), tArmN: U(tx.arm_n), tDt: U(detail()), tM: U(H.m || null), tM2: U(H.m2 || null), uBend: U(new Float32Array(5)), uFat: U(0), uTone: U(new T.Color(1, 1, 1)), uArm: U(new T.Color(1, 1, 1)), uNeck: U(new T.Color(1, 1, 1)), uNrm: U(new T.Color(1, 1, 1)), uHue: U(new T.Color(1, 1, 1)), uHk: U(old ? 0 : .45), uPb: U(0), uSlv: U(new T.Vector4(0, 0, 0, 0)), uSlvR: U(0), uGlv: U(new T.Vector4(0, 0, 0, 0)), uF: U(new T.Vector4(0, 0, 0, 0)), uSq: U(.10 + f(3) * .12), uLid: U(.0040), uSb: U(H.m2 ? -.02 : .0165), uBeard: U(new T.Vector4(0, 0, 0, 0)), uBlk: U(0), uHide: U(0), uHt: U(0), uCap: U(1), uShk: U(.92), uSoft: U(.12), uDs: U(8), uDn: U(.30), uOilK: U(.75 + f(7) * .6), uShv: U(kr ? .07 + f(9) * .18 : .14 + f(9) * .26), uOld: U(old ? 1 : 0), uEye: U(new T.Vector4(.032, 1.686, .095, .0125)), uEye2: U(new T.Vector4(.032, 1.686, .095, .0125)), uNose: U(new T.Vector2(1.655, .142)), uGz: U(new T.Vector2(0, -.02)), uIris: U(new T.Color()), tFur: U(G.furTex()), uBd: U(new T.Vector4(0, 0, 0, 0)), uHr: U(new T.Vector4(1, 1.668, .35, 0)), uHairC: U(new T.Color(.02, .016, .013)), uBeardC: U(new T.Color(.02, .016, .013)), uHp: U(1), uHdr: U(0), uHv: U(new T.Matrix3()), uLh: U(new T.Vector3(0, 1, 0)), uSss: U(1) };
-    const hr = L.hair || {}, hm = H.o && H.o.meta || {}; const sc = (v, q) => Array.isArray(q) ? v.setRGB(...q, T.SRGBColorSpace) : v.set(q); sc(u.uHairC.value, hr.c || L.hairc || hm.hairc || HC[H.id] || (kr ? '#2e2927' : '#3a2c22')); /* 머리 길이(L.hs)와 수염 종류(L.bdt) */
-    const D = m.userData; D.sq = f(3); const hl = D.hs = L.hs != null ? L.hs : hr.s != null ? [1, 2, 4][hr.s] : f(11) < .30 ? 1 : f(11) < .78 ? 2 : f(11) < .95 ? 3 : 4, bt = D.bdt = L.bdt || (L.beard >= .8 ? 'f' : L.beard >= .5 ? 'g' : L.beard > .01 ? 'u' : 'n'); u.uHr.value.set(hl ? 1 : .40, 1.662 + f(13) * .020, 0, hl === 5 ? 1 : 0); u.uBd.value.set(...({ w: [1, 1, 1, .24], u: [1, 1, 1, .52], s: [1, 1, 1, .90], f: [1, 1, 1, 1], g: [0, .95, 1, .95], m: [0, 1, 0, .95] }[bt] || [0, 0, 0, 0])); u.uBeardC.value.set(L.beardc || '#1b1512');
-    const tn = (H.tone || [.8, .62, .52]).map(li), tg = SKT[clamp(Math.round(lab.tone != null ? lab.tone : 1), 0, 4)], nm = (kr || lab.tone != null) && !hm.own ? .85 : 0; u.uNrm.value.setRGB(...tn.map((x, i) => (tg[i] / Math.max(.02, x)) ** nm)); { const l = tn[0] * .3 + tn[1] * .6 + tn[2] * .1; u.uHue.value.setRGB(...tn.map(x => x / l)); /* 얼굴 사진의 수염이 이 선수의 수염과 맞지 않으면 지운다 */ const bc = u.uBeardC.value; if (/[fsgm]/.test(lab.bd || '') && (!/[fs]/.test(bt) || bc.r * .3 + bc.g * .6 + bc.b * .1 > .045)) u.uPb.value = l; }
+    const u = m.userData.u = { tArm: U(tx.arm_c), tArmN: U(tx.arm_n), tDt: U(detail()), tM: U(H.m || null), tM2: U(H.m2 || null), uBend: U(new Float32Array(5)), uFat: U(0), uTone: U(new T.Color(1, 1, 1)), uArm: U(new T.Color(1, 1, 1)), uNeck: U(new T.Color(1, 1, 1)), uNrm: U(new T.Color(1, 1, 1)), uHue: U(new T.Color(1, 1, 1)), uHk: U(old ? 0 : .45), uPb: U(0), uBrg: U(0), uPl: U(0), uBrw: U(new T.Vector4(0, 0, 0, 0)), uSlv: U(new T.Vector4(0, 0, 0, 0)), uSlvR: U(0), uGlv: U(new T.Vector4(0, 0, 0, 0)), uF: U(new T.Vector4(0, 0, 0, 0)), uSq: U(.10 + f(3) * .12), uLid: U(.0040), uSb: U(H.m2 ? -.02 : .0165), uBeard: U(new T.Vector4(0, 0, 0, 0)), uBlk: U(0), uHide: U(0), uHt: U(0), uMk: U(0), uCap: U(1), uShk: U(.92), uSoft: U(.12), uDs: U(8), uDn: U(.30), uOilK: U(.75 + f(7) * .6), uShv: U(kr ? .07 + f(9) * .18 : .14 + f(9) * .26), uOld: U(old ? 1 : 0), uEye: U(new T.Vector4(.032, 1.686, .095, .0125)), uEye2: U(new T.Vector4(.032, 1.686, .095, .0125)), uNose: U(new T.Vector2(1.655, .142)), uGz: U(new T.Vector2(0, -.02)), uIris: U(new T.Color()), tFur: U(G.furTex()), uBd: U(new T.Vector4(0, 0, 0, 0)), uHr: U(new T.Vector4(1, 1.668, .35, 0)), uHairC: U(new T.Color(.02, .016, .013)), uBeardC: U(new T.Color(.02, .016, .013)), uHp: U(1), uHdr: U(0), uHv: U(new T.Matrix3()), uLh: U(new T.Vector3(0, 1, 0)), uSss: U(1), tP: U(H.p || null), uPe: U(new T.Vector4(.030, 1.686, -.030, 1.686)), uPh: U(0), uPhe: U(0), uDsp: U(0), uRe: U(.5), uPg: U(H.o && H.o.meta && H.o.meta.pk ? 1 / H.o.meta.pk : 1), tBd: U(H.bm || null), uBk: U(0), uBs: U(0), uBv: U(0) };
+    const hr = L.hair || {}, hm = H.o && H.o.meta || {}; const sc = (v, q) => Array.isArray(q) ? v.setRGB(...q, T.SRGBColorSpace) : v.set(q); sc(u.uHairC.value, hr.c || L.hairc || (hm.hairc && hm.hairc[0] < .2 && HL[lab.hc]) || hm.hairc || HC[H.id] || (kr ? '#2e2927' : '#3a2c22')); /* 머리 길이(L.hs)와 수염 종류(L.bdt) */
+    const D = m.userData; D.sq = f(3); const hl = D.hs = L.hs != null ? L.hs : hr.s != null ? [1, 2, 4][hr.s] : f(11) < .30 ? 1 : f(11) < .78 ? 2 : f(11) < .95 ? 3 : 4, bt = D.bdt = L.bdt || (L.beard >= .8 ? 'f' : L.beard >= .5 ? 'g' : L.beard > .01 ? 'u' : 'n'); u.uHr.value.set(hl ? 1 : .40, 1.662 + f(13) * .020, [0, .95, .55 + f(17) * .40, .20, 0, .5][hl] || 0, hl === 5 ? 1 : 0); u.uBd.value.set(...({ w: [1, 1, 1, .24], u: [1, 1, 1, .52], s: [1, 1, 1, .90], f: [1, 1, 1, 1], g: [0, .95, 1, .95], m: [0, 1, 0, .95] }[bt] || [0, 0, 0, 0])); if (L.beardc) u.uBeardC.value.set(L.beardc); else u.uBeardC.value.copy(u.uHairC.value).multiplyScalar(.85);
+    const tn = (H.tone || [.8, .62, .52]).map(li), tg = SKT[clamp(Math.round(lab.tone != null ? lab.tone : 1), 0, 4)], nm = (kr || lab.tone != null) && !hm.own ? .85 : 0; u.uNrm.value.setRGB(...tn.map((x, i) => (tg[i] / Math.max(.02, x)) ** nm)); { const l = tn[0] * .3 + tn[1] * .6 + tn[2] * .1; u.uHue.value.setRGB(...tn.map(x => x / l)); /* 얼굴 사진에 수염이 있을 때: 선수의 수염과 종류·밝기가 맞으면 사진을 그대로 두고(-) 그 위에 털만 얹고, 아니면 살색으로 덮고(+) 새로 그린다 */ const pb = lab.bd || '', gp = b => /[fs]/.test(b) ? 1 : b; if (/[fsgm]/.test(pb)) u.uPb.value = pb === 's' && bt === 'f' ? 0 /* 사진보다 덥수룩하면 사진 위에 그대로 심는다 */ : gp(pb) === gp(bt) ? -l : l; else if (/[uw]/.test(pb) && /[uw]/.test(bt)) u.uBd.value.w = pb === 'w' && bt === 'u' ? .30 : 0; /* 며칠 안 깎은 수염은 사진에 이미 있다 */ }
+    if (H.p) { const pe = hm.pe; if (pe) u.uPe.value.set(pe[0][0], pe[0][1], pe[1][0], pe[1][1]); m.userData.nm = u.uNrm.value.clone(); m.userData.np = new T.Color().setScalar((hm.pk || 1.5) * PX(hm.pt, lab.tone)); }
+    if (H.p && u.uPb.value >= 0 && u.uBd.value.w > .01) { u.uBk.value = { f: 0, s: 1, u: 2, w: 2, g: 3, m: 4 }[bt] || 0; u.uBs.value = { f: 1, s: 1, u: .80, w: .34, g: 1, m: 1 }[bt] || 0; if (/[uw]/.test(lab.bd || '')) u.uBs.value *= .6; u.uBv.value = bt === 'f' ? .0045 : bt === 's' ? .0012 : 0; }
     for (const v of [u.uHairC.value, u.uBeardC.value]) { const l = v.r * .3 + v.g * .6 + v.b * .1; v.r += (l * 1.18 - v.r) * .22; v.g += (l * .96 - v.g) * .22; v.b += (l * .86 - v.b) * .22; }
-    for (const q of [u.uHairC.value, u.uBeardC.value]) { const l = q.r * .3 + q.g * .6 + q.b * .1; if (l < .020) { const k = (.020 - l) / .020; q.r += .0195 * k; q.g += .0140 * k; q.b += .0115 * k; } }
-    const ic = L.iris || hm.eyec || (kr || lab.tone >= 3 ? IR.k[(hs >>> 5) % 4] : IR.f[(hs >>> 5) % 6]); sc(u.uIris.value, ic);
-    D.q = qual(); m.defines = Object.assign({}, m.defines, { SKQ: D.q, SKM: H.m && H.m2 ? 1 : 0 }); m.onBeforeCompile = s => {
+    for (const [q, w] of [[u.uHairC.value, 1], [u.uBeardC.value, 1.5]]) { const l = q.r * .3 + q.g * .6 + q.b * .1; if (l < .020) { const k = (.020 - l) / .020 * w; q.r += .0195 * k; q.g += .0140 * k; q.b += .0110 * k; } }
+    { /* 눈썹은 머리색보다 조금 짙다. w = 얼굴 사진의 눈썹과 색이 다른 정도 */ const L3 = v => v.r * .3 + v.g * .6 + v.b * .1, h = u.uHairC.value, b = u.uBeardC.value, l = L3(h), k = clamp(1.02 - 2.3 * l, .48, 1), y = clamp((L3(b) - .10) / .14, 0, 1), y1 = clamp((l - .10) / .14, 0, 1), pl = /[yrg]/.test(lab.hc || ''); /* 밝은 수염은 머리보다 짙고 붉다 */ b.setRGB(b.r * (1 - .18 * y), b.g * (1 - .29 * y), b.b * (1 - .30 * y)); u.uBrw.value.set(h.r * k, h.g * k * (1 - .12 * y1), h.b * k * (1 - .06 * y1), pl && l < .10 ? .92 : clamp((l - .022) / .020, 0, 1)); u.uPl.value = pl && l < .10 ? 1 : 0; /* 사진의 털이 이미 밝으면 짙은 곳이 없어 거의 바뀌지 않는다 */ u.uBrg.value = (u.uPb.value < 0 || /[uw]/.test(lab.bd || '')) ? u.uPl.value || clamp((L3(u.uBeardC.value) - .024) / .020, 0, 1) : 0; }
+    const ic = L.iris || hm.eyec || (kr || lab.tone >= 3 ? IR.k[(hs >>> 5) % 4] : IR.f[(hs >>> 5) % 6]); sc(u.uIris.value, Array.isArray(ic) && (kr || lab.tone >= 3) ? ic.map(x => x * Math.min(1, .27 / ic[0])) : ic); /* 짙은 살색과 동아시아 얼굴의 눈동자는 짙은 갈색을 넘지 않게 */
+    D.q = qual(); m.defines = Object.assign({}, m.defines, { SKQ: D.q, SKM: H.m && H.m2 ? 1 : 0, SKP: H.p ? 1 : 0 }); m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u); s.vertexShader = VDEC + s.vertexShader.replace('#include <shadowmap_vertex>', HEADSH + '#include <shadowmap_vertex>').replace('#include <begin_vertex>', VBEG);
-      s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', PARS + 'uniform float uDn;\n').replace('#include <lights_fragment_begin>', LFB()).replace('#include <map_fragment>', MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rgS;').replace('#include <normal_fragment_maps>', NRM).replace('#include <lights_physical_fragment>', MATL).replace('#include <aomap_fragment>', AOF).replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if SKQ > 1 && defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )\nif ( kind < .5 && material.k2 > .12 ) radiance = mix( radiance, getIBLRadiance( geometryViewDir, geometryNormal, material.r2 ), material.k2 );\n#endif').replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (uHdr > .5) gl_FragColor.a = isArm < .5 ? .15 : .7;'); G.cen(s);
-    }; m.customProgramCacheKey = () => 'g4skin2'; m.onBeforeRender = (r, sc, cam, g, o) => { u.uHdr.value = r.getRenderTarget() ? 1 : 0; lit(m, sc, cam, g, o, man); }; return m;
+      s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', PARS + 'uniform float uDn; uniform float uMk;\n').replace('#include <lights_fragment_begin>', LFB()).replace('#include <map_fragment>', MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rgS;').replace('#include <normal_fragment_maps>', NRM).replace('#include <lights_physical_fragment>', MATL).replace('#include <aomap_fragment>', AOF).replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if SKQ > 1 && defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )\nif ( kind < .5 && material.k2 > .12 ) radiance = mix( radiance, getIBLRadiance( geometryViewDir, geometryNormal, material.r2 ), material.k2 );\n#endif').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + DSP + 'if (uHdr > .5) gl_FragColor.a = isArm < .5 ? .15 : .7;'); G.cen(s);
+    }; m.customProgramCacheKey = () => 'g4skin3'; m.onBeforeRender = (r, sc, cam, g, o) => { u.uHdr.value = r.getRenderTarget() ? 1 : 0; lit(m, sc, cam, g, o, man); }; return m;
   };
   /* 그리기 직전: 화면 → 머리 기준으로 돌리는 행렬, 조명의 넓이, 시선 */
   const M4 = new T.Matrix4(), BM = new T.Matrix4();
+  const uHvz = M => M.elements[8]; /* 머리 앞쪽이 카메라를 보는 정도(1 정면) */
   function lit(m, sc, cam, g, o, man) {
     const u = m.userData.u, b = o.skeleton && o.skeleton.boneMatrices, D = g.userData; if (b) BM.fromArray(b, B.HD * 16); else BM.identity(); const e = M4.multiplyMatrices(cam.matrixWorldInverse, o.matrixWorld).multiply(BM).elements, s = 1 / (Math.hypot(e[0], e[1], e[2]) || 1); u.uHv.value.set(e[0] * s, e[1] * s, e[2] * s, e[4] * s, e[5] * s, e[6] * s, e[8] * s, e[9] * s, e[10] * s);
-    if (D.eye) { u.uEye.value.set(...D.eye); u.uEye2.value.set(...D.eye2); u.uNose.value.set(...D.nose); u.uDs.value = D.uvm / .060; if (D.lid !== m.userData.lid) { m.userData.lid = D.lid; const l = D.lid && D.lid[0], q = m.userData.sq; if (l) { const to = .0040 - q * .0016; u.uSq.value = l[1] > .002 ? clamp((l[0] - to) / l[1], 0, .42) : 0; u.uLid.value = l[0] - l[1] * u.uSq.value; } } } const P = FC.G3.has && FC.G3.has() && FC.G3.stage().park; u.uSoft.value = sc.userData.soft != null ? sc.userData.soft : P ? .05 + P.E.ss * 2.2 : .2; u.uShk.value = clamp(.97 - u.uSoft.value * .9, .70, .92); if (man && man.s) { const h = man.s.hat || 'cap'; u.uCap.value = h === 'none' ? 0 : 1; u.uHt.value = h === 'cap' || h === 'none' ? 0 : 1; const q = m.userData.sq, t = performance.now() / 1000 + q * 977, k = Math.floor(t / 1.7), r1 = FC.hash(k + 'a' + q) % 100 / 100 - .5, r2 = FC.hash(k + 'b' + q) % 100 / 100 - .5, z = man.gz || [0, -.02]; u.uGz.value.set(z[0] + r1 * .10, z[1] + r2 * .05); }
+    if (D.eye) { u.uEye.value.set(...D.eye); u.uEye2.value.set(...D.eye2); u.uNose.value.set(...D.nose); u.uDs.value = D.uvm / .060; if (D.lid !== m.userData.lid) { m.userData.lid = D.lid; const l = D.lid && D.lid[0], q = m.userData.sq; if (l && m.defines.SKP) { u.uSq.value = 0; u.uLid.value = l[0]; } /* 사진의 눈 뜬 모양 그대로 */ else if (l) { const to = .0040 - q * .0016; u.uSq.value = l[1] > .002 ? clamp((l[0] - to) / l[1], 0, .42) : 0; u.uLid.value = l[0] - l[1] * u.uSq.value; } } } const P = FC.G3.has && FC.G3.has() && FC.G3.stage().park; u.uSoft.value = sc.userData.soft != null ? sc.userData.soft : P ? .05 + P.E.ss * 2.2 : .2; u.uShk.value = clamp(.93 - u.uSoft.value * 1.6, .55, .84); if (man && man.s) { const h = man.s.hat || 'cap'; u.uCap.value = h === 'none' ? 0 : 1; u.uHt.value = h === 'cap' || h === 'none' ? 0 : 1; u.uMk.value = man.eq && (man.eq.mask || man.eq.umask) ? 1 : 0; /* 마스크 속 얼굴은 어둡다(g4-light.js brimGL) */ const q = m.userData.sq, t = performance.now() / 1000 + q * 977, k = Math.floor(t / 1.7), r1 = FC.hash(k + 'a' + q) % 100 / 100 - .5, r2 = FC.hash(k + 'b' + q) % 100 / 100 - .5, z = man.gz || [0, -.02]; u.uGz.value.set(z[0] + r1 * .10, z[1] + r2 * .05); }
+    if (m.defines.SKP) { /* 사진 층의 세기: 초상은 전부. 경기에서는 앞에서 볼수록 짙게 섞고(사진에 담긴 부드러운 빛이 옆모습에서는 맞지 않는다), 옆에서는 바탕색으로 돌아간다 */ const ds = sc.userData.dsp || 0, f = Math.max(0, uHvz(u.uHv.value)), k = ss(.15, .80, f); u.uDsp.value = ds; u.uPh.value = ds ? 1 : .30 + .42 * k; u.uPhe.value = ds ? 1 : .55 + .40 * k; u.uNrm.value.copy(ds ? m.userData.np : m.userData.nm); if (ds) u.uRe.value = sc.userData.re || .5; }
     const q = qual(sc); if (m.defines.SKQ !== q) { m.defines.SKQ = q; m.needsUpdate = true; }
   }
 })();

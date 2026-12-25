@@ -17,10 +17,18 @@ hc = hemisphereLights[ 0 ].skyColor; hc = mix( vec3( 1. ), hc / max( dot( hc, ve
 iblIrradiance = mix( dot( iblIrradiance, vec3( .2126, .7152, .0722 ) ) * hc, iblIrradiance, .42 ); }`);
   if (C.opaque_fragment && !C.opaque_fragment.includes('vec3( 2.6 )')) C.opaque_fragment = '#ifdef STANDARD\noutgoingLight = min( outgoingLight, vec3( 2.6 ) );\n#endif\n' + C.opaque_fragment;
 
+  /* 모자챙 아래 그늘: 실제 중계 화면에서는 어느 구장에서나 이마와 눈이 챙 그늘에 들고 광대부터 밝다(이마는 볼의 0.15~0.2배, 눈은 0.4~0.5배). 두 광원과 둘레 빛만으로는 나오지 않는 앞쪽 탑들의 그늘을 식으로 더한다.
+     고개를 숙이면 그늘이 내려오고 들면 걷힌다. 포수·심판의 마스크 속은 얼굴 전체가 한 번 더 어둡다(uMk). 첫 줄은 밤·저녁·돔의 살색(st): 실제 화면의 빨강/파랑 비 1.83~1.97 에 맞춘다. 넓은 등을 쓰는 초상(uSoft .32)에는 쓰지 않는다. g4-skin.js 의 AOF 끝에서 부른다(uCap uHt uHv uSoft vRest isArm kind) */
+  G.brimGL = `
+  if (kind < .5) { vec3 st = mix(vec3(1.),vec3(1.06,.95,.73),smoothstep(.10,.16,uSoft)*smoothstep(.30,.23,uSoft)); reflectedLight.indirectDiffuse *= st; reflectedLight.directDiffuse *= st; }
+  if (isArm < .5 && uCap+uMk > .01) { float bc = max(uCap,uMk), bq = max(uHt,uMk), bt = clamp(.60-1.3*(uHv*viewMatrix[1].xyz).z,.12,1.25), be = (mix(.198,.180,bq)-vRest.z)*bt, bh = mix(1.733,1.718,bq)-vRest.y;
+    float bk = bc*smoothstep(be+.022,be-.030,bh)*smoothstep(-.004,.050,vRest.z)*(1.-.62*smoothstep(.050,.078,abs(vRest.x)))*smoothstep(.30,.23,uSoft), mk = .42*uMk*smoothstep(-.010,.040,vRest.z)*smoothstep(1.560,1.585,vRest.y);
+    reflectedLight.indirectDiffuse *= (1.-bk*vec3(.50,.55,.57))*(1.-mk); reflectedLight.directDiffuse *= (1.-bk*vec3(.34,.40,.42))*(1.-mk); reflectedLight.indirectSpecular *= (1.-.64*bk)*(1.-mk); reflectedLight.directSpecular *= (1.-(kind > 1.5 ? .22 : .48)*bk)*(1.-mk); }`;
+
   /* ---------- 조명탑 ---------- [각도(홈에서 중견수 쪽이 0, 1루 쪽이 +), 거리, 높이 더하기, 밤의 세기] */
   const TW = [[-58, 124, 4, .75], [-32, 146, 4, .80], [32, 146, 4, .80], [58, 124, 4, 1.0], [104, 74, 0, 1.40], [-104, 74, 0, 1.9], [146, 62, 0, 1.55], [-146, 62, 0, 1.55]], KEY = 5, SEC = 3, CC = new V3(0, 0, -9);
   G.towers = park => {
-    const dome = park.p.dome, hi = dome ? 54 : Math.max(38, park.top.z + 9), k = { night: 1, dusk: .72, dome: 1 }[park.E.k] || 0;
+    const dome = park.p.dome, hi = dome ? 60 : Math.max(54, park.top.z + 22), k = { night: 1, dusk: .72, dome: 1 }[park.E.k] || 0;
     return TW.map(([a, r, dh, I], i) => { if (dome) { a = [-67, -22, 22, 67, 112, -112, 157, -157][i]; r = 74; dh = 0; I = i === KEY ? 1.9 : .95; } const q = a * DEG, p = new V3(Math.sin(q) * r, hi + dh, -Math.cos(q) * r - (Math.abs(a) > 90 && !dome ? 4 : 0) - (dome ? 40 : 0)), d = p.clone().sub(CC), D = d.length(); d.divideScalar(D); return { p, d, D, I: I * k, i }; });
   };
 
@@ -74,7 +82,7 @@ irradiance += vec3(uGk);
   G.smear = (L, st) => {
     const at = b => { _w.set(0, .84, 0).applyMatrix4(b.matrixWorld); return _w; }; let n = 0; for (const x of SB) x.used = 0;
     for (const m of L) {
-      const b = m.a.bat; if (!b || !b.isMesh) continue; b.updateWorldMatrix(true, false); const u = b.userData, on = b.visible && !m.a.batFree && st.q > 0, dt = st.time - (u.t0 == null ? -9 : u.t0); b.layers.mask = 1; if (!u.M) { u.M = b.matrixWorld.clone(); u.t0 = st.time; } if (dt <= 0 && !u.sm) continue;
+      const b = m.a.bat; if (!b || !b.isMesh) continue; b.updateWorldMatrix(true, false); const u = b.userData, on = b.visible && m.a.root.visible && !m.a.batFree && st.q > 0, dt = st.time - (u.t0 == null ? -9 : u.t0); b.layers.mask = 1; if (!u.M) { u.M = b.matrixWorld.clone(); u.t0 = st.time; } if (dt <= 0 && !u.sm) continue;
       let f = Math.min(1, SH / Math.max(1e-4, dt)); if (dt > 0) { at(b); _v.set(0, .84, 0).applyMatrix4(u.M); u.d1 = _v.distanceTo(_w) * f; _v.setFromMatrixPosition(u.M); _p.setFromMatrixPosition(b.matrixWorld); u.d0 = _v.distanceTo(_p) * f; u.K = u.M.clone(); u.f = f; u.M.copy(b.matrixWorld); u.t0 = st.time; } f = u.f;
       const pm = st.px(m.x, m.y) / 1.85, go = on && dt < .1 && u.d1 < 1.6 && u.d1 * pm > 6; u.sm = go; if (n >= 2 || !(go || !u.warm && on)) continue;
       let x = SB[n]; if (!x) { const M = b.material.clone(); M.transparent = true; M.depthWrite = false; const U2 = x = SB[n] = { u: { uSm: { value: new T.Vector4(0, 0, SN, .06) } } }; M.onBeforeCompile = s => { Object.assign(s.uniforms, U2.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uSm; varying float vSm;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float d = mix(uSm.x, uSm.y, clamp(position.y / .84, 0., 1.)), w = uSm.w * mix(.42, 1., clamp(position.y / .84, 0., 1.)), c = min(.985, w / (w * .8 + d)), o = clamp(w * uSm.z / max(d, 1e-4), 1., uSm.z); vSm = 1. - pow(1. - c, 1. / o); }'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSm;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vSm;'); }; x.o = new T.InstancedMesh(b.geometry, M, SN); x.o.frustumCulled = false; x.o.renderOrder = 4; st.sc.add(x.o); }

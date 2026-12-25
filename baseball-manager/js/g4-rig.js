@@ -46,6 +46,8 @@
   const HP = G.HP = {};
   function buildHands() {
     const shape = { open: [4, 6, 5, 3, .1], rest: [16, 22, 14, 6, .35], fist: [72, 88, 50, 0, .95], bat: [58, 82, 46, 0, .85], ball: [20, 34, 22, 9, .6], spread: [-4, 5, 4, 12, 0], point: [74, 88, 50, 0, .9, 1], glove: [22, 24, 16, 7, .3], two: [74, 88, 50, 0, .9, 2] };
+    /* 손가락마다 다른 굽힘(검지 → 새끼, 관절 셋): 힘을 뺀 손은 새끼로 갈수록 더 말린다. loose 는 달릴 때의 느슨한 주먹 */
+    shape.loose = [48, 62, 34, 1, .72]; shape.rest2 = [20, 24, 14, 3, .30]; const PF = { rest: [[13, 19, 10], [20, 27, 15], [27, 32, 18], [31, 33, 18]], rest2: [[22, 26, 13], [27, 32, 17], [31, 34, 19], [33, 34, 19]], loose: [[42, 56, 30], [50, 64, 36], [56, 68, 38], [58, 68, 38]], glove: [[20, 22, 14], [23, 25, 16], [26, 27, 18], [28, 28, 18]] }; shape.rest[3] = 3;
     for (const s of ['L', 'R']) {
       const f0 = B[s + 'F'], h = nrm(v(f0 + 6)), i1 = v(f0 + 3), i4 = v(f0 + 12), lt = nrm([i1[0] - i4[0], i1[1] - i4[1], i1[2] - i4[2]]), sg = s === 'L' ? 1 : -1; let dn = nrm(cross(h, lt)); if (s === 'L') dn = dn.map(x => -x);
       for (const k in shape) {
@@ -55,7 +57,7 @@
           for (let j = 0; j < 3; j++) {
             let r;
             if (f === 0) { const t = th * [48, 34, 40][j]; const d = nrm(v(f0 + 1)); const axT = nrm([dn[0] * .55 + h[0] * .35 * sg * -1, dn[1] * .55 + h[1] * .35 * sg * -1, dn[2] * .55 + h[2] * .35 * sg * -1]); r = Q.ax(...cross(d, nrm([-dn[0] * .6 - lt[0] * .75, -dn[1] * .6 - lt[1] * .75, -dn[2] * .6 - lt[2] * .75])), t * Math.PI / 180); }
-            else { const straight = ext && f <= ext, g = straight ? [6, 6, 4][j] : [a, b, c][j] * (1 + (f - 2.5) * .03); const axf = lt.map(x => x * (s === 'L' ? 1 : -1)); r = Q.ax(...axf, -g * Math.PI / 180); if (j === 0) { const sd = Q.ax(...dn, (2.5 - f) * sp * Math.PI / 180 * (s === 'L' ? -1 : 1)); const t = [0, 0, 0, 1]; Q.mul(t, 0, sd, 0, r, 0); r = t; } }
+            else { const straight = ext && f <= ext, g = straight ? [6, 6, 4][j] : PF[k] ? PF[k][f - 1][j] : [a, b, c][j] * (1 + (f - 2.5) * .03); const axf = lt.map(x => x * (s === 'L' ? 1 : -1)); r = Q.ax(...axf, -g * Math.PI / 180); if (j === 0) { const sd = Q.ax(...dn, (2.5 - f) * sp * Math.PI / 180 * (s === 'L' ? -1 : 1)); const t = [0, 0, 0, 1]; Q.mul(t, 0, sd, 0, r, 0); r = t; } }
             const t = [0, 0, 0, 1]; Q.mul(t, 0, q, 0, r, 0); q = t; o.set(q, (f * 3 + j) * 4);
           }
         }
@@ -66,8 +68,8 @@
   G.rebuildHands = buildHands;
   /* --- 자세 --- */
   class Pose {
-    constructor() { this.q = new Float32Array(MAIN * 4); for (let i = 0; i < MAIN; i++) this.q[i * 4 + 3] = 1; this.pel = new Float32Array([0, .895, 0]); this.bp = new Float32Array(3); this.bq = new Float32Array([0, 0, 0, 1]); this.bat = 0; }
-    copy(o) { this.q.set(o.q); this.pel.set(o.pel); this.bp.set(o.bp); this.bq.set(o.bq); this.bat = o.bat; return this; }
+    constructor() { this.q = new Float32Array(MAIN * 4); for (let i = 0; i < MAIN; i++) this.q[i * 4 + 3] = 1; this.pel = new Float32Array([0, .895, 0]); this.bp = new Float32Array(3); this.bq = new Float32Array([0, 0, 0, 1]); this.bat = 0; this.bl = this.br = 1; }
+    copy(o) { this.q.set(o.q); this.pel.set(o.pel); this.bp.set(o.bp); this.bq.set(o.bq); this.bat = o.bat; this.bl = o.bl; this.br = o.br; return this; }
     mix(o, t) { if (t <= 0) return this; if (t >= 1) return this.copy(o); for (let i = 0; i < MAIN; i++) Q.nl(this.q, i * 4, this.q, i * 4, o.q, i * 4, t); for (let k = 0; k < 3; k++) this.pel[k] += (o.pel[k] - this.pel[k]) * t; if (o.bat && this.bat) { for (let k = 0; k < 3; k++) this.bp[k] += (o.bp[k] - this.bp[k]) * t; Q.sl(this.bq, 0, this.bq, 0, o.bq, 0, t); } else if (o.bat) { this.bp.set(o.bp); this.bq.set(o.bq); this.bat = 1; } return this; }
     /* 일부 뼈만 (상체 겹치기) */
     mixSome(o, t, list) { for (const i of list) Q.nl(this.q, i * 4, this.q, i * 4, o.q, i * 4, t); return this; }
@@ -123,8 +125,8 @@
     /* 손가락·비틀림 뼈까지 채우고 스킨 행렬을 만든다 */
     finish(far) {
       const q = this.q, p = this.p, m = this.m, s = this.s;
-      if (!far) for (const [h, f0, hq] of [[B.LHA, B.LF, this.hlq], [B.RHA, B.RF, this.hrq]]) for (let i = 0; i < 15; i++) { Q.mul(q, (f0 + i) * 4, q, h * 4, hq, i * 4); this.child(f0 + i); }
-      else for (const [h, f0] of [[B.LHA, B.LF], [B.RHA, B.RF]]) for (let i = 0; i < 15; i++) { q.copyWithin((f0 + i) * 4, h * 4, h * 4 + 4); this.child(f0 + i); }
+      /* 멀리 있는 사람도 손가락을 편 채로 굳어 있지 않게 같은 손 모양을 쓴다 */
+      for (const [h, f0, hq] of [[B.LHA, B.LF, this.hlq], [B.RHA, B.RF, this.hrq]]) for (let i = 0; i < 15; i++) { Q.mul(q, (f0 + i) * 4, q, h * 4, hq, i * 4); this.child(f0 + i); }
       for (const [sd, sw, tw, cl, ua] of [['L', B.LSW, B.LTW, B.SP2, B.LUA], ['R', B.RSW, B.RTW, B.SP2, B.RUA]]) {
         const r = RF[sd], d = [0, 0, 0], e = [0, 0, 0]; Q.rot(d, 0, q, cl * 4, ...r.ua); Q.rot(e, 0, q, ua * 4, ...r.ua); Q.mul(q, sw * 4, Q.arc(...d, ...e), 0, q, cl * 4); for (let k = 0; k < 3; k++) p[sw * 3 + k] = p[ua * 3 + k];
         // 전완 비틀림: 손의 회전에서 전완축 성분만

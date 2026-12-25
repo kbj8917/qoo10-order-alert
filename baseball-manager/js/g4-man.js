@@ -2,7 +2,8 @@
 (function () {
   const FC = window.FC, G = FC.G4, T = window.THREE, B = G.B;
   let D = null, tex = {}, PARTS = {}, geoC = {}, kitC = new Map(), headC = {};
-  const lvl = () => G.Q3 || { tex: 2048, aniso: 8 };
+  /* 그림 크기: 화질이 보통 이하이거나 화면이 작거나 기억 장치가 적은 기기는 장비 그림을 반 크기로 쓴다. 첫 사람을 만들 때 한 번 정한다 */
+  const lvl = G.q3 = () => { if (G.Q3) return G.Q3; const G3 = FC.G3, o = FC.UI && FC.UI.opt, v = o ? +o.gfx : NaN, n = typeof navigator === 'undefined' ? {} : navigator, lo = v >= 0 ? v < 2 : G3 && G3.small && G3.small() || n.deviceMemory && n.deviceMemory <= 4; return G.Q3 = lo ? { tex: 1024, aniso: 4 } : { tex: 2048, aniso: 8 }; };
   /* --- 자료 풀기 --- */
   G.initBody = async function () {
     if (D) return; await FC.Bin.load('m-body'); const o = FC.Bin.get('m-body'); G.initRig(o); D = o; for (const p of o.meta.parts) PARTS[p[0] + p[1]] = p;
@@ -79,7 +80,7 @@
   const VBEG = 'vec3 transformed = position; float bd = clamp(aB.x*uBend[0]+aB.y*uBend[1]+aB.z*uBend[2]+aB.w*(position.x>0.?uBend[3]:uBend[4]),0.,1.); vBd = bd; vRg = aM.y; vTg = aM.z*255.; vRest = position; transformed += aD*bd; transformed += normal*aM.x*uFat;\n';
   const BLANK = (() => { let t; return () => t || (t = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1), t.needsUpdate = true, t); })();
   G.kitTex = function (team, home) {
-    const key = team + (home ? 'h' : 'a') + lvl().tex; let e = kitC.get(key); if (e) return e; const cv = document.createElement('canvas'), u = G.uni(team, home); G.paintKit(cv, lvl().tex, u, tex.shoe, null, team === 'UM'); const t = new T.CanvasTexture(cv); t.channel = 1; t.colorSpace = T.SRGBColorSpace; t.anisotropy = lvl().aniso; e = { t, u, cv }; kitC.set(key, e); return e;
+    const px = G.kitPx ? G.kitPx(team) : lvl().tex, key = team + (home ? 'h' : 'a') + px; let e = kitC.get(key); if (e) return e; if (kitC.size > 7) { const on = new Set([...G.men || []].map(m => m.km && m.km.map)); for (const [k, x] of kitC) if (!on.has(x.t)) { x.t.dispose(); kitC.delete(k); } } const cv = document.createElement('canvas'), u = Object.assign({}, G.uni(team, home), { id: team }); G.paintKit(cv, px, u, tex.shoe, null, team === 'UM'); const t = new T.CanvasTexture(cv); t.channel = 1; t.colorSpace = T.SRGBColorSpace; t.anisotropy = lvl().aniso; e = { t, u, cv }; kitC.set(key, e); return e;
   };
   /* 글꼴이 늦게 도착하면 다시 그린다 */
   G.repaint = () => { for (const [k, e] of kitC) { G.paintKit(e.cv, e.cv.width, e.u, tex.shoe, null, k.startsWith('UM')); e.t.needsUpdate = true; } for (const m of G.men || []) m.renum && m.renum(); };
@@ -157,7 +158,7 @@
       const col = (h, w) => { const q = new T.Color(h); return new T.Vector4(q.r, q.g, q.b, w); }; if (L.slv) su.uSlv.value = col(kit.u.u, 1); su.uSlvR.value = L.slv === 2 ? 1 : L.slv === 3 ? 2 : 0; if (s.bg) su.uGlv.value = col(s.bg, 1); if (L.beard) su.uBeard.value = col(L.beardc || '#1b1512', L.beard); su.uBlk.value = L.blk ? 1 : 0;
       this.km.envMapIntensity = this.sm.envMapIntensity = G.envK; this.setLod(0);
     }
-    renum0() { G.paintNum(this.ncv, lvl().tex >= 2048 ? 512 : 256, G.uni(this.s.team, this.s.home), this.s.no, this.s.n); }
+    renum0() { G.paintNum(this.ncv, G.numPx ? G.numPx() : lvl().tex >= 2048 ? 512 : 256, G.uni(this.s.team, this.s.home), this.s.no, this.s.n); }
     renum() { if (this.ncv) { this.renum0(); this.nt.needsUpdate = true; } }
     setLod(l) {
       if (l === this.lod || !this.km) return; this.lod = l; const g1 = G.kitGeo(l, this.s.hat || 'cap'), key = this.H.id + l + (this.s.look.face ? this.s.look.face.map(x => x.toFixed(1)) : ''); const g2 = (this.sg = this.sg || {})[l] || (this.sg[l] = G.skinGeo(this.H, l, this.s.look.face));

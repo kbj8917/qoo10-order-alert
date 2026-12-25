@@ -53,6 +53,8 @@
     const x = T.x, t = x.now(), [cx, cy] = x.px(), R0 = clamp(Math.min(W, H) * .058, 27, 44), k = clamp((t - x.t0) / (x.t1 - x.t0), 0, 1.35), R1 = k <= 1 ? lerp(R0 * 3.6, R0, k) : R0 * (1 - (k - 1) * 1.6); if (T.hit) { g.lineWidth = 5; g.strokeStyle = Math.abs(T.hit.e) <= T.W ? '#7BDC96' : '#FFD257'; g.beginPath(); g.arc(cx, cy, R0, 0, 7); g.stroke(); return; }
     const near = Math.abs(t - x.t1) < T.W; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.30)'; g.beginPath(); g.arc(cx, cy, R0 + 1, 0, 7); g.stroke(); g.lineWidth = 2.6; g.strokeStyle = '#fff'; g.beginPath(); g.arc(cx, cy, R0, 0, 7); g.stroke(); if (near) { g.globalAlpha = .28; g.fillStyle = '#fff'; g.fill(); g.globalAlpha = 1; } g.lineWidth = near ? 6 : 4; g.strokeStyle = near ? '#fff' : '#FFD83D'; g.beginPath(); g.arc(cx, cy, Math.max(3, R1), 0, 7); g.stroke();
   }
+  /* 몸을 날리는 장면은 단추가 야수의 발치를 가리지 않게 화면을 밀어 올리고, 공이 다가오면 조금 더 가까이 잡는다 */
+  const SH = FC.G3 && FC.G3.Show && FC.G3.Show.prototype, vd0 = SH && SH.vDive; if (vd0) SH.vDive = function (m) { const v = vd0.call(this, m); v.oy = -clamp((this.cov || 0) * .55, .05, .20); v.h *= .90; v.w *= .90; return v; };
   A.clu = v => { const T = U.G && U.G.clu; if (T && T.take) T.take(v); };
   /* 조작부 */
   U.cluDock = G => {

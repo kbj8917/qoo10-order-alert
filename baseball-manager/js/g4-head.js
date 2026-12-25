@@ -6,16 +6,19 @@
   /* ---------- 공용 자료 ---------- */
   const prep = async () => {
     await FC.Bin.load('m-head'); const o = FC.Bin.get('m-head'), M = o.meta, n = M.n, L = ['F0', 'F1', 'F2'].map(k => { const F = o[k], id = new Int32Array(n).fill(-1), u = []; const f = new Uint16Array(F.length); for (let i = 0; i < F.length; i++) { const v = F[i]; if (id[v] < 0) { id[v] = u.length; u.push(v); } f[i] = id[v]; } return { u: Uint16Array.from(u), f }; });
-    const mk = k => FC.Bin.img('m-head', k).then(b => { const t = new T.Texture(b); t.flipY = false; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.colorSpace = T.NoColorSpace; t.needsUpdate = true; return t; }); const [m, m2] = await Promise.all([mk('m'), mk('m2')]); return S = { o, n, ns: M.ns, ms: M.ms, uk: M.uk, L, m, m2 };
+    const mk = k => FC.Bin.img('m-head', k).then(b => { const t = new T.Texture(b); t.flipY = false; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.colorSpace = T.NoColorSpace; t.needsUpdate = true; return t; }); const [m, m2, b] = await Promise.all([mk('m'), mk('m2'), M.m && M.m.b || o.b ? mk('b') : null]); if (b) b.format = T.RedFormat; /* 수염 본(네 칸) */ return S = { o, n, ns: M.ns, ms: M.ms, uk: M.uk, L, m, m2, b };
   };
   const shared = () => SW || (SW = prep().catch(e => { SW = null; throw e; }));
   /* ---------- 그림: 멀리 있을 때는 작은 것, 크게 잡힐 때만 큰 것 ---------- */
   const qual = () => { const G3 = FC.G3, o = FC.UI && FC.UI.opt, v = o ? +o.gfx : 1; return G3 && G3.has && G3.has() ? G3.stage().q : v >= 0 ? v : G3 && G3.small && G3.small() ? 1 : 2; };
-  const SZ = () => { const q = qual(); return q >= 2 ? [512, 256, 1024, 512] : q === 1 ? [512, 256, 1024, 256] : [256, 128, 512, 256]; };
-  const pic = async (id, k, w) => { const b = FC.Bin.get('h-' + id)[k]; if (window.createImageBitmap) { try { return await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: w, resizeHeight: w, resizeQuality: 'high' }); } catch (e) { /* 아래 방법으로 */ } } return FC.Bin.img('h-' + id, k); };
+  /* [작은 색, 작은 결, 큰 색, 큰 결, 작은 사진, 큰 사진]. 얼굴 1m 에 그림 한 변의 약 4.2배 칸이 들어가므로 256 은 키 1050화소까지, 512 는 2100화소까지 또렷하다. 앞에서 보이는 것은 사진(p)이고 색(c)은 옆·뒤와 수염·눈썹 가르기에 쓴다 */
+  const SZ = () => qual() >= 2 ? [256, 256, 640, 512, 512, 768] : [256, 128, 256, 256, 256, 512];
+  const pic = async (id, k, w) => { const b = FC.Bin.get('h-' + id)[k]; if (window.createImageBitmap) { try { return await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: w, resizeHeight: w, resizeQuality: 'medium' /* 'high' 는 줄일 때 화소를 건너뛰어 눈썹이 빗살이 된다 */ }); } catch (e) { /* 아래 방법으로 */ } } return FC.Bin.img('h-' + id, k); };
   const swap = (t, im) => { const old = t.image; t.dispose(); t.image = im; t.needsUpdate = true; if (old && old !== im && old.close) setTimeout(() => old.close(), 1500); };
   /* H 의 그림을 큰 것(1)이나 작은 것(0)으로. 여러 사람이 같은 얼굴을 쓰면 한 사람이라도 크게 잡힐 때 크게 */
-  G.headHi = async (H, on) => { if (!H || !H.v2) return; H.want = on ? 1 : 0; if (H.busy || H.hi === H.want) return; H.busy = 1; try { while (H.hi !== H.want) { const w = H.want, z = SZ(), [c, n] = await Promise.all([pic(H.id, 'c', z[w ? 2 : 0]), pic(H.id, 'n', z[w ? 3 : 1])]); swap(H.c, c); swap(H.n, n); H.hi = w; } } catch (e) { H.hi = H.want; } H.busy = 0; };
+  G.headHi = async (H, on) => { if (!H || !H.v2) return; H.want = on ? 1 : 0; if (H.busy || H.hi === H.want) return; H.busy = 1; try { while (H.hi !== H.want) { const w = H.want, z = SZ(), [c, n, p] = await Promise.all([pic(H.id, 'c', z[w ? 2 : 0]), pic(H.id, 'n', z[w ? 3 : 1]), H.p ? pic(H.id, 'p', z[w ? 5 : 4]) : null]); swap(H.c, c); swap(H.n, n); if (p) swap(H.p, p); H.hi = w; } } catch (e) { H.hi = H.want; } H.busy = 0; };
+  /* 그래픽 메모리에서만 내린다(다시 그리면 저절로 올라간다) */
+  G.headFree = H => { for (const k of ['c', 'n', 'p']) if (H && H[k] && H[k].dispose) H[k].dispose(); };
   /* ---------- 머리 하나 ---------- */
   const norm3 = (N, i) => { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; };
   function tang(P, N, UV, F, n) {
@@ -29,10 +32,10 @@
     const E = M.eye, ed = so.ED; for (let i = ns; i < n; i++) { const e = (i - ns) * 4, sd = ed[e + 3] < 0 ? -1 : 1, R = sd < 0 && M.eyer || E, x = ed[e] / 127, y = ed[e + 1] / 127, z = ed[e + 2] / 127, l = Math.hypot(x, y, z) || 1; P[i * 3] = Math.round(((M.eyer && sd < 0 ? R[0] : R[0] * sd) + x / l * R[3]) * ST); P[i * 3 + 1] = Math.round((R[1] + y / l * R[3]) * ST); P[i * 3 + 2] = Math.round((R[2] + z / l * R[3]) * ST); N[i * 3] = Math.round(x / l * 127); N[i * 3 + 1] = Math.round(y / l * 127); N[i * 3 + 2] = Math.round(z / l * 127); }
     const ms = s.ms.slice(); ms[0] = M.bs; M0.fill(0); so.EV.forEach((v, i) => { for (let k = 0; k < 3; k++) M0[v * 3 + k] = q.B[i * 3 + k]; });
     const o = { P, N, UV: so.UV, X: so.X, E: so.E, O: so.O, H: so.H, M0, M1: so.M1, M2: so.M2, M3: so.M3, F: so.F0, F1: so.F1, F2: so.F2, W: so.W, meta: Object.assign({}, M, { ms, iris: .0059, eyec: M.iris || [.27, .17, .11] }) }; o.T = tang(P, N, so.UV, so.F0, n);
-    const z = SZ(), mk = async (k, w, sr) => { const t = new T.Texture(await pic(id, k, w)); t.flipY = false; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 8; t.colorSpace = sr ? T.SRGBColorSpace : T.NoColorSpace; t.needsUpdate = true; return t; }, [c, nn] = await Promise.all([mk('c', z[0], 1), mk('n', z[1])]);
-    return { id, v2: 1, o, c, n: nn, m: s.m, m2: s.m2, hi: 0, want: 0, tone: M.tone, nt: M.nt || M.tone };
+    const z = SZ(), mk = async (k, w, sr) => { const t = new T.Texture(await pic(id, k, w)); t.flipY = false; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 8; t.colorSpace = sr ? T.SRGBColorSpace : T.NoColorSpace; t.needsUpdate = true; return t; }, [c, nn, p] = await Promise.all([mk('c', q.p ? z[0] : z[4], 1), mk('n', z[1]), q.p ? mk('p', z[4], 1) : null]);
+    return { id, v2: 1, o, c, n: nn, p, m: s.m, m2: s.m2, bm: s.b, hi: 0, want: 0, tone: M.tone, nt: M.nt || M.tone };
   };
-  G.headPx = (H, px) => { if (!H || !H.v2) return; const t = H.seen = performance.now(); if (px >= (H.pm || 0)) { H.pm = px; H.pt = t; } else if (t - H.pt > 1500) { H.pm = px; H.pt = t; } G.headHi(H, H.pm > (H.hi ? 1000 : 1250)); };
+  G.headPx = (H, px) => { if (!H || !H.v2) return; const t = H.seen = performance.now(); if (px >= (H.pm || 0)) { H.pm = px; H.pt = t; } else if (t - H.pt > 1500) { H.pm = px; H.pt = t; } G.headHi(H, H.pm > (H.hi ? .8 : 1) * (qual() >= 2 ? 2100 : 1050)); };
   const old = G.loadHead; G.loadHead = id => { id = G.headId(id); return HC[id] || (HC[id] = make(id).catch(e => { delete HC[id]; throw e; })); };
   /* ---------- 얼굴형 변화 ---------- */
   const bump = (x, y, z, cx, cy, cz, rx, ry, rz) => { const a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz, q = a * a + b * b + c * c; return q > 9 ? 0 : Math.exp(-q); }, sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -61,15 +64,15 @@
   const TB = FC.HEADS || [], ID = new Map(TB.map(h => [h.id, h])), OT = { f1: 2, f2: 4, f3: 2, f9: 2, f11: 4, f13: 2, f14: 3 }, OA = { k2: 23, k4: 24, k6: 25, k9: 23, k12: 26, k11: 24, k1: 31, k3: 35, k5: 36, k8: 35, k10: 33, k7: 30 }, HM = {};
   /* 같은 무리(동아시아·그 밖·심판)에서 피부 톤과 나이가 가까운 얼굴. 선수마다 늘 같고, 선수끼리는 고르게 흩어진다 */
   G.headId = (id, p, o) => {
-    if (ID.has(id) || !TB.length) return id; id = String(id || 'k1'); const lk = o && o.lk, key = id + '/' + (lk ? 'v' + (lk.fv || 0) : p ? p.id || p.n || '' : ''); if (HM[key]) return HM[key];
+    if (ID.has(id) || !TB.length) return id; if (FC.HEADX && ID.has(FC.HEADX[id])) return FC.HEADX[id]; /* 빠진 얼굴은 가장 닮은 얼굴로 이어진다 */ id = String(id || 'k1'); const lk = o && o.lk, key = id + '/' + (lk ? 'v' + (lk.fv || 0) : p ? p.id || p.n || '' : ''); if (HM[key]) return HM[key];
     const g = id[0] === 'u' ? 'u' : id[0] === 'f' ? 'f' : 'k', of = a => TB.filter(h => h.g === a), L = of(g).length ? of(g) : TB.filter(h => h.g !== 'u' || g === 'u'), t = g === 'f' ? OT[id] || 1 : null, age = lk ? OA[id] : o && o.age || OA[id]; let b = L[0] || TB[0], m = 1e9;
     for (const h of L) { const q = h.lab || {}, d = (t != null && q.tone != null ? Math.abs(q.tone - t) * 4 : 0) + (age && q.age ? Math.abs(q.age - age) / 6 : 0) + FC.hash(key + h.id) % 997 / 997 * 2.4; if (d < m) { m = d; b = h; } } return HM[key] = b.id;
   };
   G.headInfo = id => ID.get(G.headId(id)) || null;
   /* 이번 경기에 나올 얼굴 이름들. 나머지는 나올 때 불러온다. 지난 경기에서 쓰던 얼굴은 내려놓는다 */
   G.headNeed = g => {
-    if (!TB.length) return null; const m = FC.UI && FC.UI.G, S = new Set(); g = g || m && m.g; try { if (g && g.a && g.h) for (const s of [g.a, g.h]) for (const id of [...s.order.map(x => x.id), s.P]) { const p = s.pl[id]; if (p) S.add(G.headId(G.look(Object.assign({}, p, { team: s.id, role: p.k === 'P' ? 'pit' : 'bat' })).head, p)); } } catch (e) { /* 명단을 모르면 나올 때 불러온다 */ }
-    if (S.size) for (const id in HC) if (!S.has(id)) HC[id].then(H => { if (H.v2 && HC[id] && !(performance.now() - H.seen < 4000)) { delete HC[id]; H.c.dispose(); H.n.dispose(); } }, () => { }); return [...S];
+    if (!TB.length) return null; const m = FC.UI && FC.UI.G, S = new Set(); g = g || m && m.g; G.mlbG = !!(g && g.h && FC.MID && FC.MID.includes(g.h.id)); try { if (g && g.a && g.h) for (const s of [g.a, g.h]) for (const id of [...s.order.map(x => x.id), s.P]) { const p = s.pl[id]; if (p) S.add(G.headId(G.look(Object.assign({}, p, { team: s.id, role: p.k === 'P' ? 'pit' : 'bat' })).head, p)); } } catch (e) { /* 명단을 모르면 나올 때 불러온다 */ }
+    if (S.size) for (const id in HC) if (!S.has(id)) HC[id].then(H => { if (H.v2 && HC[id] && !(performance.now() - H.seen < 4000)) { delete HC[id]; G.headFree(H); } }, () => { }); return [...S];
   };
   if (!TB.length) { G.loadHead = old; }
 })();

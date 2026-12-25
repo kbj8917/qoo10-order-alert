@@ -22,7 +22,7 @@
   FC.Sv.on = () => { const e = $('#svl'); if (e && U.v === 'title') { const c = cont(); e.innerHTML = c; $('#svm').innerHTML = more(); if (c) pick(e.firstElementChild, true); } };
 
   /* ---------- 고르기: 마우스를 올리거나 방향키로 옮기면 뒤 장면도 바뀐다 ---------- */
-  let cur = null, scene = null;
+  const TOD = 'day'; let cur = null, scene = null;
   const pick = (b, quiet) => { const n = $('#tm'); if (!n || !b) return; n.querySelectorAll('.tm-b.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); const k = b.dataset.k; if (k === cur) return; cur = k; if (scene && !quiet) scene.want(k); };
   U.after.title = () => {
     U.theme('HT'); let off = false; cur = FC.Sv.metas.length ? 'mgr' : 'now'; scene = null; U.clean.push(() => { off = true; scene = null; }); const n = $('#tm');
@@ -34,32 +34,35 @@
     const el = $('#ttv'); if (el && U.use3() && !root.matchMedia('(prefers-reduced-motion:reduce)').matches) setTimeout(() => { if (!off) live(el, () => off); }, 120);
   };
 
-  /* ---------- 뒤에서 움직이는 장면 ---------- */
-  const { sin, cos } = Math, BX = -.97, BY = .1;
+  /* ---------- 뒤에서 움직이는 장면 ---------- 실제 중계처럼 멀리서 당겨 잡는다. 메뉴가 왼쪽을 덮으므로 사람은 오른쪽에 선다. 첫 장면은 img/title.jpg 와 같은 구도다 */
   async function live(el, off) {
     const G3 = FC.G3; let f = null; const gone = () => off() || (f && f.dead);
     try {
       await Promise.all([U.load3(), G3.loadPark ? G3.loadPark() : 0]); if (off() || !U.use3()) return; await new Promise(r => setTimeout(r, 30)); if (off()) return;
       const S = U.prev(), m = { d: D.of(2027, 4, 13), h: 'HT', a: 'OB', k: 9, s: 0, i: 0, tm: 18, wd: 0 }, g = L.mkGame(S, m, true), O = g.h.order, i = Math.max(0, O.findIndex(x => S.pl[x.id].n === '김도영')); g.top = false; g.h.idx = i; g.bs = [1, 2, 3].map(k => ({ id: O[(i + 9 - k) % 9].id, p: g.a.P, er: true })); g.inn = 9; g.out = 2;
-      f = new G3.Show(el, { home: 'HT', away: 'OB', park: g.park, time: 'night', crowd: .97, on: () => { } }); const st = f.st, G = { g, f }; st.setQ(U.opt.gfx); st.onlost = () => { f.stop(); el.classList.remove('on'); }; U.clean.push(() => f.stop());
-      const set = () => { f.busy = false; U.mScene(G); f.busy = true; f.ready(0); }; set(); st.park.score(U.blank); const low = () => el.clientHeight < 480 && el.clientWidth > 600, wide = () => el.clientWidth > 860 || low();
-      let tk = 0; const say = id => () => id === tk && !gone(), hide = on => { for (const x of [f.F.C, f.U[0]]) if (x) x.off = on; };
-      /* 타자를 둘러 도는 보기. a 각도, d 거리 */
-      const orb = (a, d, z, o) => { const w = wide(); return Object.assign({ p: [BX + sin(a) * d, BY + cos(a) * d, z], t: [BX + .06, BY, 1.13], h: 1.16, w: 1.0, s: 7, ap: 1.7, mv: 1, ox: w ? .19 : .16, oy: w ? .02 : .05 }, o, low() ? { ox: .33 } : null); };
+      f = new G3.Show(el, { home: 'HT', away: 'OB', park: g.park, time: root.FCTOD || TOD, crowd: .97, on: () => { } }); const st = f.st, G = { g, f }; st.setQ(U.opt.gfx); st.onlost = () => { f.stop(); el.classList.remove('on'); }; U.clean.push(() => f.stop());
+      const set = () => { f.busy = false; U.mScene(G); for (const x of f.men.values()) x.off = false; f.busy = true; f.ready(0); }; set(); st.park.score(U.blank); const low = () => el.clientHeight < 480 && el.clientWidth > 600, wide = () => el.clientWidth > 860 || low();
+      let tk = 0; const say = id => () => id === tk && !gone(), ox = k => low() ? k + .08 : wide() ? k : k * .42;
+      /* 타자를 멀리서 당겨 잡는 보기. p 카메라, z 바라보는 높이, h 화면 절반의 높이(m) */
+      const tel = (p, z, h, o) => { const n = f.neck(f.B); return u => Object.assign({ p: [p[0], p[1] + u * 1.2, p[2]], t: [n[0], n[1], z], h: h * (1.03 - .09 * u), w: wide() ? .8 : h * .94, s: 6, ap: 1.8, nr: 14, mv: 1, ox: ox(.19), oy: wide() ? 0 : .04 }, o); };
       const turn = (fn, sec) => { const t0 = st.time; st.follow(() => fn(Math.min(1, (st.time - t0) / sec)), 9, true); return st.wait(sec); };
       const swing = async (ok, q) => {
-        await f.pitch(1, Object.assign({ c: 'FF', v: 147, x: .05, y: .1, r: 'X', b: 0, s: 0 }, q), { keep: 1, big: 1, fly: 1 }); if (!ok()) return false; const p = f.cp || [0, .3, .9]; f.fly(t => [p[0] - 5 * t, p[1] + 34 * t, Math.max(.05, p[2] + 19 * t - 4.9 * t * t)], 3.6, { o: .6 }); st.slow = .16; const h = f.hid; setTimeout(() => { if (h === f.hid) st.slow = .5; }, 900); setTimeout(() => { st.slow = 1; }, 1700); return ok();
+        await f.pitch(1, Object.assign({ c: 'FF', v: 147, x: .05, y: .1, r: 'X', b: 0, s: 0 }, q), { keep: 1, big: 1, fly: 1 }); if (!ok()) return false; const p = f.cp || [0, .3, .9]; f.fly(t => [p[0] - 5 * t, p[1] + 34 * t, Math.max(.05, p[2] + 19 * t - 4.9 * t * t)], 3.6, { o: .4 }); st.slow = .16; const h = f.hid; setTimeout(() => { if (h === f.hid) st.slow = .5; }, 900); setTimeout(() => { st.slow = 1; }, 1700); return ok();
       };
-      /* 여러 구단 선수가 나란히 선 장면 */
-      let row = null; const line = () => { if (!row) { const T = wide() ? ['SS', 'LG', 'HH', 'LT', 'OB'] : ['LG', 'HH', 'LT']; row = T.map((t, k) => { const p = L.roster(S, t).filter(x => x.k === 'B' && !x.srv).sort(FC.by(x => x.ov, 1))[0]; const x = f.man({ id: p.id, n: p.n, no: p.no, bt: p.bt === 'S' ? 'R' : p.bt, th: p.th, p, tm: t }, 'fld', true); return x; }); } row.forEach((x, k) => { f.use(x); x.place(-13.2 + k * 1.16, 5.4 - Math.abs(k - (row.length - 1) / 2) * .34, 0); x.a.pose(G3.POSES[k % 2 ? 'cardArm' : 'hipsHand'], 0); }); };
+      /* 여러 구단 선수가 나란히 선 장면: 다른 사람은 모두 비우고 카메라를 보고 선다 */
+      const V0 = [32, -4, 1.7]; let row = null; const line = () => {
+        for (const x of [...Object.values(f.F), ...Object.values(f.U), ...f.R, f.B, ...Object.values(f.X || {})]) if (x) x.off = true;
+        if (!row) row = (wide() ? ['LG', 'SS', 'HH', 'LT'] : ['SS', 'LG', 'HH']).map(t => { const p = L.roster(S, t).filter(x => x.k === 'B' && !x.srv).sort(FC.by(x => x.ov, 1))[0]; return f.man({ id: p.id, n: p.n, no: p.no, bt: p.bt === 'S' ? 'R' : p.bt, th: p.th, p, tm: t }, 'fld', true); });
+        const c = [-4, 3.4], l = Math.hypot(V0[0] - c[0], V0[1] - c[1]), u = [(V0[0] - c[0]) / l, (V0[1] - c[1]) / l]; row.forEach((x, k) => { const q = (k - (row.length - 1) / 2) * .86, b = k % 2 ? -.62 : 0; f.use(x); x.off = false; x.place(c[0] - u[1] * q + u[0] * b, c[1] + u[0] * q + u[1] * b, Math.atan2(u[0] + u[1] * q * .10, -(u[1] - u[0] * q * .10))); x.a.pose(G3.POSES[k % 2 ? 'hipsHand' : 'cardArm'], 0); x.a.lookAt(V0[0], V0[1], 1.7, .9); }); return c;
+      };
       const SH = {
-        now: async ok => { let n = 0; while (ok()) { set(); hide(true); const k = n++ % 2, a = k ? 1.02 : .50; await turn(u => orb(a + u * .10, 5.6, k ? 1.02 : 1.2, { h: 1.22 - u * .08 }), 6.2); if (!ok()) return; const v = Object.assign({}, st.v); st.follow(() => orb(a + .10, 5.6, k ? 1.02 : 1.2, { h: 1.14 }), 9, false); if (!await swing(ok)) return; await st.wait(2.6); } },
-        mgr: async ok => { hide(false); while (ok()) { set(); await turn(u => ({ p: [30 - u * 16, -38 - u * 2, 25 - u * 2], t: [0, 34, 1.5], h: 17.5, w: 24, s: 55, ox: wide() ? .10 : 0 }), 15); } },
-        ply: async ok => { hide(true); while (ok()) { set(); await turn(u => orb(.42 + u * .10, 5.5, 1.62, { t: [BX + .02, BY + .02, 1.55], h: .49, w: .44, ox: wide() ? .20 : .14, oy: .03 }), 11); } },
-        fr: async ok => { hide(false); while (ok()) { set(); await turn(u => ({ p: [-2.1 - u * .35, 23.2 - u * .5, 1.75], t: [.25, 6, 1.30], h: 1.25, w: 1.35, s: 14, ox: wide() ? .13 : .04, ap: .5, nb: .1 }), 5.4); if (!ok()) return; if (!await swing(ok, { x: -.1, y: -.1 })) return; await st.wait(1.5); } },
-        derby: async ok => { hide(true); const boom = setInterval(() => { if (!ok()) { clearInterval(boom); return; } st.fx.boom((Math.random() - .5) * 74 + 10, 128, 26 + Math.random() * 20, ['#FFD45A', '#FFFFFF', '#FF6A5A'][Math.floor(Math.random() * 3)]); }, 700); while (ok()) { set(); hide(true); await turn(u => ({ p: [-3.1 + u * .5, -5.4, .85], t: [.1, 14, 4.0], h: 4.9, w: 4.6, s: 14, ox: wide() ? .20 : .10, ap: .2 }), 3.4); if (!ok()) return; if (!await swing(ok, { x: .1 })) return; await st.wait(2.4); } },
-        chal: async ok => { hide(false); while (ok()) { set(); await turn(u => ({ p: [17 - u * 6, -25, 13.5], t: [.5, 19, 0], h: 10.6, w: 15, s: 40, ox: wide() ? .13 : 0 }), 13); } },
-        run: async ok => { hide(false); while (ok()) { set(); line(); await turn(u => ({ p: [-10.9 + (u - .5) * 2.2, -2.4, 1.02], t: [-10.9, 5.2, 1.06], h: 1.10, w: wide() ? 2.7 : 1.5, s: 9, ox: wide() ? .16 : 0 }), 12); } }
+        now: async ok => { while (ok()) { set(); await turn(tel([31, 10, 1.8], 1.30, .90), 6.4); if (!ok()) return; await turn(tel([33, -3, 1.8], 1.31, .84), 5); if (!ok()) return; const v = tel([31, 11, 1.9], 1.02, 1.16, { ap: 1.7 }); await turn(v, 3); if (!ok()) return; st.follow(() => v(1), 9, false); if (!await swing(ok)) return; await st.wait(1.4); if (!ok()) return; const w = tel([27, 22, 3], 1.5, .62); w(0); st.follow(() => w(.6), 9, true); await st.wait(1.6); } },
+        mgr: async ok => { while (ok()) { set(); await turn(u => ({ p: [30 - u * 16, -38 - u * 2, 25 - u * 2], t: [0, 34, 1.5], h: 17.5, w: 24, s: 55, ox: wide() ? .10 : 0 }), 15); } },
+        ply: async ok => { while (ok()) { set(); await turn(tel([27, 22, 3], 1.47, .60), 11); } },
+        fr: async ok => { while (ok()) { set(); if (f.R[1]) f.R[1].off = true; const v = u => Object.assign(f.vPitch(u * .35), { ox: ox(.17) }); await turn(v, 5.4); if (!ok()) return; st.follow(() => v(1), 9, false); if (!await swing(ok, { x: -.1, y: -.1 })) return; await st.wait(1.5); } },
+        derby: async ok => { while (ok()) { set(); for (const x of [f.F.C, f.U[0]]) if (x) x.off = true; const w = wide(), v = u => ({ p: [(w ? -3.0 : -2.0) + u * .3, -5.6, .9], t: [.1, 14, 3.3], h: 4.4, w: 4.2, s: 14, ap: .2, nt: 1, ox: low() ? .10 : 0 }); await turn(v, 3.4); if (!ok()) return; st.follow(() => v(1), 9, false); if (!await swing(ok, { x: .1 })) return; await st.wait(2.4); } },
+        chal: async ok => { while (ok()) { set(); await turn(u => ({ p: [17 - u * 6, -25, 13.5], t: [.5, 19, 0], h: 10.6, w: 15, s: 40, ox: wide() ? .13 : 0 }), 13); } },
+        run: async ok => { while (ok()) { set(); const c = line(); await turn(u => ({ p: [V0[0], V0[1] + u * 1.5, V0[2]], t: [c[0], c[1], 1.26], h: 1.46 - u * .08, w: wide() ? 1.5 : 1.30, s: 8, ap: 1.8, nr: 14, mv: 1, ox: ox(.15) }), 12); } }
       };
       scene = { want(k) { const id = ++tk, ok = say(id); f.hid++; st.slow = st.hur = st.sp = 1; if (row && k !== 'run') row.forEach(x => f.free(x)); if (f.bl && f.bl.res) f.bl.res(); f.ball('none'); (SH[k] || SH.now)(ok).catch(() => { }); } };
       f.hid = f.hid || 0; scene.want(cur || 'now'); await (f.warm ? f.warm() : Promise.race([f.B.a.up, new Promise(r => setTimeout(r, 9000))])); await new Promise(r => setTimeout(r, 160)); if (gone()) return; el.classList.add('on');

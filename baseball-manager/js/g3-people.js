@@ -6,6 +6,8 @@
   const FC = root.FC, T = root.THREE, G3 = FC && FC.G3; if (!T || !G3 || !G3.Show || !FC.G4) return;
   const { Actor, Man, POSES: S, CLIPS: C, poseOf: P, clip } = G3, G4 = FC.G4, Q = G3.Show.prototype, hyp = Math.hypot;
   const ang = (dx, dy) => Math.atan2(dx, -dy);
+  /* 공이 아직 놓일 자리가 없으면 좌표가 숫자가 아니다. 그런 곳을 보라고 하면 고개의 값이 망가져 머리가 사라진다 */
+  const look0 = Actor.prototype.lookAt; Actor.prototype.lookAt = function (x, y, z, w) { return x + y + z - (x + y + z) === 0 ? look0.call(this, x, y, z, w) : undefined; };
 
   /* ---------- 자세와 동작 ---------- */
   const CO = S.coach = P(S.stand, { hip: [.01, .958, 0], pel: [.03, 0, .02], spn: [.05, 0, -.03], fl: [.20, .092, .02, .28, 0], fr: [-.18, .092, -.02, -.26, 0], al: [.185, 1.03, .13], aw: [1, 0], el: [1, .05, -.55], wl: [0, 0, .4] });
@@ -26,6 +28,7 @@
   const coach = (f, b, home) => {
     const tm = home ? f.o.home : f.o.away, id = `co${b}${tm}`, k = `${id}:coach:${home ? 1 : 0}`; let m = f.men.get(k); if (!m) {
       const R = new FC.Rng(FC.hash(id + 'nm')), kbo = FC.TID && FC.TID.includes(tm), n = kbo && FC.Nm && FC.Nm.ko ? FC.Nm.ko(R) : '', no = 70 + (FC.hash(id) % 29), by = 1970 + (FC.hash(id + 'y') % 15), L = G4.look({ id, n, no, team: tm, t: tm, role: 'bat', by }, { bgc: 0, elb: 0, shin: 0, gls: FC.hash(id + 'g') % 5 === 0 ? 'c' : 0, blk: 0, chain: 0, flap: 0 }); { const u = (FC.HEADS || []).filter(q => q.g === 'u'); if (kbo && u.length) L.head = u[FC.hash(id + 'h') % u.length].id; } L.fat = Math.max(L.fat || 0, .25 + (FC.hash(id + 'f') % 60) / 100);
+      if (G4.oldHead) L.head = G4.oldHead(id, tm, !kbo) || L.head; /* 코치는 나이 든 얼굴 */
       const a = new Actor({ id, n, no, team: tm, home, role: 'bat', bt: b === 1 ? 'R' : 'L', th: 'R', look: L }, { nobat: 1 }); f.st.sc.add(a.root); a.root.visible = false; m = new Man(a, id); m.ex = 'c' + b; }
     f.men.delete(k); f.men.set(k, m); return m;
   };
@@ -64,6 +67,36 @@
   };
   /* 투구 동작이 시작된 순간을 화면 쪽에 알린다(타자 소개 자막을 거두는 때) */
   const pitch0 = Q.pitch; Q.pitch = function (sp, q, o) { const r = pitch0.call(this, sp, q, o), h = this.hid; this.st.wait(.55).then(() => { if (h === this.hid && !this.dead) this.on('wind', q); }); return r; };
+  /* 활짝 웃는 얼굴에서 눈이 완전히 감기면 중계 거리에서는 눈이 없는 사람으로 보인다. 웃음은 눈이 보일 만큼만 짓는다 */
+  const expr0 = Actor.prototype.expr; Actor.prototype.expr = function (dt) { expr0.call(this, dt); const m = this.man.face; if (m[1] > .60) m[1] = .60; };
+
+  /* ---------- 우승컵 ---------- 새로 그린 모양(실제 대회의 컵을 본뜨지 않았다). 금속은 비치는 것이 곧 겉모습이라, 밤 구장의 조명탑·관중석·둘러선 선수·중계 조명을 그린 작은 둘레 그림을 따로 비춘다 */
+  const sheen = r => {
+    const W = 512, H = 256, d = new Float32Array(W * H * 3), R = new FC.Rng(2027), ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, el = y => ((y + .5) / H - .5) * 180, az = x => (x + .5) / W * 360, near = (u, w, s) => a => ss(w, w - s, Math.abs((a - u + 540) % 360 - 180));
+    /* fa 방위에 따른 세기, fe 높이에 따른 세기, c 밝기. add: 덮지 않고 더한다 */
+    const put = (fa, fe, c, add) => { const X = []; for (let x = 0; x < W; x++) { const m = fa(az(x)); if (m > .002) X.push([x, m]); } for (let y = 0; y < H; y++) { const k = fe(el(y)); if (k > .002) for (const [x, m] of X) { const q = k * m, i = (y * W + x) * 3; for (let j = 0; j < 3; j++) d[i + j] = add ? d[i + j] + q * c[j] : d[i + j] * (1 - q) + q * c[j]; } } };
+    /* 밤하늘, 관중석과 띠 전광판, 조명을 받은 그라운드 */
+    for (let y = 0, i = 0; y < H; y++) { const e = el(y), g = .15 + .16 * ss(-60, -6, e); for (let x = 0; x < W; x++, i += 3) { const q = R.next(); if (e > 15) { d[i] = .008; d[i + 1] = .010; d[i + 2] = .017; } else if (Math.abs(e - 6.2) < .8) { d[i] = .95; d[i + 1] = .80; d[i + 2] = .62; } else if (e > -2) { const k = .20 + .10 * Math.sin(az(x) * .0524 + .7) + .10 * q; d[i] = k * 1.03; d[i + 1] = k * .94; d[i + 2] = k * .88; } else { const k = g * (.92 + .16 * q); d[i] = k; d[i + 1] = k * .92; d[i + 2] = k * .62; } } }
+    for (const [u, w, a, b, k] of [[20, 8, -50, 4, .62], [52, 10, -56, 6, .70], [88, 9, -52, 5, .55], [124, 11, -58, 6, .72], [158, 8, -50, 4, .60], [188, 6, -40, 2, .5], [352, 6, -42, 2, .5]]) { put(near(u, w, 2.5), e => ss(a - 6, a + 4, e) * ss(b, b - 1.5, e), [k, k, k * 1.03]); put(near(u, w * .45, 1.5), e => e > b - 1 && e < b + 5 ? 1 : 0, [.30, .17, .12]); }
+    /* 컵을 든 사람의 어깨 */ put(a => .75 + .25 * Math.sin(a * .0349), e => ss(-60, -68, e), [.50, .50, .52]);
+    /* 카메라 쪽의 중계 조명과 번쩍임 */ for (const [u, w, a, b, k] of [[224, 7, -66, 20, 3.4], [309, 4.2, -58, 19, 2.4], [262, 1.6, -20, 12, 1.6]]) put(near(u, w, w * .65), e => ss(a - 8, a + 14, e) * ss(b + 2, b - 3, e), [k, k * .97, k * .92], 1);
+    /* 조명탑 */ for (let i = 0; i < 6; i++) put(near(12 + i * 60, 6.2, .4), e => Math.abs(e - 26 - (i % 2) * 4) < 3.6 ? 1 : 0, [40, 41, 43]);
+    const o = new Uint16Array(W * H * 4), hf = T.DataUtils.toHalfFloat, one = hf(1); for (let i = 0; i < W * H; i++) { for (let j = 0; j < 3; j++) o[i * 4 + j] = hf(d[i * 3 + j]); o[i * 4 + 3] = one; }
+    const t = new T.DataTexture(o, W, H, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; const pm = new T.PMREMGenerator(r), e = pm.fromEquirectangular(t); pm.dispose(); t.dispose(); return e;
+  };
+  const cupOf = (tm, r) => {
+    const g = new T.Group(), E = sheen(r), M = (color, roughness, metalness = 1) => new T.MeshStandardMaterial({ color, roughness, metalness, envMap: E.texture, envMapIntensity: 1, side: T.DoubleSide }), gold = M('#F2C566', .13), rim = M('#F7D98F', .07), etch = M('#D9A648', .34), silver = M('#E4E6E8', .16), black = M('#0D0C0C', .16, .1), rb = [new T.MeshStandardMaterial({ color: tm.c, roughness: .5, side: T.DoubleSide }), new T.MeshStandardMaterial({ color: '#F1F1EE', roughness: .5, side: T.DoubleSide })], add = (q, m, f) => { const o = new T.Mesh(q, m); o.castShadow = true; if (f) f(o); g.add(o); return o; };
+    gold.addEventListener('dispose', () => E.dispose()); const turn = (P, n = 56) => new T.LatheGeometry(new T.SplineCurve(P.map(p => new T.Vector2(p[0], p[1]))).getPoints(P.length * 5), n);
+    add(new T.CylinderGeometry(.099, .104, .052, 48), black, o => o.position.y = .026); add(new T.CylinderGeometry(.086, .090, .044, 48), black, o => o.position.y = .076); for (const [q, y] of [[.0985, .053], [.0862, .0985]]) add(new T.TorusGeometry(q, .0032, 8, 56), rim, o => { o.position.y = y; o.rotation.x = Math.PI / 2; });
+    for (let i = 0; i < 6; i++) add(new T.CylinderGeometry(.1022, .1052, .030, 6, 1, true, i * Math.PI / 3 - .22, .44), silver, o => o.position.y = .027);
+    add(turn([[.001, .099], [.072, .099], [.077, .106], [.066, .117], [.038, .130], [.023, .150], [.018, .176], [.027, .192], [.034, .204], [.027, .216], [.018, .226], [.029, .243], [.064, .266], [.102, .304], [.127, .354], [.139, .410], [.144, .462], [.153, .494]]), gold); add(turn([[.153, .494], [.161, .502], [.160, .509], [.151, .505]]), rim); add(turn([[.151, .505], [.141, .470], [.134, .410], [.118, .345], [.080, .295], [.001, .272]]), gold);
+    add(turn([[.1306, .362], [.1348, .378], [.1376, .394], [.1395, .408]]), etch, o => o.scale.set(1.016, 1, 1.016)); for (const y of [.361, .409]) add(new T.TorusGeometry(y < .4 ? .1322 : .1412, .0026, 8, 56), rim, o => { o.position.y = y; o.rotation.x = Math.PI / 2; });
+    for (const s of [-1, 1]) { const V = [[.142, .452], [.178, .482], [.217, .472], [.234, .430], [.222, .382], [.190, .348], [.152, .332], [.116, .326]].map(p => new T.Vector3(p[0] * s, p[1], 0)); add(new T.TubeGeometry(new T.CatmullRomCurve3(V), 44, .0082, 10), rim);
+      for (const k of [0, 1, 2]) { const q = new T.PlaneGeometry(.021, .20 + k * .035, 1, 14), P = q.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i) - .10 - k * .0175; P.setXYZ(i, P.getX(i) + s * (.206 + k * .013) + Math.sin(y * 21 + k * 2) * .012 * Math.min(1, -y * 8), .392 + y, (k - 1) * .016 + Math.cos(y * 17 + k) * .013); } q.computeVertexNormals(); add(q, rb[k === 1 ? 1 : 0]); } }
+    return g;
+  };
+  const cup0 = Q.cup; Q.cup = function (L, home = true) { if (!this.cm && !this.dead) { this.cm = cupOf(FC.TEAMS[home ? this.o.home : this.o.away], this.st.r); this.st.sc.add(this.cm); } return cup0.call(this, L, home); };
+
   /* 끝내기와 우승 장면은 코치와 대기 타자 없이 */
   for (const k of ['mob', 'win', 'cup']) { const f0 = Q[k]; if (f0) Q[k] = function (...a) { const X = this.X; if (X) for (const i in X) if (X[i] && X[i].on && X[i] !== this.B) this.free(X[i]); this.X = null; return f0.apply(this, a); }; }
 })(typeof window !== 'undefined' ? window : globalThis);

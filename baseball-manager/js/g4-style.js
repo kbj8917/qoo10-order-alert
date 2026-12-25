@@ -61,5 +61,7 @@
   /* 한 장면마다 g4-act.js 의 tick 이 부른다 */
   A.sty = function (P, m) { const r = this.s.role; if (r === 'bat') this.styBat(P, m); else if (r === 'pit' && m.k === 'mo' && m.kind === 'pitch') this.styPit(P, m); };
   /* 다리를 높이 드는 타자는 더 일찍 움직이기 시작한다(초) */
-  A.loadD = function () { const s = this.look && this.look.st; return ({ n: .44, s: .50, t: .62, l: .64, h: .76 })[s && s.leg] || .5; };
+  A.loadD = function () { const s = this.look && this.look.st; return ({ n: .64, s: .70, t: .78, l: .80, h: .87 })[s && s.leg] || .72; };
+  /* 투수 전신 사진: 글러브 등을 앞으로 보이고 맨손은 주머니 안에 넣는다(전에는 손가락이 글러브 가죽을 뚫고 나왔다) */
+  { const S = G3.POSES; if (S && S.cardPit && G3.poseOf) S.cardPit = G3.poseOf(S.cardPit, { ol: [-.75, .6, .25, .35, .1, -.95, 1], al: [.08, 1.14, .30], ar: [-.01, 1.12, .20], or: [.6, .6, .3, 0, 0, 1, 1] }); }
 })();
