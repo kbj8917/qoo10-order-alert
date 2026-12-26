@@ -1,6 +1,6 @@
 /* 초상판: 3D 를 쓸 수 없는 기기와 3D 자료가 아직 오지 않은 때의 선수 초상.
    같은 3D 엔진으로 미리 그려 둔 그림(m3/p-*.js, tools/plates.cjs 가 만든다)을 2D 화면에서 합친다. 그래서 3D 초상과 같은 얼굴이다.
-     얼굴: 모자와 옷을 뺀 살과 머리카락 그림(얼굴마다 한 장). 선수의 살색만 덧입힌다
+     얼굴: 모자와 옷을 뺀 살과 머리카락 그림(얼굴마다 한 장). 선수의 살색만 덧입힌다. 머리색·수염·머리 모양이 그 그림과 눈에 띄게 다른 선수의 것은 따로 그려 두었다
      몸과 모자: 화소마다 '무엇인지, 옷 그림의 어디인지, 얼마나 밝은지'만 적혀 있다. 구단의 옷과 모자 그림(g4-kit.js, g4-hat.js)을 그 자리에 입힌다
    그리는 순서: 목 뒤의 깃 → 얼굴 → 옷과 모자 → 가슴 번호 */
 (function (root) {
@@ -36,7 +36,13 @@
   const heads = box(SM ? 12 : 30), kits = { h: box(SM ? 6 : 14), b: box(SM ? 2 : 5), f: box(1) } /* 구단 옷: 작은 네모 얼굴은 모자와 깃만 칠하므로 가볍다 */;
   /* 얼굴 한 장: { px 화소, at [가로, 세로, 살색 셋] }. 판이 없는 얼굴(나중에 생기거나 없어진 얼굴)은 같은 무리의 다른 얼굴로 */
   const pick = (id, p) => { const H = M.heads; if (H[id] != null) return id; const x = FC.HEADX && FC.HEADX[id]; if (x && H[x] != null) return x; const a = Object.keys(H), b = a.filter(k => k.slice(0, 2) === String(id || 'nk').slice(0, 2)), l = b.length ? b : a; return l[FC.hash(String(p.id)) % l.length]; };
-  const head = async id => { const h = heads.get(id); if (h) return h; const n = 'p-' + M.heads[id]; await B.load(n); const o = B.get(n), k = o[id] ? id : Object.keys(o.meta.heads)[0]; /* 저장해 둔 옛 파일과 새 파일이 섞인 때 */ return heads.set(id, { px: await pixels(o[k]), at: o.meta.heads[k] }); };
+  const load = async n => { await B.load(n); return B.get(n); }, late = {} /* 제때 오지 않은 파일과 그때 */;
+  /* 따로 그린 그림(own 이 아닌 것)은 7초만 기다리고, 오지 않으면 얼굴 그림 그대로 그린다. 한 번 늦은 파일은 1분 동안 기다리지 않는다.
+     그 파일이 나중에 오면 그대로 그려 둔 선수들(plain)을 다시 그린다: 한 화면에 같은 선수가 다른 수염으로 서지 않게 */
+  const soon = async n => { if (B.has(n)) return B.get(n); if (Date.now() - (late[n] || 0) < 6e4) return null; const f = load(n), o = await Promise.race([f, new Promise(r => setTimeout(r, 7e3))]).catch(() => null); if (!o) { late[n] = Date.now(); f.then(() => { const w = plain[n]; delete plain[n]; if (w && !FC.G3.ok()) w.forEach(i => F.redo(i)); }, () => 0); } return o; }, plain = {};
+  const head = async id => { const h = heads.get(id); if (h) return h; const own = M.heads[id] != null, o = await (own ? load('p-' + M.heads[id]) : soon('p-' + M.alt[id])); if (!own && !(o && o[id])) return head(id.split(':')[0]); const k = o[id] ? id : Object.keys(o.meta.heads)[0]; /* 저장해 둔 옛 파일과 새 파일이 섞인 때 */ return heads.set(id, { px: await pixels(o[k]), at: o.meta.heads[k] }); };
+  /* 머리색, 수염 색·종류·짙기, 머리 모양. 이것까지 맞는 그림이 있으면(p-b 의 alt: '얼굴:표시' → 파일 번호) 그것을 쓴다 */
+  P.sig = L => { const n = L.bdt === 'n'; return [L.own ? '' : L.hairc, n || !L.beardc || L.beardc === L.hairc ? '' : L.beardc, L.bdt, n ? 0 : Math.round((L.beard || 0) * 5), L.hs].join(); };
 
   /* ---------- 옷과 모자 입히기 ---------- */
   let a0 = 0, a1 = 0, a2 = 0;
@@ -132,7 +138,7 @@
   let run = 0; P.draw = async (...a) => { run++; try { return await one(...a); } finally { run--; } };
   const one = async (p, k, team, home, el) => {
     const kd = F.KIND[k], full = k === 'f'; await Promise.all([base(), fonts()]); const m = M || await base(); if (!m.kS) { m.kS = m.ms / 65025; m.kD = m.md / 65025; EXP = m.exp || EXP; }
-    const L = G.look(Object.assign({}, p, { team, role: 'fld' })), id = pick(L.head, p), H = await head(id), K = layer(team, home, k), h = H.at, c = canvas(kd.w, kd.h), g = c.getContext('2d'); last = Date.now(); g.imageSmoothingQuality = 'high';
+    const L = G.look(Object.assign({}, p, { team, role: 'fld' })), id = pick(L.head, p), alt = id + ':' + P.sig(L), sep = m.alt && m.alt[alt] != null ? 'p-' + m.alt[alt] : '' /* 따로 그린 그림이 든 파일 */, H0 = await head(sep ? alt : id), come = () => sep && !heads.get(alt) && B.has(sep) && B.get(sep)[alt], H = come() ? await head(alt) : H0, K = layer(team, home, k), h = H.at, c = canvas(kd.w, kd.h), g = c.getContext('2d'); last = Date.now(); g.imageSmoothingQuality = 'high';
     /* 상반신 화면의 화소 → 이 그림의 화소. 키만큼은 머리를 붙박이로 늘이고 줄인다 */
     const hero = full && m.ff && el && el.classList.contains('vsx-f'), q = hero ? 1 : 1.22 /* 3D 전신보다 조금만 크게: 머리 자리는 같다 */, s = full ? q * m.ff[0] * kd.w : k === 'h' ? kd.w / m.hb[2] : kd.w / (m.w - 2 * m.ox), z = 1 + m.zk * ((L.h || 1) - 1), dx = full ? m.ff[1] * kd.w + s * (1 / q - 1) * (m.hb[0] + m.hb[2] / 2) : k === 'h' ? -s * m.hb[0] : 0, dy = full ? m.ff[2] * kd.h + s * (1 / q - 1) * m.hb[1] : k === 'h' ? -s * m.hb[1] : 0; g.setTransform(s * z, 0, 0, s * z, s * m.pv[0] * (1 - z) + dx, s * m.pv[1] * (1 - z) + dy);
     /* 옷 위에 번호를 얹고, 몸집만큼 옆으로 늘인다 */
@@ -141,6 +147,8 @@
     lay(back, K.bx - pad, K.by); if (arms) lay(arms.I, arms.x, arms.y); lay(face(H.px, h, L), h[0] - 8, h[1]); if (own) lay(own.I, own.x, own.y); lay(front, K.x - pad, 0); if (neck) lay(neck.I, neck.x, neck.y);
     /* 몸 전체 자리에는 허리까지의 그림: 아래는 부드럽게 사라진다 */
     if (full) { const y = s * (m.pv[1] * (1 - z) + m.h * z) + dy; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; const q = g.createLinearGradient(0, y - kd.h * (hero ? .10 : .16), 0, y - 2); q.addColorStop(0, '#000'); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.fillRect(0, 0, kd.w, kd.h); }
+    /* 기다리던 그림이 늦었으면 적어 두고, 그리는 사이에 왔으면 그것으로 다시 그린다 */
+    if (sep && H === heads.get(id)) { if (come()) return one(p, k, team, home, el); (plain[sep] = plain[sep] || new Set()).add(p.id); }
     return c;
   };
   /* 3D 가 되살아나 더는 쓰지 않으면 풀어 둔 자료를 비운다 */

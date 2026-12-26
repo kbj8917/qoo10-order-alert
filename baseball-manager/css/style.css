@@ -54,6 +54,8 @@ label.f{display:grid;gap:5px;font-weight:650;font-size:14px}
 /* 면 */
 .pn{background:var(--sf);border-radius:var(--r);padding:18px 20px}.pn>h2,.pn>.row>h2{margin-bottom:0}.pn>h2+*,.pn>.row+*{margin-top:12px}.pn>.sc:first-child{margin-top:-6px}
 .cols{display:grid;gap:var(--gap);grid-template-columns:repeat(12,minmax(0,1fr));align-items:start}.cols>*{grid-column:span 12}.c3{grid-column:span 3!important}.c4{grid-column:span 4!important}.c5{grid-column:span 5!important}.c6{grid-column:span 6!important}.c7{grid-column:span 7!important}.c8{grid-column:span 8!important}.c9{grid-column:span 9!important}
+/* 자리가 모자라면 위아래로 서는 칸 */
+.cfx{display:grid;gap:var(--gap);grid-template-columns:repeat(auto-fit,minmax(min(var(--m,240px),100%),1fr));align-items:start}
 .li>li,.li>button{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);width:100%;min-height:44px}.li>:first-child{border-top:0}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px}.kv dt{color:var(--mut)}.kv dd{text-align:right;font-weight:650}
 .tag{display:inline-block;font-size:13px;line-height:21px;padding:0 7px;border-radius:6px;background:var(--sf2);color:var(--ink);font-weight:600;white-space:nowrap}.tag.b1{background:var(--al);color:#fff}.tag.r1{background:light-dark(#B3261E,#8E2A24);color:#fff}.tag.y1{background:var(--yl);color:#221c00}

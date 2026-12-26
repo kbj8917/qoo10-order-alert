@@ -48,7 +48,7 @@
   A.dbp = v => { U.rec.derby.p = v; U.saveRec(); U.render(); };
   A.dbany = () => {
     const S = P0(), all = Object.values(S.pl).filter(p => p.k === 'B' && FC.TEAMS[p.t] && p.t !== 'FA'); U.modal(`<div class="stk"><h2>선수 찾기</h2><input class="in" id="dbq" type="search" placeholder="이름이나 구단" autocomplete="off" aria-label="선수 이름"><ul class="dbf" id="dbf"></ul></div>`, { cls: 'sm1' }); const e = $('#dbq'), l = $('#dbf');
-    const f = () => { const q = e.value.trim().toLowerCase(), r = (q ? all.filter(p => `${p.n} ${p.fn || ''} ${p.en || ''} ${tn(p.t)}`.toLowerCase().includes(q)) : all).sort((a, b) => b.a.pow - a.a.pow).slice(0, 30); l.innerHTML = r.map(p => `<li><button data-a="dbpk" data-v="${esc(p.id)}"><b>${esc(U.fn(p))}</b><span>${tn(p.t)}</span><em>${p.a.pow}</em></button></li>`).join('') || '<li class="mut">찾는 선수가 없습니다.</li>'; }; e.addEventListener('input', f); f(); e.focus();
+    const f = () => { const q = e.value.trim(), z = FC.Who.teams(q), r = (q ? FC.Who.find(all, q, p => z.has(p.t)) : all).sort((a, b) => b.a.pow - a.a.pow).slice(0, 30); l.innerHTML = r.map(p => `<li><button data-a="dbpk" data-v="${esc(p.id)}"><b>${esc(U.fn(p))}</b><span>${tn(p.t)}</span><em>${p.a.pow}</em></button></li>`).join('') || '<li class="mut">찾는 선수가 없습니다.</li>'; }; e.addEventListener('input', f); f(); e.focus();
   };
   A.dbpk = v => { U.close(); A.dbp(v); };
 

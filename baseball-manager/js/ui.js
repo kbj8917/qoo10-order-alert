@@ -62,8 +62,8 @@
 
   /* ---------- 찾기 ---------- */
   U.found = q => {
-    const S = U.S; q = q.trim().toLowerCase(); if (!S || !q) return []; const cl = FC.TID.filter(t => T(t).full.toLowerCase().includes(q) || T(t).city.includes(q)).slice(0, 3).map(t => ({ t })), on = p => p.t && p.t !== 'FA' && S.T[p.t] && S.T[p.t].act.includes(p.id) ? 0 : 20, w = p => (p.n.toLowerCase().startsWith(q) ? 0 : 50) + on(p) - p.ov / 10;
-    return cl.concat(Object.values(S.pl).filter(p => !p.tmp && p.n.toLowerCase().includes(q)).sort((a, b) => w(a) - w(b)).slice(0, 7).map(p => ({ p }))).slice(0, 8);
+    const S = U.S; q = q.trim().toLowerCase(); if (!S || !q) return []; const z = FC.Who.teams(q), cl = FC.TID.filter(t => z.has(t)).slice(0, 3).map(t => ({ t })), on = p => p.t && p.t !== 'FA' && S.T[p.t] && S.T[p.t].act.includes(p.id) ? 0 : 20, w = p => (p.n.toLowerCase().startsWith(q) ? 0 : 50) + on(p) - p.ov / 10;
+    return cl.concat(FC.Who.find(Object.values(S.pl).filter(p => !p.tmp), q).sort((a, b) => w(a) - w(b)).slice(0, 7).map(p => ({ p }))).slice(0, 8);
   };
   const foundH = q => { const a = U.found(q); return a.map(x => x.t ? `<button data-a="tm" data-v="${x.t}">${Art.cap(x.t, 32)}<b class="gr">${T(x.t).full}</b><span class="mut sm">구단</span></button>` : `<button data-a="p" data-v="${x.p.id}">${Art.num(x.p)}<b class="gr el">${esc(x.p.n)}</b><span class="mut sm">${tn(x.p.t)} ${U.posn(x.p)}</span></button>`).join('') || (q.trim() ? '<p class="mut sm" style="padding:10px 12px">찾는 이름이 없습니다.</p>' : ''); };
   U.inp.find = (v, b) => { const e = b.parentNode.querySelector('.fnd') || $('#fnr'); if (e) e.innerHTML = foundH(v); };

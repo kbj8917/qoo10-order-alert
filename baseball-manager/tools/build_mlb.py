@@ -36,6 +36,10 @@ def rng_for(key): return random.Random('fc27m:' + str(key))
 bio = json.load(open(f'{D}/b/bio.json')); sel = json.load(open(f'{D}/b/sel.json'))
 FIX = {681320: dict(bt='L', th='L'), 687282: dict(bt='L', th='R'), 689818: dict(bt='R', th='R'), 800600: dict(bt='L', th='L'), 808825: dict(bt='L', th='L'), 694249: dict(bt='S', th='R')}
 sel['LAD']['sp'][5] = 660271   # 투수 오타니
+# 2027 시즌을 KBO 에서 뛰는 선수(수아레스 두산, 로렌젠 KT, 줄리엔 NC)를 빼고 2026년에 다음으로 많이 나온 선수를 넣는다
+for T, k, a, b, o in [('ATH', 'rp', 660761, 688297, dict(en='Chris Roycroft', by=1997, h=203, w=104, bt='R', th='R', lah='roycrch01')), ('TOR', 'sp', 547179, 453286, dict(en='Max Scherzer', by=1984, h=190, w=94, bt='R', th='R', lah='scherma01')),
+                      ('COL', 'b', 666397, 691182, dict(en='Adael Amador', by=2003, h=180, w=91, bt='S', th='R', lah='amadoad01'))]:
+    sel[T][k].remove(a); sel[T][k].append(b); bio[str(b)] = o
 
 # ---------- 이름, 등번호, 생김새 ----------
 names = {}; cur = None; buf = []

@@ -4,7 +4,7 @@
   const T = { i16: Int16Array, u16: Uint16Array, i8: Int8Array, u8: Uint8Array, f32: Float32Array };
   function raw(b) { const s = atob(b), n = s.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = s.charCodeAt(i); return u; }
   const Bin = FC.Bin = {
-    base: 'm3/', ver: '2', hv: '3', pv: '2', /* 자료를 고쳐 올릴 때 올리는 번호. hv 는 얼굴(h-…), pv 는 그 얼굴로 만든 초상판(p-…)만: 하나를 고쳤다고 나머지까지 다시 받지 않게 */
+    base: 'm3/', ver: '2', hv: '3', pv: '3', /* 자료를 고쳐 올릴 때 올리는 번호. hv 는 얼굴(h-…), pv 는 그 얼굴로 만든 초상판(p-…)만: 하나를 고쳤다고 나머지까지 다시 받지 않게 */
     put(name, meta, b64) { S[name] = { meta, b64 }; if (W[name]) { W[name].ok(); } },
     has: n => !!S[n],
     /* 스크립트 태그로 불러온다. 실패하면 1, 2, 4, 8, 16초를 쉬어 가며 다시 시도한다(지하철·승강기에서 통신이 잠깐 끊기는 때) */

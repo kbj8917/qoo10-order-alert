@@ -53,6 +53,12 @@
     a.sort((x, y) => y.g - x.g); const seen = new Set(), b = a.filter(x => !seen.has(x.id) && seen.add(x.id)).slice(0, 4), k = Object.keys(TR), u = r.next();
     return [b[Math.floor(r.next() * Math.min(b.length, b[0] && b[0].g > 0 ? b.filter(x => x.g > 0).length : 1))], { k: 't', b: k[Math.floor(r.next() * k.length)] }, { k: c.life < LIFE && u < .6 || c.life < 3 && u < .3 ? 'l' : u < .65 ? 'r' : 'x' }].filter(Boolean);
   };
+  /* 저장해 둔 팀에 이제 명단에 없는 선수가 있으면(실제 이적으로 명단을 고친 때) 같은 자리의 비슷한 선수로 바꾼다 */
+  const mend = c => {
+    const no = id => !P(id), had = Object.values(c.tm).some(no); if (!had && !(c.opt || []).some(no) && !(c.rw || []).some(x => x.k === 'p' && no(x.id))) return;
+    for (const [k] of SLOT) if (c.tm[k] && no(c.tm[k])) { const r = new FC.Rng(FC.hash(c.seed + '/' + c.tm[k])), has = new Set(Object.values(c.tm)), a = pool(/^m/.test(c.tm[k]) ? 'M' : 'K')[k].filter(p => !has.has(p.id)); delete c.st[c.tm[k]]; c.tm[k] = a[Math.floor((.05 + r.next() * .13) * a.length)].id; }
+    if (c.opt) deal(c); if (c.rw && c.log.length) c.rw = prize(c, c.log[c.log.length - 1][0]); U.saveRec();
+  };
   A.rnrw = v => {
     const c = C(), x = c && c.rw && c.rw[+v]; if (!x) return; if (x.k === 'p') { const old = c.tm[x.s]; c.tm[x.s] = x.id; U.toast(`${josa(P(x.id).n, '이/가')} 들어오고 ${josa(P(old).n, '이/가')} 떠났습니다.`); } else if (x.k === 't') c.buf[x.b] = (c.buf[x.b] || 0) + 1; else if (x.k === 'l') c.life++; else c.nx = x.k; c.rw = null; U.saveRec(); Snd.ok(); U.render(); root.scrollTo(0, 0);
   };
@@ -85,7 +91,7 @@
 
   /* ---------- 화면 ---------- */
   V.run = () => {
-    const q = R(), c = C(), t = T_(ME); U.theme(ME); if (!c) return lobby(q, t); if (c.r < SLOT.length) return draft(c); if (c.fin) return final(c, q, t); if (c.rw) return award(c);
+    const q = R(), c = C(), t = T_(ME); U.theme(ME); if (!c) return lobby(q, t); mend(c); if (c.r < SLOT.length) return draft(c); if (c.fin) return final(c, q, t); if (c.rw) return award(c);
     const op = T_(c.foes[c.i]); return `${U.top('도장깨기', `${c.i}승, 남은 구단 ${c.foes.length - c.i}곳`)}<main class="nwx rnm">${c.msg && c.msg !== 'w' ? `<p class="rnq">${c.msg === 't' ? '비겼습니다. 기회는 줄지 않고 같은 상대와 다시 붙습니다.' : `졌습니다. 기회가 ${NUM[c.life] || c.life} 번 남았고, 같은 상대와 다시 붙습니다.`}</p>` : ''}<div class="cols"><section class="c5 pn"><div class="row sp"><h2>찾아갈 구단</h2><span class="row g8"><small class="mut">기회</small>${lives(c.life)}</span></div>${map(c)}</section><section class="c7 pn"><div class="row sp"><h2>내 드림팀</h2><button class="bt s" data-a="rnend">그만두기</button></div>${bufs(c)}${team(c)}</section></div></main>${U.gob(`${c.i + 1}번째 상대 ${op.n}, ${LEN}이닝 원정`, 'rngo', '경기 시작')}`;
   };
   const lobby = (q, t) => {
